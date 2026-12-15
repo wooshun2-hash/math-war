@@ -25,7 +25,7 @@ export class BattleScene {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       context: gl,
-      antialias: false,
+      antialias: true,
       powerPreference: 'high-performance',
     });
     this.renderer.shadowMap.enabled = true;

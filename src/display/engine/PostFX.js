@@ -13,9 +13,9 @@ import {
 } from 'postprocessing';
 
 export const QUALITY_PRESETS = {
-  high: { pixelRatioCap: 1.5, postfx: true, bloom: true, smaa: true, shadow: 'high' },
-  medium: { pixelRatioCap: 1.15, postfx: true, bloom: true, smaa: false, shadow: 'medium' },
-  low: { pixelRatioCap: 0.85, postfx: false, bloom: false, smaa: false, shadow: 'low' },
+  high: { pixelRatioCap: 1.0, postfx: false, bloom: false, smaa: false, shadow: 'medium' },
+  medium: { pixelRatioCap: 0.9, postfx: false, bloom: false, smaa: false, shadow: 'low' },
+  low: { pixelRatioCap: 0.75, postfx: false, bloom: false, smaa: false, shadow: 'low' },
 };
 
 export class PostFX {

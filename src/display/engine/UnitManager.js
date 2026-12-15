@@ -53,8 +53,10 @@ function createUnitInstance(knightGltf, sharedMats, team, isElite) {
   const sharedMat = sharedMats[`${team}_${isElite ? 'elite' : 'reg'}`];
   root.traverse((obj) => {
     if (!obj.isMesh) return;
-    obj.castShadow = true;
+    // Soldiers have ground team rings; disabling per-soldier skinned shadow pass cuts GPU cost by ~50%
+    obj.castShadow = false;
     obj.receiveShadow = false;
+    obj.frustumCulled = false;
     obj.material = sharedMat;
   });
 
@@ -106,6 +108,10 @@ function createUnitInstance(knightGltf, sharedMats, team, isElite) {
       if (alias === 'death') {
         act.setLoop(THREE.LoopOnce, 1);
         act.clampWhenFinished = true;
+      } else if (alias === 'run') {
+        act.timeScale = 1.35;
+      } else if (alias === 'attack') {
+        act.timeScale = 1.2;
       }
       actions[alias] = act;
     }
@@ -149,7 +155,7 @@ export class UnitManager {
     this.knightGltf = assets.models.knight;
     this.sharedMats = this.knightGltf ? buildSharedUnitMaterials(this.knightGltf) : null;
     this.effects = effects;
-    this.maxUnits = quality === 'high' ? 114 : quality === 'medium' ? 78 : 48;
+    this.maxUnits = quality === 'high' ? 54 : quality === 'medium' ? 36 : 24;
     this.pools = {
       A_reg: [],
       A_elite: [],
@@ -158,11 +164,12 @@ export class UnitManager {
     };
     this.dyingUnits = [];
     this.prevCounts = {}; // `${laneId}_${team}` -> visible count for death trigger
+    this.marchInterp = new Map(); // marchId -> smooth 60fps distance along lane
     this.sparkTimer = 0;
   }
 
   setQuality(quality) {
-    this.maxUnits = quality === 'high' ? 114 : quality === 'medium' ? 78 : 48;
+    this.maxUnits = quality === 'high' ? 54 : quality === 'medium' ? 36 : 24;
   }
 
   _acquire(team, isElite) {
@@ -207,6 +214,8 @@ export class UnitManager {
     }
 
     const scaleCap = totalWeight > this.maxUnits ? this.maxUnits / totalWeight : 1;
+
+    const seenMarchIds = new Set();
 
     // Place frontline & marching formations per lane
     for (const laneId of LANE_IDS) {
@@ -282,13 +291,26 @@ export class UnitManager {
           }
         }
 
-        // Place marching squads running along the lane toward front
-        const myMarch = lane.marching.filter((m) => m.team === team).slice(0, 6);
+        // Place marching squads running smoothly at 60fps along the lane toward front
+        const myMarch = lane.marching.filter((m) => m.team === team).slice(0, 5);
         for (const m of myMarch) {
+          seenMarchIds.add(m.id);
+          let smoothPos = this.marchInterp.get(m.id);
+          if (smoothPos === undefined) {
+            smoothPos = m.pos;
+          } else if (snap.status === 'playing') {
+            // Advance smoothly at 60fps and gently reconcile toward authoritative server m.pos
+            const predicted = smoothPos + dir * 70 * (snap.cfg?.timeScale || 1) * dt;
+            smoothPos = THREE.MathUtils.lerp(predicted, m.pos, Math.min(1, dt * 8));
+          } else {
+            smoothPos = m.pos;
+          }
+          this.marchInterp.set(m.id, smoothPos);
+
           const squadVis = Math.max(1, Math.min(3, Math.round(m.n / 6)));
           for (let k = 0; k < squadVis; k++) {
             const u = this._acquire(team, m.e > 0 && k === 0);
-            const dist = Math.max(4, Math.min(lane.total - 4, m.pos - dir * k * 2.2));
+            const dist = Math.max(4, Math.min(lane.total - 4, smoothPos - dir * k * 2.2));
             const s = sampleLane(laneId, dist);
             const lat = ((k % 3) - 1) * 1.6;
             const wx = s.x - s.tz * lat;
@@ -314,6 +336,11 @@ export class UnitManager {
           }
         }
       }
+    }
+
+    // Clean up finished marching squad interpolations
+    for (const id of this.marchInterp.keys()) {
+      if (!seenMarchIds.has(id)) this.marchInterp.delete(id);
     }
 
     // Hide unused pooled units & advance animation mixers
