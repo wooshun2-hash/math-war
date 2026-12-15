@@ -7,6 +7,7 @@ import { LANE_IDS, LANE_LABELS } from '../../shared/map.js';
 const params = new URLSearchParams(location.search);
 const roomCode = params.get('code') || '';
 const myTeam = params.get('team') === 'B' ? 'B' : 'A';
+let isIntraMode = params.get('mode') === 'intra';
 const reqQuality = params.get('quality');
 const initialQuality = ['high', 'medium', 'low'].includes(reqQuality) ? reqQuality : 'high';
 const demoMode = params.get('demo') === '1';
@@ -69,21 +70,31 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function initLobbyQR() {
+let renderedQrUrl = '';
+
+function initLobbyQR(intra = isIntraMode) {
   if (!roomCode) return;
-  const joinUrl = `${location.origin}/play.html?code=${encodeURIComponent(roomCode)}&team=${myTeam}`;
+  const joinUrl = intra
+    ? `${location.origin}/play.html?code=${encodeURIComponent(roomCode)}`
+    : `${location.origin}/play.html?code=${encodeURIComponent(roomCode)}&team=${myTeam}`;
   document.getElementById('lobby-room-code').textContent = roomCode;
   document.getElementById('lobby-join-url').textContent = joinUrl;
 
   const teamBadge = document.getElementById('lobby-team-badge');
-  teamBadge.className = `lobby-team-badge team-${myTeam.toLowerCase()}`;
-  teamBadge.textContent = myTeam === 'A' ? '블루 성채' : '레드 성채';
+  if (intra) {
+    teamBadge.className = 'lobby-team-badge team-a';
+    teamBadge.textContent = '한 반 대결';
+  } else {
+    teamBadge.className = `lobby-team-badge team-${myTeam.toLowerCase()}`;
+    teamBadge.textContent = myTeam === 'A' ? '블루 성채' : '레드 성채';
+  }
 
   document.getElementById('lcc-tag-a').textContent = myTeam === 'A' ? '우리 반' : '상대 반';
   document.getElementById('lcc-tag-b').textContent = myTeam === 'B' ? '우리 반' : '상대 반';
 
   const qrCanvas = document.getElementById('lobby-qr');
-  if (qrCanvas) {
+  if (qrCanvas && renderedQrUrl !== joinUrl) {
+    renderedQrUrl = joinUrl;
     QRCode.toCanvas(qrCanvas, joinUrl, {
       width: 196,
       margin: 1,
@@ -98,6 +109,11 @@ function updateLobbyUI(snap) {
     return;
   }
 
+  if (snap.mode === 'intra') {
+    isIntraMode = true;
+    initLobbyQR(true);
+  }
+
   if (snap.status !== 'lobby') {
     lobbyOverlay.classList.add('hidden');
     return;
@@ -105,6 +121,45 @@ function updateLobbyUI(snap) {
 
   lobbyOverlay.classList.remove('hidden');
   gateOverlay.classList.add('hidden');
+
+  if (isIntraMode) {
+    const tmA = snap.teams.A;
+    const tmB = snap.teams.B;
+    const totalPlayers = (tmA.roster?.length || 0) + (tmB.roster?.length || 0);
+    document.getElementById('lobby-team-title').textContent = `${tmA.name} vs ${tmB.name} 대기실`;
+    document.getElementById('lobby-qr-label').textContent = '학생 공통 입장 QR (팀 선택 입장)';
+    document.getElementById('lobby-roster-title').textContent = '양 팀 접속 학생 현황';
+    document.getElementById('lobby-roster-count').textContent = `총 ${totalPlayers}명 접속`;
+    document.getElementById('room-code-pill').textContent = `방 코드: ${roomCode} (한 반 대결)`;
+
+    const renderChips = (roster, cls) =>
+      roster.length
+        ? roster.map((p) => `<span class="roster-chip ${cls}"><span class="roster-chip-dot"></span>${escapeHtml(p.name)}</span>`).join('')
+        : '<span style="font-size:12px;color:var(--text-muted);">입장 대기 중...</span>';
+
+    document.getElementById('lobby-roster-list').innerHTML = `
+      <div class="intra-roster-split">
+        <div class="intra-roster-col team-a">
+          <div class="intra-roster-head"><span>🔵 ${escapeHtml(tmA.name)}</span><span>${tmA.roster?.length || 0}명</span></div>
+          <div class="intra-roster-chips">${renderChips(tmA.roster || [], 'team-a')}</div>
+        </div>
+        <div class="intra-roster-col team-b">
+          <div class="intra-roster-head"><span>🔴 ${escapeHtml(tmB.name)}</span><span>${tmB.roster?.length || 0}명</span></div>
+          <div class="intra-roster-chips">${renderChips(tmB.roster || [], 'team-b')}</div>
+        </div>
+      </div>
+    `;
+
+    document.querySelector('.lobby-ready-grid')?.classList.add('hidden');
+    btnLobbyReady.classList.remove('is-ready');
+    btnLobbyReady.textContent = '⚔️ 전투 바로 시작!';
+    const hintEl = document.getElementById('lobby-ready-hint');
+    hintEl.classList.remove('countdown');
+    hintEl.textContent = '학생들이 블루팀/레드팀으로 입장한 뒤 전투 바로 시작 버튼을 눌러주세요. (한 반 대결에서는 담임 궁극기 비활성)';
+    return;
+  }
+
+  document.querySelector('.lobby-ready-grid')?.classList.remove('hidden');
 
   const myTm = snap.teams[myTeam];
   const oppTeam = myTeam === 'A' ? 'B' : 'A';
@@ -219,15 +274,24 @@ function updateHUD(snap) {
 
   // Bottom: Team EXP & Auto-upgrade
   const teamExp = myTm.exp ?? 0;
-  document.getElementById('gold-val').textContent = `${teamExp} EXP`;
-  if (myTm.nextUpgrade) {
-    const u = myTm.nextUpgrade;
-    const pct = Math.min(100, (teamExp / Math.max(1, u.cost)) * 100);
-    document.getElementById('upgrade-target').textContent = `${u.label} (${teamExp}/${u.cost} EXP)`;
-    document.getElementById('upg-fill').style.width = `${pct}%`;
+  if (snap.mode === 'intra') {
+    const expA = snap.teams.A.exp ?? 0;
+    const expB = snap.teams.B.exp ?? 0;
+    document.getElementById('gold-val').textContent = `${expA} / ${expB} EXP`;
+    document.getElementById('upgrade-target').textContent = `${snap.teams.A.name} vs ${snap.teams.B.name} 경험치`;
+    const ratio = Math.min(100, (expA / Math.max(1, expA + expB)) * 100);
+    document.getElementById('upg-fill').style.width = `${expA + expB > 0 ? ratio : 50}%`;
   } else {
-    document.getElementById('upgrade-target').textContent = '모든 업그레이드 완료!';
-    document.getElementById('upg-fill').style.width = '100%';
+    document.getElementById('gold-val').textContent = `${teamExp} EXP`;
+    if (myTm.nextUpgrade) {
+      const u = myTm.nextUpgrade;
+      const pct = Math.min(100, (teamExp / Math.max(1, u.cost)) * 100);
+      document.getElementById('upgrade-target').textContent = `${u.label} (${teamExp}/${u.cost} EXP)`;
+      document.getElementById('upg-fill').style.width = `${pct}%`;
+    } else {
+      document.getElementById('upgrade-target').textContent = '모든 업그레이드 완료!';
+      document.getElementById('upg-fill').style.width = '100%';
+    }
   }
 
   // Bottom: Herald Logs (latest 1 headline in compact command bar)
@@ -250,14 +314,19 @@ function updateHUD(snap) {
       btnTimeout.disabled = snap.status !== 'playing' || tLeft <= 0;
       btnTimeout.innerHTML = `⏱️ 1분 타임아웃 <span class="dock-badge">${tLeft}/2</span>`;
 
-      btnUlt.disabled = snap.status !== 'playing' || uLeft <= 0;
-      btnUlt.classList.toggle('alert', snap.status === 'playing' && uLeft > 0 && enemiesIn > 0);
-      if (uLeft <= 0) {
-        btnUlt.innerHTML = `⚡ 궁극기 사용 완료 <span class="dock-badge">0/1</span>`;
-      } else if (enemiesIn > 0) {
-        btnUlt.innerHTML = `⚡ 궁극기 발동! (침입 ${enemiesIn}명 전멸) <span class="dock-badge">${uLeft}/1</span>`;
+      if (snap.mode === 'intra') {
+        btnUlt.classList.add('hidden');
       } else {
-        btnUlt.innerHTML = `⚡ 궁극기 · 진영 수호 <span class="dock-badge">${uLeft}/1</span>`;
+        btnUlt.classList.remove('hidden');
+        btnUlt.disabled = snap.status !== 'playing' || uLeft <= 0;
+        btnUlt.classList.toggle('alert', snap.status === 'playing' && uLeft > 0 && enemiesIn > 0);
+        if (uLeft <= 0) {
+          btnUlt.innerHTML = `⚡ 궁극기 사용 완료 <span class="dock-badge">0/1</span>`;
+        } else if (enemiesIn > 0) {
+          btnUlt.innerHTML = `⚡ 궁극기 발동! (침입 ${enemiesIn}명 전멸) <span class="dock-badge">${uLeft}/1</span>`;
+        } else {
+          btnUlt.innerHTML = `⚡ 궁극기 · 진영 수호 <span class="dock-badge">${uLeft}/1</span>`;
+        }
       }
     }
   }
@@ -406,7 +475,11 @@ btnLobbyMic.addEventListener('click', toggleLobbyMic);
 
 btnLobbyReady.addEventListener('click', () => {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
-  ws.send(JSON.stringify({ type: 'ready', ready: !myReadyState }));
+  if (isIntraMode) {
+    ws.send(JSON.stringify({ type: 'start_intra' }));
+  } else {
+    ws.send(JSON.stringify({ type: 'ready', ready: !myReadyState }));
+  }
 });
 
 btnTimeout?.addEventListener('click', () => {

@@ -24,6 +24,7 @@ export const DEFAULT_CONFIG = {
   noiseThreshold: 45,
   timeScale: 1.0,
   baseMaxHp: 3000,
+  mode: 'vs', // 'vs' (two classes) | 'intra' (single class)
   teamNames: { A: '5반', B: '6반' },
   topics: [...ALL_TOPIC_IDS],
   // Tunable combat constants (calibrated via test/sim.js & test/sweep.js)
@@ -51,6 +52,7 @@ export class Game {
     if (cfg.teamNames) {
       this.cfg.teamNames = { ...DEFAULT_CONFIG.teamNames, ...cfg.teamNames };
     }
+    this.cfg.mode = cfg.mode === 'intra' ? 'intra' : 'vs';
     this.cfg.topics = normalizeTopics(cfg.topics);
     this.reset();
   }
@@ -130,7 +132,7 @@ export class Game {
       lastNoiseAt: 0,
       ready: false,
       timeoutsLeft: 2,
-      ultCharges: 1,
+      ultCharges: this.cfg.mode === 'intra' ? 0 : 1,
     };
   }
 
@@ -230,6 +232,7 @@ export class Game {
   }
 
   useUltimate(team) {
+    if (this.cfg.mode === 'intra') return { ok: false, reason: 'disabled_in_intra' };
     if (this.status !== 'playing') return { ok: false, reason: 'not_playing' };
     const cleanTeam = team === 'B' ? 'B' : 'A';
     const tm = this.teams[cleanTeam];
@@ -1227,6 +1230,7 @@ export class Game {
 
     return {
       status: this.status,
+      mode: this.cfg.mode,
       autoStartRemaining: this.status === 'lobby' && this.autoStartRemaining > 0 ? Math.ceil(this.autoStartRemaining) : 0,
       planCallerTeam: this.planCallerTeam || null,
       stageIdx: this.stageIdx,

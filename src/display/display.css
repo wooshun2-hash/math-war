@@ -810,6 +810,31 @@ html, body {
   color: var(--text-muted);
 }
 
+.intra-roster-split {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.intra-roster-col {
+  background: rgba(14, 20, 32, 0.72);
+  border-radius: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.intra-roster-col.team-a { border-top: 3px solid var(--team-a-light); }
+.intra-roster-col.team-b { border-top: 3px solid var(--team-b-light); }
+.intra-roster-head {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 13px; font-weight: 800; color: #fff;
+}
+.intra-roster-chips {
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+
 .roster-chip {
   display: inline-flex;
   align-items: center;
@@ -954,7 +979,9 @@ html, body {
   z-index: 15;
   pointer-events: auto;
 }
-.teacher-dock.hidden { display: none; }
+.teacher-dock.hidden,
+.dock-btn.hidden,
+.lobby-ready-grid.hidden { display: none !important; }
 
 .dock-btn {
   display: inline-flex;

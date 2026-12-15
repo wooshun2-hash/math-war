@@ -3,8 +3,25 @@ import { CURRICULUM, MATH_TOPICS, DEFAULT_TOPIC_IDS } from '../../shared/problem
 
 const STORAGE_KEY = 'mathwar_teacher_room';
 
-let room = null; // { code, key, teamA, teamB }
+let room = null; // { code, key, mode, teamA, teamB }
 let ws = null;
+let selectedMode = 'vs'; // 'vs' | 'intra'
+
+const inTeamA = document.getElementById('in-team-a');
+const inTeamB = document.getElementById('in-team-b');
+for (const btn of document.querySelectorAll('.mode-btn')) {
+  btn.addEventListener('click', () => {
+    selectedMode = btn.dataset.mode === 'intra' ? 'intra' : 'vs';
+    document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    if (selectedMode === 'intra') {
+      if (inTeamA.value.trim() === '5반') inTeamA.value = '블루팀';
+      if (inTeamB.value.trim() === '6반') inTeamB.value = '레드팀';
+    } else {
+      if (inTeamA.value.trim() === '블루팀') inTeamA.value = '5반';
+      if (inTeamB.value.trim() === '레드팀') inTeamB.value = '6반';
+    }
+  });
+}
 
 const setupPanel = document.getElementById('setup-panel');
 const dash = document.getElementById('dash');
@@ -190,8 +207,10 @@ if (saved && saved.code && saved.key) {
 }
 
 document.getElementById('btn-create').addEventListener('click', async () => {
-  const teamA = document.getElementById('in-team-a').value.trim() || '5반';
-  const teamB = document.getElementById('in-team-b').value.trim() || '6반';
+  const defaultA = selectedMode === 'intra' ? '블루팀' : '5반';
+  const defaultB = selectedMode === 'intra' ? '레드팀' : '6반';
+  const teamA = document.getElementById('in-team-a').value.trim() || defaultA;
+  const teamB = document.getElementById('in-team-b').value.trim() || defaultB;
   const topics = getSelectedTopics();
   if (topics.length === 0) {
     setupMsg.textContent = '최소 1개 이상의 문제 출제 영역을 선택하세요.';
@@ -202,7 +221,7 @@ document.getElementById('btn-create').addEventListener('click', async () => {
     const res = await fetch('/api/create', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ teamA, teamB, topics }),
+      body: JSON.stringify({ mode: selectedMode, teamA, teamB, topics }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -226,12 +245,21 @@ function openRoom(data) {
 
   document.getElementById('room-code').textContent = room.code;
   const origin = location.origin;
+  const isIntra = room.mode === 'intra';
+  const urlIntra = `${origin}/display.html?code=${room.code}&mode=intra`;
   const urlA = `${origin}/display.html?code=${room.code}&team=A`;
   const urlB = `${origin}/display.html?code=${room.code}&team=B`;
   const urlPlayA = `${origin}/play.html?code=${room.code}&team=A`;
   const urlPlayB = `${origin}/play.html?code=${room.code}&team=B`;
-  const nameA = room.teamA || 'A반';
-  const nameB = room.teamB || 'B반';
+  const nameA = room.teamA || (isIntra ? '블루팀' : 'A반');
+  const nameB = room.teamB || (isIntra ? '레드팀' : 'B반');
+
+  document.getElementById('row-display-intra')?.classList.toggle('hidden', !isIntra);
+  document.getElementById('row-display-a')?.classList.toggle('hidden', isIntra);
+  document.getElementById('row-display-b')?.classList.toggle('hidden', isIntra);
+
+  document.getElementById('link-display-intra').textContent = urlIntra;
+  document.getElementById('open-display-intra').href = urlIntra;
   document.getElementById('label-display-a').textContent = `${nameA} 교사 접속 링크`;
   document.getElementById('label-display-b').textContent = `${nameB} 교사 접속 링크`;
   document.getElementById('label-play-a').textContent = `${nameA} 학생 입장 링크`;
@@ -360,7 +388,11 @@ function renderSnap(snap) {
     document.getElementById(`t-gold-${lc}`).textContent = `경험치: ${tm.exp ?? 0} EXP · 누적 정답 ${tm.totalSolved}개`;
     const skillsEl = document.getElementById(`t-skills-${lc}`);
     if (skillsEl) {
-      skillsEl.textContent = `타임아웃: ${tm.timeoutsLeft ?? 2}회 남음 · 궁극기: ${(tm.ultCharges ?? 1) > 0 ? '⚡ 준비됨' : '사용 완료'}`;
+      if (snap.mode === 'intra') {
+        skillsEl.textContent = `한 반 대결 모드 · 담임 궁극기 비활성`;
+      } else {
+        skillsEl.textContent = `타임아웃: ${tm.timeoutsLeft ?? 2}회 남음 · 궁극기: ${(tm.ultCharges ?? 1) > 0 ? '⚡ 준비됨' : '사용 완료'}`;
+      }
     }
     document.getElementById(`t-noise-${lc}`).textContent = tm.noiseActive
       ? `소음: ${tm.noiseLevel} / 기준 ${snap.cfg.noiseThreshold} (보너스 ${tm.noiseBonuses}회)`

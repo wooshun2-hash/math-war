@@ -39,8 +39,11 @@ export default {
         body = {};
       }
       const key = randomTeacherKey();
-      const teamA = String(body.teamA || '5반').slice(0, 12);
-      const teamB = String(body.teamB || '6반').slice(0, 12);
+      const mode = body.mode === 'intra' ? 'intra' : 'vs';
+      const defaultA = mode === 'intra' ? '블루팀' : '5반';
+      const defaultB = mode === 'intra' ? '레드팀' : '6반';
+      const teamA = String(body.teamA || defaultA).slice(0, 12);
+      const teamB = String(body.teamB || defaultB).slice(0, 12);
       const topics = normalizeTopics(body.topics);
 
       for (let attempt = 0; attempt < 8; attempt++) {
@@ -50,10 +53,10 @@ export default {
         const res = await stub.fetch('https://room/init', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ code, key, teamA, teamB, topics }),
+          body: JSON.stringify({ code, key, mode, teamA, teamB, topics }),
         });
         if (res.status === 200) {
-          return jsonResponse({ code, key, teamA, teamB, topics }, 200);
+          return jsonResponse({ code, key, mode, teamA, teamB, topics }, 200);
         }
         if (res.status !== 409) {
           return res;
@@ -120,6 +123,7 @@ export class MatchRoom {
         teacher_key TEXT NOT NULL,
         team_a TEXT NOT NULL,
         team_b TEXT NOT NULL,
+        mode TEXT DEFAULT 'vs',
         topics_json TEXT,
         created_at INTEGER NOT NULL
       )
@@ -129,10 +133,15 @@ export class MatchRoom {
     } catch {
       // column already exists
     }
+    try {
+      this.sql.exec("ALTER TABLE room_meta ADD COLUMN mode TEXT DEFAULT 'vs'");
+    } catch {
+      // column already exists
+    }
   }
 
   _loadMeta() {
-    const rows = this.sql.exec('SELECT code, teacher_key, team_a, team_b, topics_json, created_at FROM room_meta WHERE id = 1').toArray();
+    const rows = this.sql.exec('SELECT code, teacher_key, team_a, team_b, mode, topics_json, created_at FROM room_meta WHERE id = 1').toArray();
     if (rows.length > 0) {
       const r = rows[0];
       let parsedTopics = null;
@@ -146,6 +155,7 @@ export class MatchRoom {
       this.meta = {
         code: r.code,
         key: r.teacher_key,
+        mode: r.mode === 'intra' ? 'intra' : 'vs',
         teamA: r.team_a,
         teamB: r.team_b,
         topics: normalizeTopics(parsedTopics),
@@ -153,6 +163,7 @@ export class MatchRoom {
       };
       if (!this.game) {
         this.game = new Game({
+          mode: this.meta.mode,
           teamNames: { A: this.meta.teamA, B: this.meta.teamB },
           topics: this.meta.topics,
         });
@@ -261,13 +272,15 @@ export class MatchRoom {
       }
       const body = await request.json();
       const now = Date.now();
+      const mode = body.mode === 'intra' ? 'intra' : 'vs';
       const topics = normalizeTopics(body.topics);
       this.sql.exec(
-        'INSERT INTO room_meta (id, code, teacher_key, team_a, team_b, topics_json, created_at) VALUES (1, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO room_meta (id, code, teacher_key, team_a, team_b, mode, topics_json, created_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?)',
         body.code,
         body.key,
-        body.teamA || '5반',
-        body.teamB || '6반',
+        body.teamA || (mode === 'intra' ? '블루팀' : '5반'),
+        body.teamB || (mode === 'intra' ? '레드팀' : '6반'),
+        mode,
         JSON.stringify(topics),
         now
       );
@@ -283,6 +296,7 @@ export class MatchRoom {
       return jsonResponse({
         exists: true,
         code: this.meta.code,
+        mode: this.meta.mode,
         teamA: this.meta.teamA,
         teamB: this.meta.teamB,
         status: this.game.status,
@@ -406,6 +420,11 @@ export class MatchRoom {
       } else if (msg.type === 'end_timeout') {
         if (this.game.status === 'plan' && (!this.game.planCallerTeam || this.game.planCallerTeam === info.team)) {
           this.game.endTimeout();
+          this._broadcastSnapshot();
+        }
+      } else if (msg.type === 'start_intra') {
+        if (this.game.cfg.mode === 'intra' && this.game.status === 'lobby') {
+          this.game.start();
           this._broadcastSnapshot();
         }
       } else if (msg.type === 'ultimate') {
