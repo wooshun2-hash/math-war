@@ -23,7 +23,7 @@ export const TIMELINE = [
 export const DEFAULT_CONFIG = {
   noiseThreshold: 45,
   timeScale: 1.0,
-  baseMaxHp: 3000,
+  baseMaxHp: 6000,
   mode: 'vs', // 'vs' (two classes) | 'intra' (single class)
   teamNames: { A: '5반', B: '6반' },
   topics: [...ALL_TOPIC_IDS],
@@ -32,9 +32,9 @@ export const DEFAULT_CONFIG = {
   combatLossRate: 0.25,
   combatFrontCap: 20,
   frontMoveSpeed: 7,
-  baseDamageRate: 0.55,
+  baseDamageRate: 0.22,
   baseDamageCap: 200,
-  towerDamageRate: 0.95,
+  towerDamageRate: 0.35,
   towerDamageCap: 200,
   towerRange: 18,
   towerStopMargin: 6,
@@ -94,8 +94,8 @@ export class Game {
             frac,
             dist: frac * total,
             level: built ? 1 : 0,
-            hp: built ? 1500 : 0,
-            maxHp: built ? 1500 : 0,
+            hp: built ? 2500 : 0,
+            maxHp: built ? 2500 : 0,
             destroyed: false,
             shooting: false,
           };
@@ -753,8 +753,8 @@ export class Game {
       if (target.kind === 'build_tower') {
         const tw = this.lanes[target.lane].towers[target.slot];
         tw.level = 1;
-        tw.maxHp = 1500;
-        tw.hp = 1500;
+        tw.maxHp = 2500;
+        tw.hp = 2500;
         tw.destroyed = false;
         this._addLog('upgrade', `🏰 ${tName} ${target.label} 완료!`, team);
         this._pushEvent('tower_build', { team, lane: target.lane, slot: target.slot, level: 1, label: target.label });
@@ -766,8 +766,8 @@ export class Game {
       } else if (target.kind === 'upgrade_tower') {
         const tw = this.lanes[target.lane].towers[target.slot];
         tw.level = target.targetLevel;
-        tw.maxHp = 1500 * tw.level;
-        tw.hp = Math.min(tw.maxHp, tw.hp + 1500);
+        tw.maxHp = 2500 * tw.level;
+        tw.hp = Math.min(tw.maxHp, tw.hp + 2500);
         this._addLog('upgrade', `⬆️ ${tName} ${target.label} 완료!`, team);
         this._pushEvent('tower_upgrade', {
           team,
@@ -778,8 +778,8 @@ export class Game {
         });
       } else if (target.kind === 'upgrade_base') {
         tm.baseLevel = target.targetLevel;
-        tm.baseMaxHp += 1000;
-        tm.baseHp = Math.min(tm.baseMaxHp, tm.baseHp + 1500);
+        tm.baseMaxHp += 2000;
+        tm.baseHp = Math.min(tm.baseMaxHp, tm.baseHp + 2500);
         this._addLog('upgrade', `👑 ${tName} ${target.label}! (성채 체력 회복 + 병력 보너스)`, team);
         this._pushEvent('base_upgrade', { team, level: tm.baseLevel, label: target.label });
       }
