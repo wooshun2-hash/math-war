@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>반대항 수학전쟁 · 교사 지휘실</title>
+  <title>수학전쟁 · 교사 지휘실</title>
   <link rel="stylesheet" href="/src/styles/theme.css" />
   <style>
     body {
@@ -303,6 +303,20 @@
       background: rgba(14, 20, 32, 0.85); border: 1px solid rgba(200, 155, 60, 0.3); color: #dbe6f8;
     }
     .topic-stat-chip.weak { border-color: rgba(248, 113, 113, 0.65); color: #fecaca; background: rgba(127, 29, 29, 0.35); }
+    .next-step-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      padding: 16px 20px; margin-bottom: 18px; border-radius: 10px;
+      background: linear-gradient(135deg, rgba(238, 196, 99, 0.16), rgba(32, 48, 78, 0.85));
+      border: 1.5px solid var(--gold-accent);
+      box-shadow: 0 6px 24px rgba(200, 155, 60, 0.16);
+    }
+    .next-step-copy { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 240px; }
+    .next-step-title { font-size: 15px; font-weight: 900; color: #ffe8a3; }
+    .next-step-desc { font-size: 13px; color: #dbe6f8; line-height: 1.5; }
+    .next-step-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .next-step-actions .mw-btn { text-decoration: none; padding: 10px 16px; font-size: 13.5px; }
+    .link-tip { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+    .mw-btn:disabled { opacity: 0.38; cursor: not-allowed; filter: grayscale(0.4); }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -318,7 +332,7 @@
         </div>
         <div>
           <div class="eyebrow">TEACHER COMMAND CENTER</div>
-          <h1 class="mw-title">반대항 수학전쟁 · 교사 지휘실</h1>
+          <h1 class="mw-title">수학전쟁 · 교사 지휘실</h1>
         </div>
       </div>
       <div class="header-right">
@@ -333,7 +347,7 @@
       <div class="card mw-panel">
         <h2>새 전장 개설</h2>
         <p style="font-size:13.5px;color:var(--text-muted);margin-bottom:18px;line-height:1.55;">
-          반대항전 또는 한 반 팀전을 선택하고 출제 단원을 고르면 6자리 방 코드와 큰 화면·학생 입장 링크가 즉시 발급됩니다.
+          반대항전 또는 한 반 팀전을 선택하고 출제 단원을 고르면 6자리 방 코드와 교실 큰 화면 링크가 즉시 발급됩니다.
         </p>
         <div class="mode-switch">
           <button type="button" id="mode-vs" class="mode-btn active" data-mode="vs">
@@ -374,27 +388,27 @@
       </div>
 
       <div class="card mw-panel">
-        <h2>40분 수업 진행 가이드</h2>
+        <h2>수업 진행 가이드</h2>
         <div class="guide-list">
           <div class="guide-step">
             <div class="step-num">1</div>
             <div class="step-body">
-              <strong>각 반 교사 접속 링크 열기 (3분)</strong>
-              <span>발급된 A반/B반 교사 접속 링크를 각 교실 TV PC에서 열면 반 전용 QR·코드 대기실이 뜨며, 학생들이 입장한 뒤 담임 선생님이 「준비완료」를 누릅니다.</span>
+              <strong>교실 큰 화면 열기 & 학생 QR 입장 (3분)</strong>
+              <span>방 개설 후 「교실 큰 화면 열기」를 눌러 TV/프로젝터에 띄우면 학생 입장용 QR코드와 6자리 방 코드가 표시됩니다.</span>
             </div>
           </div>
           <div class="guide-step">
             <div class="step-num">2</div>
             <div class="step-body">
-              <strong>연속 실시간 전투 & 담임 스킬</strong>
-              <span>양 반 준비완료 5초 후 자동 시작되어 성채가 함락될 때까지 이어집니다. 각 반 담임은 큰 화면에서 1분 타임아웃(2회)과 진영 수호 궁극기(1회)를 사용할 수 있습니다.</span>
+              <strong>실시간 3D 전투 & 교사 스킬</strong>
+              <span>학생 입장이 끝나면 큰 화면에서 「전투 시작」(반대항전은 양 반 준비완료 5초 후 자동 시작)을 누릅니다. 1분 타임아웃(2회)과 진영 수호 궁극기(1회)를 쓸 수 있습니다.</span>
             </div>
           </div>
           <div class="guide-step">
             <div class="step-num">3</div>
             <div class="step-body">
               <strong>병력 전체 강화(경험치) & 개인 골드 상점</strong>
-              <span>정답을 맞히면 반 전체 경험치(EXP)가 모여 우리 반 병력 전체가 자동 강화되고, 학생은 개인 골드로 공격력·공격속도·방어력 강화 및 성채 회복 포션을 사용할 수 있습니다.</span>
+              <span>정답을 맞히면 팀 경험치(EXP)가 모여 전체 병력이 자동 강화되고, 학생은 개인 골드로 공격력·공격속도·방어력 강화 및 성채 회복 포션을 사용할 수 있습니다.</span>
             </div>
           </div>
         </div>
@@ -403,27 +417,42 @@
 
     <!-- Live Room Control Dashboard -->
     <div id="dash" class="hidden">
+      <!-- Clear Next-Step Action Banner (Shown in Lobby) -->
+      <div id="next-step-banner" class="next-step-banner">
+        <div class="next-step-copy">
+          <div id="next-step-title" class="next-step-title">👉 방이 개설되었습니다! 지금 할 일</div>
+          <div id="next-step-desc" class="next-step-desc">
+            ① 오른쪽 <strong>[교실 큰 화면 열기]</strong>를 눌러 TV에 띄우세요 → ② 학생들이 큰 화면의 <strong>QR코드</strong>로 입장하면 → ③ 큰 화면 또는 아래 <strong>[전투 시작]</strong>을 누르면 시작됩니다!
+          </div>
+        </div>
+        <div id="next-step-actions" class="next-step-actions">
+          <a id="cta-open-intra" class="mw-btn mw-btn-gold hidden" target="_blank" rel="noopener">📺 교실 큰 화면 열기</a>
+          <a id="cta-open-a" class="mw-btn mw-btn-blue hidden" target="_blank" rel="noopener">📺 A반 큰 화면 열기</a>
+          <a id="cta-open-b" class="mw-btn mw-btn-red hidden" target="_blank" rel="noopener">📺 B반 큰 화면 열기</a>
+        </div>
+      </div>
+
       <!-- Top KPI Strip -->
       <div class="kpi-strip">
         <div class="kpi-card mw-panel">
           <div class="kpi-label">방 코드 (6자리)</div>
           <div id="room-code" class="kpi-value" style="color:var(--gold-accent);letter-spacing:0.1em;">------</div>
-          <div class="kpi-sub">학생 입장 시 입력</div>
+          <div class="kpi-sub">큰 화면 QR 또는 코드로 입장</div>
         </div>
         <div class="kpi-card mw-panel">
-          <div class="kpi-label">경기 경과 시간</div>
-          <div id="kpi-clock" class="kpi-value">00:00</div>
+          <div class="kpi-label">남은 경기 시간</div>
+          <div id="kpi-clock" class="kpi-value">30:00</div>
           <div id="timeline-info" class="kpi-sub">전투 대기 중</div>
         </div>
         <div class="kpi-card mw-panel" style="border-left:3px solid var(--team-a-light);">
           <div id="kpi-name-a" class="kpi-label">5반 (블루)</div>
-          <div id="kpi-hp-a" class="kpi-value">3000</div>
-          <div id="kpi-sub-a" class="kpi-sub">접속 0명 · 기지 Lv0</div>
+          <div id="kpi-hp-a" class="kpi-value">4500</div>
+          <div id="kpi-sub-a" class="kpi-sub">접속 0명 · 대기중</div>
         </div>
         <div class="kpi-card mw-panel" style="border-left:3px solid var(--team-b-light);">
           <div id="kpi-name-b" class="kpi-label">6반 (레드)</div>
-          <div id="kpi-hp-b" class="kpi-value">3000</div>
-          <div id="kpi-sub-b" class="kpi-sub">접속 0명 · 기지 Lv0</div>
+          <div id="kpi-hp-b" class="kpi-value">4500</div>
+          <div id="kpi-sub-b" class="kpi-sub">접속 0명 · 대기중</div>
         </div>
       </div>
 
@@ -431,49 +460,38 @@
         <div class="col-stack">
           <section class="card mw-panel">
             <h2>
-              <span>접속 링크 배포</span>
+              <span>교실 큰 화면 연결</span>
               <button id="btn-new-room" class="mw-btn" style="padding:5px 11px;font-size:11.5px;">다른 방 만들기</button>
             </h2>
             <div id="row-display-intra" class="link-row hidden">
               <span>교실 큰 화면 (통합)</span>
               <code id="link-display-intra"></code>
-              <a id="open-display-intra" class="mw-btn link-open-btn" target="_blank" rel="noopener">열기</a>
+              <a id="open-display-intra" class="mw-btn mw-btn-gold link-open-btn" target="_blank" rel="noopener">열기</a>
               <button class="mw-btn copy-btn" data-target="link-display-intra" style="padding:5px 10px;font-size:11.5px;">복사</button>
             </div>
             <div id="row-display-a" class="link-row">
               <span id="label-display-a">A반 교사 접속 링크</span>
               <code id="link-display-a"></code>
-              <a id="open-display-a" class="mw-btn link-open-btn" target="_blank" rel="noopener">열기</a>
+              <a id="open-display-a" class="mw-btn mw-btn-blue link-open-btn" target="_blank" rel="noopener">열기</a>
               <button class="mw-btn copy-btn" data-target="link-display-a" style="padding:5px 10px;font-size:11.5px;">복사</button>
             </div>
             <div id="row-display-b" class="link-row">
               <span id="label-display-b">B반 교사 접속 링크</span>
               <code id="link-display-b"></code>
-              <a id="open-display-b" class="mw-btn link-open-btn" target="_blank" rel="noopener">열기</a>
+              <a id="open-display-b" class="mw-btn mw-btn-red link-open-btn" target="_blank" rel="noopener">열기</a>
               <button class="mw-btn copy-btn" data-target="link-display-b" style="padding:5px 10px;font-size:11.5px;">복사</button>
             </div>
-            <div class="link-row">
-              <span id="label-play-a">A반 학생 입장 링크</span>
-              <code id="link-play-a"></code>
-              <a id="open-play-a" class="mw-btn link-open-btn" target="_blank" rel="noopener">열기</a>
-              <button class="mw-btn copy-btn" data-target="link-play-a" style="padding:5px 10px;font-size:11.5px;">복사</button>
-            </div>
-            <div class="link-row">
-              <span id="label-play-b">B반 학생 입장 링크</span>
-              <code id="link-play-b"></code>
-              <a id="open-play-b" class="mw-btn link-open-btn" target="_blank" rel="noopener">열기</a>
-              <button class="mw-btn copy-btn" data-target="link-play-b" style="padding:5px 10px;font-size:11.5px;">복사</button>
-            </div>
+            <div id="link-qr-tip" class="link-tip">💡 큰 화면을 열면 학생 입장용 QR코드와 6자리 방 코드가 자동으로 표시됩니다.</div>
             <div id="active-topics-bar" class="active-topics-bar"></div>
           </section>
 
           <section class="card mw-panel">
             <h2>경기 진행 지휘</h2>
             <div class="row">
-              <button id="ctl-start" class="mw-btn mw-btn-gold">전투 시작</button>
-              <button id="ctl-pause" class="mw-btn">일시정지</button>
-              <button id="ctl-resume" class="mw-btn mw-btn-blue">재개</button>
-              <button id="ctl-end" class="mw-btn mw-btn-red">경기 종료</button>
+              <button id="ctl-start" class="mw-btn mw-btn-gold">⚔️ 전투 시작</button>
+              <button id="ctl-pause" class="mw-btn" disabled>⏸️ 일시정지</button>
+              <button id="ctl-resume" class="mw-btn mw-btn-blue" disabled>▶️ 재개</button>
+              <button id="ctl-end" class="mw-btn mw-btn-red" disabled>🏁 경기 종료</button>
             </div>
           </section>
 
@@ -496,7 +514,7 @@
 
         <div class="col-stack">
           <section class="card mw-panel">
-            <h2>반별 상세 전황</h2>
+            <h2>팀별 상세 전황</h2>
             <div class="team-grid">
               <div class="team-box a">
                 <h3>

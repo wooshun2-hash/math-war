@@ -102,7 +102,9 @@ function applyTeacherStaticI18n() {
   if (kpiSubs[1]) kpiSubs[1].textContent = 'Waiting for battle';
 
   const dashH2s = document.querySelectorAll('#dash .card h2');
-  if (dashH2s[0]?.querySelector('span')) dashH2s[0].querySelector('span').textContent = 'Room Links';
+  if (dashH2s[0]?.querySelector('span')) dashH2s[0].querySelector('span').textContent = 'Classroom Big Screen';
+  const linkTip = document.getElementById('link-qr-tip');
+  if (linkTip) linkTip.textContent = '💡 Opening the Big Screen automatically displays the student QR code and 6-digit room code.';
   const btnNew = document.getElementById('btn-new-room');
   if (btnNew) btnNew.textContent = 'New Room';
   const rowIntraSpan = document.querySelector('#row-display-intra span');
@@ -111,10 +113,10 @@ function applyTeacherStaticI18n() {
   document.querySelectorAll('.copy-btn').forEach((el) => (el.textContent = 'Copy'));
 
   if (dashH2s[1]) dashH2s[1].textContent = 'Match Controls';
-  document.getElementById('ctl-start').textContent = 'Start Battle';
-  document.getElementById('ctl-pause').textContent = 'Pause';
-  document.getElementById('ctl-resume').textContent = 'Resume';
-  document.getElementById('ctl-end').textContent = 'End Match';
+  document.getElementById('ctl-start').textContent = '⚔️ Start Battle';
+  document.getElementById('ctl-pause').textContent = '⏸️ Pause';
+  document.getElementById('ctl-resume').textContent = '▶️ Resume';
+  document.getElementById('ctl-end').textContent = '🏁 End Match';
 
   if (dashH2s[2]) dashH2s[2].textContent = 'Live Balance & Quiet Bonus';
   const slLabels = document.querySelectorAll('.slider-row label span');
@@ -407,13 +409,10 @@ function openRoom(data) {
   const origin = location.origin;
   const roomLang = room.lang === 'en' || IS_EN ? 'en' : 'ko';
   const dispPath = withLangPrefix('/display.html', roomLang);
-  const playPath = withLangPrefix('/play.html', roomLang);
   const isIntra = room.mode === 'intra';
   const urlIntra = `${origin}${dispPath}?code=${room.code}&mode=intra`;
   const urlA = `${origin}${dispPath}?code=${room.code}&team=A`;
   const urlB = `${origin}${dispPath}?code=${room.code}&team=B`;
-  const urlPlayA = `${origin}${playPath}?code=${room.code}&team=A`;
-  const urlPlayB = `${origin}${playPath}?code=${room.code}&team=B`;
   const nameA = room.teamA || (isIntra ? L('블루팀', 'Blue Team') : L('A반', 'Class A'));
   const nameB = room.teamB || (isIntra ? L('레드팀', 'Red Team') : L('B반', 'Class B'));
 
@@ -423,18 +422,50 @@ function openRoom(data) {
 
   document.getElementById('link-display-intra').textContent = urlIntra;
   document.getElementById('open-display-intra').href = urlIntra;
-  document.getElementById('label-display-a').textContent = L(`${nameA} 교사 접속 링크`, `${nameA} Display Link`);
-  document.getElementById('label-display-b').textContent = L(`${nameB} 교사 접속 링크`, `${nameB} Display Link`);
-  document.getElementById('label-play-a').textContent = L(`${nameA} 학생 입장 링크`, `${nameA} Student Link`);
-  document.getElementById('label-play-b').textContent = L(`${nameB} 학생 입장 링크`, `${nameB} Student Link`);
+  document.getElementById('label-display-a').textContent = L(`${nameA} 큰 화면`, `${nameA} Big Screen`);
+  document.getElementById('label-display-b').textContent = L(`${nameB} 큰 화면`, `${nameB} Big Screen`);
   document.getElementById('link-display-a').textContent = urlA;
   document.getElementById('link-display-b').textContent = urlB;
-  document.getElementById('link-play-a').textContent = urlPlayA;
-  document.getElementById('link-play-b').textContent = urlPlayB;
   document.getElementById('open-display-a').href = urlA;
   document.getElementById('open-display-b').href = urlB;
-  document.getElementById('open-play-a').href = urlPlayA;
-  document.getElementById('open-play-b').href = urlPlayB;
+
+  // Configure Next-Step Action Banner
+  const ctaIntra = document.getElementById('cta-open-intra');
+  const ctaA = document.getElementById('cta-open-a');
+  const ctaB = document.getElementById('cta-open-b');
+  const nsTitle = document.getElementById('next-step-title');
+  const nsDesc = document.getElementById('next-step-desc');
+
+  if (ctaIntra) {
+    ctaIntra.href = urlIntra;
+    ctaIntra.textContent = L('📺 교실 큰 화면 열기', '📺 Open Big Screen');
+    ctaIntra.classList.toggle('hidden', !isIntra);
+  }
+  if (ctaA) {
+    ctaA.href = urlA;
+    ctaA.textContent = L(`📺 ${nameA} 큰 화면 열기`, `📺 Open ${nameA} Screen`);
+    ctaA.classList.toggle('hidden', isIntra);
+  }
+  if (ctaB) {
+    ctaB.href = urlB;
+    ctaB.textContent = L(`📺 ${nameB} 큰 화면 열기`, `📺 Open ${nameB} Screen`);
+    ctaB.classList.toggle('hidden', isIntra);
+  }
+  if (nsTitle) {
+    nsTitle.textContent = L('👉 방이 개설되었습니다! 지금 할 일', '👉 Room Ready! What to do next');
+  }
+  if (nsDesc) {
+    nsDesc.innerHTML = isIntra
+      ? L(
+          '① 오른쪽 <strong>[교실 큰 화면 열기]</strong>를 눌러 TV에 띄우세요 → ② 학생들이 큰 화면의 <strong>QR코드</strong>로 팀을 선택해 입장하면 → ③ 큰 화면 또는 아래 <strong>[전투 시작]</strong>을 누르세요!',
+          '① Click <strong>[Open Big Screen]</strong> on your classroom TV → ② Students scan the <strong>QR code</strong> to join Blue/Red → ③ Click <strong>[Start Battle]</strong>!'
+        )
+      : L(
+          '① 각 반 교실 TV에서 <strong>큰 화면 링크</strong>를 열어주세요 → ② 학생들이 QR로 입장하고 양 반 선생님이 <strong>[준비완료]</strong>를 누르면 → ③ 5초 뒤 자동으로 전투가 시작됩니다!',
+          '① Open each class’s <strong>Big Screen</strong> link on the TV → ② Students scan QR & both teachers click <strong>[Ready]</strong> → ③ Battle auto-starts in 5s!'
+        );
+  }
+
   if (room.topics) renderActiveTopics(room.topics);
 
   connectWs();
@@ -523,6 +554,20 @@ for (const btn of document.querySelectorAll('.copy-btn')) {
 
 function renderSnap(snap) {
   if (snap.cfg?.topics) renderActiveTopics(snap.cfg.topics);
+
+  // Show next-step onboarding banner only while in lobby
+  document.getElementById('next-step-banner')?.classList.toggle('hidden', snap.status !== 'lobby');
+
+  // Enable only valid match control buttons for current status
+  const btnStart = document.getElementById('ctl-start');
+  const btnPause = document.getElementById('ctl-pause');
+  const btnResume = document.getElementById('ctl-resume');
+  const btnEnd = document.getElementById('ctl-end');
+  if (btnStart) btnStart.disabled = snap.status !== 'lobby';
+  if (btnPause) btnPause.disabled = snap.status !== 'playing';
+  if (btnResume) btnResume.disabled = snap.status !== 'paused';
+  if (btnEnd) btnEnd.disabled = snap.status === 'lobby' || snap.status === 'ended';
+
   const clockEl = document.getElementById('kpi-clock');
   if (snap.status === 'lobby' && snap.autoStartRemaining > 0) {
     if (clockEl) clockEl.textContent = `00:0${snap.autoStartRemaining}`;
