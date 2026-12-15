@@ -181,7 +181,8 @@ export class UnitManager {
     const key = `${team}_${isElite ? 'elite' : 'reg'}`;
     const arr = this.pools[key];
     for (const u of arr) {
-      if (!u.active && !u.dying) {
+      // Never hijack a unit currently bound to another lane/slot!
+      if (!u.active && !u.dying && !u.slotKey) {
         u.active = true;
         u.root.visible = true;
         u.justBound = true;
@@ -190,6 +191,7 @@ export class UnitManager {
     }
     const u = createUnitInstance(this.knightGltf, this.sharedMats, team, isElite);
     u.active = true;
+    u.slotKey = null;
     u.justBound = true;
     this.scene.add(u.root);
     arr.push(u);
@@ -203,6 +205,10 @@ export class UnitManager {
       existing.root.visible = true;
       existing.justBound = false;
       return existing;
+    }
+    if (existing) {
+      existing.slotKey = null;
+      this.boundUnits.delete(slotKey);
     }
     const u = this._acquire(team, isElite);
     u.slotKey = slotKey;
@@ -258,7 +264,7 @@ export class UnitManager {
         if (prev > curTotal && lane.inCombat) {
           const deadNum = Math.min(3, prev - curTotal);
           const s = sampleLane(laneId, frontDist - dir * 2.2);
-          const y = getTerrainHeight(s.x, s.z);
+          const y = Math.max(0.55, getTerrainHeight(s.x, s.z));
           for (let d = 0; d < deadNum; d++) {
             const corpse = this._acquire(team, false);
             corpse.dying = true;
@@ -272,11 +278,12 @@ export class UnitManager {
         }
         this.prevCounts[key] = curTotal;
 
-        // Place frontline units in 3-rank formation with natural jitter (stable per-lane slot key!)
+        // Place frontline units in 3-rank formation with independent elite/reg slot keys (no index shift!)
         const totalFrontUnits = visReg + visElite;
         for (let idx = 0; idx < totalFrontUnits; idx++) {
           const isElite = idx < visElite;
-          const slotKey = `f_${laneId}_${team}_${isElite ? 'e' : 'r'}_${idx}`;
+          const localIdx = isElite ? idx : idx - visElite;
+          const slotKey = `f_${laneId}_${team}_${isElite ? 'e' : 'r'}_${localIdx}`;
           const u = this._acquireForSlot(slotKey, team, isElite);
 
           const rank = Math.floor(idx / 3); // 0, 1, 2...
@@ -326,9 +333,10 @@ export class UnitManager {
           if (smoothPos === undefined) {
             smoothPos = m.pos;
           } else if (snap.status === 'playing') {
-            // Advance smoothly at 60fps matching each squad's upgraded spdMult
+            // Advance smoothly at 60fps matching each squad's upgraded spdMult, clamped so it never overshoots frontline
             const predicted = smoothPos + dir * 10 * (m.spdMult || 1) * (snap.cfg?.timeScale || 1) * dt;
             smoothPos = THREE.MathUtils.lerp(predicted, m.pos, Math.min(1, dt * 8));
+            smoothPos = team === 'A' ? Math.min(frontDist, smoothPos) : Math.max(frontDist, smoothPos);
           } else {
             smoothPos = m.pos;
           }
@@ -374,7 +382,10 @@ export class UnitManager {
       if (!seenMarchIds.has(id)) this.marchInterp.delete(id);
     }
     for (const [sKey, u] of this.boundUnits) {
-      if (!u.active || u.dying) this.boundUnits.delete(sKey);
+      if (!u.active || u.dying) {
+        u.slotKey = null;
+        this.boundUnits.delete(sKey);
+      }
     }
 
     // Hide unused pooled units & advance animation mixers smoothly every frame (no alternating-frame flicker)
