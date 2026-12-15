@@ -372,6 +372,7 @@ export class MatchRoom {
         if (res.state) {
           ws.send(JSON.stringify({ type: 'player_state', data: res.state }));
         }
+        if (res.ok) this._broadcastSnapshot();
       } else if (msg.type === 'buy_potion') {
         const res = this.game.buyPotion(info.pid);
         ws.send(JSON.stringify({ type: 'shop_result', action: 'potion', data: res }));

@@ -77,8 +77,8 @@ export class Game {
         total,
         front: total * 0.5,
         pool: {
-          A: { n: 0, e: 0 },
-          B: { n: 0, e: 0 },
+          A: { n: 0, e: 0, atkMult: 1, spdMult: 1, defMult: 1 },
+          B: { n: 0, e: 0, atkMult: 1, spdMult: 1, defMult: 1 },
         },
         marching: [], // { id, team, n, e, pos, source }
         towers: TOWER_FRACTIONS.map((frac, slot) => {
@@ -423,7 +423,7 @@ export class Game {
     if (p.streak > p.maxStreak) p.maxStreak = p.streak;
 
     const reward = TIER_REWARDS[p.tier] || TIER_REWARDS.easy;
-    const mult = this._calcSpawnMultiplier(p.team, p.streak, p.atkLevel);
+    const mult = this._calcSpawnMultiplier(p.team, p.streak);
     const stage = TIMELINE[this.stageIdx] || TIMELINE[0];
     const soldiers = Math.max(1, Math.round(reward.soldiers * mult));
     const elites = reward.elites;
@@ -440,9 +440,13 @@ export class Game {
     p.goldEarned += goldGain;
     p.soldiersSpawned += soldiers + elites * 8;
 
-    // Dispatch marching squad (speed boosted by student's spdLevel)
-    const speedMult = 1 + p.spdLevel * 0.1;
-    this._spawnMarching(p.team, chosenLane, soldiers, elites, 'solve', speedMult);
+    // Dispatch marching squad with ONLY this student's ATK / SPD / DEF stats
+    const squadStats = {
+      atkMult: 1 + p.atkLevel * 0.15,
+      spdMult: 1 + p.spdLevel * 0.12,
+      defMult: 1 + p.defLevel * 0.15,
+    };
+    this._spawnMarching(p.team, chosenLane, soldiers, elites, 'solve', squadStats);
 
     // Check auto-upgrade immediately using team EXP
     this._tryAutoUpgrades(p.team);
@@ -471,8 +475,13 @@ export class Game {
     }
     p.streak = 0;
     p.cooldownUntil = Math.max(p.cooldownUntil, this.elapsed + 1.5);
+    const tm = this.teams[p.team];
+    tm.baseHp = Math.max(0, tm.baseHp - 5);
+    if (tm.baseHp <= 0) {
+      this._finish('base_destroyed');
+    }
     this._issueProblem(p, p.tier);
-    return { ok: true, state: this.getPlayerState(pid) };
+    return { ok: true, hpPenalty: 5, state: this.getPlayerState(pid) };
   }
 
   buyPotion(pid) {
@@ -518,17 +527,7 @@ export class Game {
     return { ok: true, stat, level: p[field], cost, state: this.getPlayerState(pid) };
   }
 
-  _getTeamDefenseMult(team) {
-    let totalDef = 0;
-    for (const p of this.players.values()) {
-      if (p.team === team && p.connected) totalDef += p.defLevel || 0;
-    }
-    // Each total def level gives ~1.5% damage reduction, capped at 35%
-    const reduction = Math.min(0.35, totalDef * 0.015);
-    return 1 - reduction;
-  }
-
-  _calcSpawnMultiplier(team, streak, atkLevel = 0) {
+  _calcSpawnMultiplier(team, streak) {
     const stage = TIMELINE[this.stageIdx] || TIMELINE[0];
     const phaseMult = stage.spawnMult || 1.0;
 
@@ -552,10 +551,7 @@ export class Game {
     // Base level bonus: +4% per level
     const baseLevelFactor = 1 + myTm.baseLevel * 0.04;
 
-    // Personal ATK upgrade bonus: +12% per level
-    const atkFactor = 1 + (atkLevel || 0) * 0.12;
-
-    return phaseMult * popFactor * comebackFactor * streakFactor * baseLevelFactor * atkFactor;
+    return phaseMult * popFactor * comebackFactor * streakFactor * baseLevelFactor;
   }
 
   _countConnected(team) {
@@ -566,7 +562,7 @@ export class Game {
     return c;
   }
 
-  _spawnMarching(team, laneId, soldiers, elites, source = 'solve', speedMult = 1.0) {
+  _spawnMarching(team, laneId, soldiers, elites, source = 'solve', stats = {}) {
     const lane = this.lanes[laneId];
     const startPos = team === 'A' ? 0 : lane.total;
     lane.marching.push({
@@ -575,10 +571,25 @@ export class Game {
       n: soldiers,
       e: elites,
       pos: startPos,
-      speedMult,
+      atkMult: stats.atkMult || 1.0,
+      spdMult: stats.spdMult || 1.0,
+      defMult: stats.defMult || 1.0,
       source,
     });
     this._pushEvent('spawn', { team, lane: laneId, n: soldiers, e: elites, source });
+  }
+
+  _mergeSquadIntoPool(pool, m) {
+    const oldPow = pool.n + 8 * pool.e;
+    const addPow = m.n + 8 * m.e;
+    const totalPow = oldPow + addPow;
+    if (totalPow > 0) {
+      pool.atkMult = (pool.atkMult * oldPow + (m.atkMult || 1) * addPow) / totalPow;
+      pool.spdMult = (pool.spdMult * oldPow + (m.spdMult || 1) * addPow) / totalPow;
+      pool.defMult = (pool.defMult * oldPow + (m.defMult || 1) * addPow) / totalPow;
+    }
+    pool.n += m.n;
+    pool.e += m.e;
   }
 
   // ---- Noise & Lobby Ready Input ----
@@ -865,19 +876,17 @@ export class Game {
     // 1. Advance marching squads toward front
     const remainingMarch = [];
     for (const m of lane.marching) {
-      const spd = this.cfg.marchSpeed * (m.speedMult || 1.0);
+      const spd = this.cfg.marchSpeed * (m.spdMult || 1.0);
       if (m.team === 'A') {
         m.pos += spd * dt;
         if (m.pos >= lane.front) {
-          lane.pool.A.n += m.n;
-          lane.pool.A.e += m.e;
+          this._mergeSquadIntoPool(lane.pool.A, m);
           continue;
         }
       } else {
         m.pos -= spd * dt;
         if (m.pos <= lane.front) {
-          lane.pool.B.n += m.n;
-          lane.pool.B.e += m.e;
+          this._mergeSquadIntoPool(lane.pool.B, m);
           continue;
         }
       }
@@ -887,17 +896,21 @@ export class Game {
 
     const pA = lane.pool.A.n + 8 * lane.pool.A.e;
     const pB = lane.pool.B.n + 8 * lane.pool.B.e;
+    const offA = (lane.pool.A.atkMult || 1) * (1 + ((lane.pool.A.spdMult || 1) - 1) * 0.5);
+    const offB = (lane.pool.B.atkMult || 1) * (1 + ((lane.pool.B.spdMult || 1) - 1) * 0.5);
+    const defA = lane.pool.A.defMult || 1;
+    const defB = lane.pool.B.defMult || 1;
 
-    // 2. Frontline combat between A and B
+    // 2. Frontline combat between A and B (scaled by each squad's ATK/SPD/DEF)
     lane.clashing = pA > 0.1 && pB > 0.1;
     if (lane.clashing) {
-      const lossA = this.cfg.combatLossRate * Math.min(pB, this.cfg.combatFrontCap) * dt;
-      const lossB = this.cfg.combatLossRate * Math.min(pA, this.cfg.combatFrontCap) * dt;
+      const lossA = (this.cfg.combatLossRate * Math.min(pB, this.cfg.combatFrontCap) * offB * dt) / defA;
+      const lossB = (this.cfg.combatLossRate * Math.min(pA, this.cfg.combatFrontCap) * offA * dt) / defB;
       this._applyPoolLoss(lane.pool.A, lossA);
       this._applyPoolLoss(lane.pool.B, lossB);
     }
 
-    // 3. Towers shoot enemies in range
+    // 3. Towers shoot enemies in range (mitigated by squad's own DEF)
     for (const tw of lane.towers) {
       tw.shooting = false;
       if (tw.level <= 0 || tw.hp <= 0) continue;
@@ -907,7 +920,7 @@ export class Game {
       if (enemyPower > 0.1 && Math.abs(lane.front - tw.dist) <= this.cfg.towerRange) {
         tw.shooting = true;
         const hpRatio = tw.hp / tw.maxHp;
-        const kills = 3 * tw.level * (0.5 + 0.5 * hpRatio) * dt;
+        const kills = (3 * tw.level * (0.5 + 0.5 * hpRatio) * dt) / (enemyPool.defMult || 1);
         this._applyPoolLoss(enemyPool, kills);
       }
     }
@@ -939,7 +952,7 @@ export class Game {
           if (lane.front <= stopPos + 1.5 && nextFront >= stopPos) {
             nextFront = Math.min(nextFront, stopPos);
             lane.blockedBy = { team: 'B', slot };
-            const dmg = this.cfg.towerDamageRate * Math.min(powA, this.cfg.towerDamageCap) * dt;
+            const dmg = this.cfg.towerDamageRate * Math.min(powA, this.cfg.towerDamageCap) * offA * dt;
             tw.hp = Math.max(0, tw.hp - dmg);
             if (tw.hp <= 0) {
               this._destroyTower(lane, tw);
@@ -959,7 +972,7 @@ export class Game {
           if (lane.front >= stopPos - 1.5 && nextFront <= stopPos) {
             nextFront = Math.max(nextFront, stopPos);
             lane.blockedBy = { team: 'A', slot };
-            const dmg = this.cfg.towerDamageRate * Math.min(powB, this.cfg.towerDamageCap) * dt;
+            const dmg = this.cfg.towerDamageRate * Math.min(powB, this.cfg.towerDamageCap) * offB * dt;
             tw.hp = Math.max(0, tw.hp - dmg);
             if (tw.hp <= 0) {
               this._destroyTower(lane, tw);
@@ -975,15 +988,13 @@ export class Game {
     const maxFront = lane.total - this.cfg.baseStopMargin;
     lane.front = Math.max(minFront, Math.min(maxFront, nextFront));
 
-    // 5. Base siege damage when front reaches enemy base (reduced by defending team's DEF upgrades)
+    // 5. Base siege damage when front reaches enemy base (scaled by attacking squad's ATK/SPD)
     if (lane.front >= maxFront - 0.5 && powA > 0.05) {
-      const defB = this._getTeamDefenseMult('B');
-      const dmg = this.cfg.baseDamageRate * Math.min(powA, this.cfg.baseDamageCap) * defB * dt;
+      const dmg = this.cfg.baseDamageRate * Math.min(powA, this.cfg.baseDamageCap) * offA * dt;
       this.teams.B.baseHp = Math.max(0, this.teams.B.baseHp - dmg);
     }
     if (lane.front <= minFront + 0.5 && powB > 0.05) {
-      const defA = this._getTeamDefenseMult('A');
-      const dmg = this.cfg.baseDamageRate * Math.min(powB, this.cfg.baseDamageCap) * defA * dt;
+      const dmg = this.cfg.baseDamageRate * Math.min(powB, this.cfg.baseDamageCap) * offB * dt;
       this.teams.A.baseHp = Math.max(0, this.teams.A.baseHp - dmg);
     }
 
@@ -1001,6 +1012,11 @@ export class Game {
     const rem = powerLoss - pool.n;
     pool.n = 0;
     pool.e = Math.max(0, pool.e - rem / 8);
+    if (pool.n <= 0 && pool.e <= 0) {
+      pool.atkMult = 1;
+      pool.spdMult = 1;
+      pool.defMult = 1;
+    }
   }
 
   _destroyTower(lane, tw) {

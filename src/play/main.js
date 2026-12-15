@@ -374,8 +374,8 @@ function handleGiveUpResult(res) {
     return;
   }
   resetAnswerInputs();
-  fb.style.color = '#8a6d1b';
-  fb.textContent = '🏳️ 문제를 포기하고 새 문제를 받았습니다. (연속 초기화)';
+  fb.style.color = '#c92a2a';
+  fb.textContent = `🏳️ 문제 포기! 성채 체력 -${res.hpPenalty || 5} · 새 문제를 받았습니다.`;
 }
 
 function handleShopResult(action, res) {
