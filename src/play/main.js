@@ -53,9 +53,9 @@ function applyPlayStaticI18n() {
   if (heroSpan) heroSpan.textContent = '✨ Golden Knight';
 
   const tierBtns = document.querySelectorAll('.tier-btn');
-  if (tierBtns[0]) tierBtns[0].innerHTML = 'Easy<small>1 Knight · 10G · 10XP</small>';
-  if (tierBtns[1]) tierBtns[1].innerHTML = 'Med<small>2 Knights · 25G · 25XP</small>';
-  if (tierBtns[2]) tierBtns[2].innerHTML = 'Hard<small>3 Knights · 60G · 60XP</small>';
+  if (tierBtns[0]) tierBtns[0].innerHTML = 'Easy · 🛡️ Warrior<small>1 Warrior · 10G · 10XP</small>';
+  if (tierBtns[1]) tierBtns[1].innerHTML = 'Med · 🏹 Archer<small>2 Archers · 25G · 25XP</small>';
+  if (tierBtns[2]) tierBtns[2].innerHTML = 'Hard · 🐎 Cavalry<small>3 Cavalry · 60G · 60XP</small>';
 
   setText('#btn-giveup', '🏳️ Skip');
   const fiW = document.getElementById('fi-whole');
@@ -598,11 +598,15 @@ function handleAnswerResult(res) {
   if (res.correct) {
     resetAnswerInputs();
     fb.style.color = '#1e7e34';
+    const unitNames = IS_EN
+      ? { warrior: '🛡️ Warrior', archer: '🏹 Archer', cavalry: '🐎 Cavalry' }
+      : { warrior: '🛡️ 전사', archer: '🏹 궁수', cavalry: '🐎 말탄 기사' };
+    const uLabel = unitNames[res.unitType] || L('🛡️ 전사', '🛡️ Warrior');
     const eliteTxt = res.elites > 0 ? L(` + ✨황금정예 ${res.elites}`, ` + ✨${res.elites} Golden Elite`) : '';
     const objTxt = res.objPts > 0 ? L(` · 쟁탈전 +${res.objPts}점!`, ` · Contest +${res.objPts}pts!`) : '';
     fb.textContent = L(
-      `✅ 정답! ${laneLabel(res.lane)} 병사 ${res.soldiers}${eliteTxt} 출격! (+${res.gold}G · +${res.exp} EXP${objTxt})`,
-      `✅ Correct! Deployed ${res.soldiers}${eliteTxt} to ${laneLabel(res.lane)}! (+${res.gold}G · +${res.exp} XP${objTxt})`
+      `✅ 정답! ${laneLabel(res.lane)} ${uLabel} ${res.soldiers}${eliteTxt} 출격! (+${res.gold}G · +${res.exp} EXP${objTxt})`,
+      `✅ Correct! Deployed ${res.soldiers} ${uLabel}${eliteTxt} to ${laneLabel(res.lane)}! (+${res.gold}G · +${res.exp} XP${objTxt})`
     );
     if (res.heroTriggered) {
       showToast(L('✨ 5연속 정답! 황금 정예 기사 출격!!', '✨ 5-Streak! Golden Elite Knight Deployed!!'));

@@ -111,6 +111,8 @@ export default {
   },
 };
 
+const ROOM_TTL_MS = 48 * 60 * 60 * 1000; // 48 hours auto-expiration
+
 export class MatchRoom {
   constructor(state, env) {
     this.state = state;
@@ -125,6 +127,50 @@ export class MatchRoom {
 
     this._initSql();
     this._loadMeta();
+  }
+
+  async _expireRoom() {
+    if (this.tickTimer) {
+      clearInterval(this.tickTimer);
+      this.tickTimer = null;
+    }
+    const reason =
+      this.meta?.lang === 'en'
+        ? 'This room expired after 48 hours.'
+        : '방 개설 후 48시간이 지나 자동으로 종료되었습니다.';
+    for (const [ws] of this.clients) {
+      try {
+        ws.send(JSON.stringify({ type: 'kicked', reason }));
+      } catch {
+        // ignore
+      }
+      try {
+        ws.close(4002, 'room_expired');
+      } catch {
+        // ignore
+      }
+    }
+    this.clients.clear();
+    this.meta = null;
+    this.game = null;
+    try {
+      await this.state.storage.deleteAll();
+    } catch (err) {
+      console.error('MatchRoom deleteAll error:', err);
+    }
+    this._initSql();
+  }
+
+  async _checkExpired() {
+    if (this.meta && Date.now() - this.meta.createdAt >= ROOM_TTL_MS) {
+      await this._expireRoom();
+      return true;
+    }
+    return false;
+  }
+
+  async alarm() {
+    await this._expireRoom();
   }
 
   _initSql() {
@@ -354,6 +400,7 @@ export class MatchRoom {
 
   async fetch(request) {
     const url = new URL(request.url);
+    await this._checkExpired();
 
     // Internal init from worker
     if (url.pathname === '/init' && request.method === 'POST') {
@@ -379,7 +426,12 @@ export class MatchRoom {
         now
       );
       this._loadMeta();
-      return jsonResponse({ ok: true, code: this.meta.code }, 200);
+      try {
+        await this.state.storage.setAlarm(now + ROOM_TTL_MS);
+      } catch (err) {
+        console.error('MatchRoom setAlarm error:', err);
+      }
+      return jsonResponse({ ok: true, code: this.meta.code, expiresAt: now + ROOM_TTL_MS }, 200);
     }
 
     // Internal info query

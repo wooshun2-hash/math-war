@@ -1,6 +1,5 @@
-// Skinned animated 3D Knight & Elite soldiers using KayKit Adventurers (CC0)
-// Maps aggregated server lane pools + marching squads -> visible 3-rank formations,
-// clash animations, actual Death_A fall animations on casualties, and victory Cheers.
+// Skinned animated 3D Units: Warrior (Easy), Archer (Mid, ranged arrows), Cavalry (Hard, mounted warhorse + lance), & Golden Elite (5-streak)
+// Uses KayKit Adventurers (CC0) + stylized low-poly 3D bows, quivers, lances, and animated warhorses.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { LANE_IDS, sampleLane, getTerrainHeight } from '../../../shared/map.js';
@@ -11,6 +10,10 @@ const TEAM_TINT = {
 };
 
 const GOLD_ARMOR = new THREE.Color(0xffcf40);
+const ARCHER_TINT = {
+  A: new THREE.Color(0x38bdf8), // bright sky-cyan ranger accent
+  B: new THREE.Color(0xfb7185), // bright crimson-rose ranger accent
+};
 
 function buildSharedUnitMaterials(knightGltf) {
   let baseMat = null;
@@ -19,13 +22,19 @@ function buildSharedUnitMaterials(knightGltf) {
       baseMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
     }
   });
-  const make = (team, isElite) => {
+  const make = (team, kind) => {
     const c = new THREE.MeshLambertMaterial({
       map: baseMat?.map || null,
     });
-    if (isElite) {
+    if (kind === 'elite') {
       c.color.copy(GOLD_ARMOR);
       c.emissive = TEAM_TINT[team].clone().multiplyScalar(0.32);
+    } else if (kind === 'archer') {
+      c.color.setHex(0xffffff).lerp(ARCHER_TINT[team], 0.58);
+      c.emissive = ARCHER_TINT[team].clone().multiplyScalar(0.18);
+    } else if (kind === 'cavalry') {
+      c.color.setHex(0xffffff).lerp(TEAM_TINT[team], 0.52).lerp(GOLD_ARMOR, 0.22);
+      c.emissive = TEAM_TINT[team].clone().multiplyScalar(0.24);
     } else {
       c.color.setHex(0xffffff).lerp(TEAM_TINT[team], 0.68);
       c.emissive = TEAM_TINT[team].clone().multiplyScalar(0.2);
@@ -33,48 +42,193 @@ function buildSharedUnitMaterials(knightGltf) {
     return c;
   };
   return {
-    A_reg: make('A', false),
-    A_elite: make('A', true),
-    B_reg: make('B', false),
-    B_elite: make('B', true),
+    A_warrior: make('A', 'warrior'),
+    A_archer: make('A', 'archer'),
+    A_cavalry: make('A', 'cavalry'),
+    A_elite: make('A', 'elite'),
+    B_warrior: make('B', 'warrior'),
+    B_archer: make('B', 'archer'),
+    B_cavalry: make('B', 'cavalry'),
+    B_elite: make('B', 'elite'),
+    wood: new THREE.MeshLambertMaterial({ color: 0x7c4a1d }),
+    string: new THREE.MeshBasicMaterial({ color: 0xfef3c7 }),
+    steel: new THREE.MeshLambertMaterial({ color: 0xdbeafe, emissive: 0x1e293b }),
+    horseA: new THREE.MeshLambertMaterial({ color: 0xe6dcc8 }), // pale warhorse for Blue
+    horseB: new THREE.MeshLambertMaterial({ color: 0x5c3a24 }), // dark bay warhorse for Red
+    mane: new THREE.MeshLambertMaterial({ color: 0x2b1b12 }),
+    bardingA: new THREE.MeshLambertMaterial({ color: 0x1d6fe8, emissive: 0x0a2558 }),
+    bardingB: new THREE.MeshLambertMaterial({ color: 0xd92626, emissive: 0x4d0a0a }),
+    goldTrim: new THREE.MeshLambertMaterial({ color: 0xfacc15, emissive: 0x6b4f00 }),
   };
 }
 
+// Shared lightweight low-poly geometries for props & warhorse
 const SHARED_RING_GEO = new THREE.RingGeometry(0.42, 0.72, 12);
+const SHARED_CAV_RING_GEO = new THREE.RingGeometry(0.68, 1.02, 14);
 const SHARED_PLUME_GEO = new THREE.ConeGeometry(0.28, 1.05, 6);
 
-function createUnitInstance(knightGltf, sharedMats, team, isElite) {
-  const root = SkeletonUtils.clone(knightGltf.scene);
-  const scale = isElite ? 3.15 : 2.25;
-  root.scale.setScalar(scale);
+// Archer bow & quiver
+const BOW_ARC_GEO = new THREE.TorusGeometry(0.58, 0.055, 5, 12, Math.PI * 1.15);
+const BOW_STR_GEO = new THREE.CylinderGeometry(0.015, 0.015, 1.08, 4);
+const QUIVER_GEO = new THREE.CylinderGeometry(0.14, 0.11, 0.68, 6);
+const HOOD_GEO = new THREE.ConeGeometry(0.36, 0.42, 6);
 
-  const sharedMat = sharedMats[`${team}_${isElite ? 'elite' : 'reg'}`];
-  root.traverse((obj) => {
+// Cavalry warhorse & lance
+const HORSE_BODY_GEO = new THREE.BoxGeometry(0.66, 0.56, 1.48);
+const HORSE_BARDING_GEO = new THREE.BoxGeometry(0.74, 0.44, 1.12);
+const HORSE_NECK_GEO = new THREE.BoxGeometry(0.34, 0.64, 0.42);
+const HORSE_HEAD_GEO = new THREE.BoxGeometry(0.30, 0.30, 0.62);
+const HORSE_LEG_GEO = new THREE.BoxGeometry(0.16, 0.66, 0.18);
+const HORSE_TAIL_GEO = new THREE.BoxGeometry(0.12, 0.52, 0.14);
+const LANCE_SHAFT_GEO = new THREE.CylinderGeometry(0.045, 0.075, 2.75, 6);
+const LANCE_TIP_GEO = new THREE.ConeGeometry(0.11, 0.42, 5);
+const PENNANT_GEO = new THREE.PlaneGeometry(0.48, 0.24);
+
+function attachArcherGear(root, team, sharedMats) {
+  // Longbow held on front-left
+  const bowGroup = new THREE.Group();
+  bowGroup.position.set(0.42, 1.18, 0.48);
+  bowGroup.rotation.y = Math.PI / 2;
+
+  const arc = new THREE.Mesh(BOW_ARC_GEO, sharedMats.wood);
+  arc.rotation.z = -Math.PI * 0.575;
+  bowGroup.add(arc);
+
+  const str = new THREE.Mesh(BOW_STR_GEO, sharedMats.string);
+  str.position.x = -0.14;
+  bowGroup.add(str);
+  root.add(bowGroup);
+
+  // Back quiver
+  const quiver = new THREE.Mesh(QUIVER_GEO, sharedMats.wood);
+  quiver.position.set(-0.18, 1.25, -0.34);
+  quiver.rotation.z = 0.35;
+  quiver.rotation.x = -0.18;
+  root.add(quiver);
+
+  // Pointed ranger cap/hood accent
+  const hood = new THREE.Mesh(HOOD_GEO, team === 'A' ? sharedMats.bardingA : sharedMats.bardingB);
+  hood.position.set(0, 2.08, -0.05);
+  hood.rotation.x = -0.22;
+  root.add(hood);
+}
+
+function createWarhorseMount(team, sharedMats) {
+  const horse = new THREE.Group();
+  const bodyMat = team === 'A' ? sharedMats.horseA : sharedMats.horseB;
+  const bardMat = team === 'A' ? sharedMats.bardingA : sharedMats.bardingB;
+
+  const body = new THREE.Mesh(HORSE_BODY_GEO, bodyMat);
+  body.position.set(0, 0.88, 0);
+  horse.add(body);
+
+  // Armored caparison / saddle cloth
+  const barding = new THREE.Mesh(HORSE_BARDING_GEO, bardMat);
+  barding.position.set(0, 0.90, -0.02);
+  horse.add(barding);
+
+  const neck = new THREE.Mesh(HORSE_NECK_GEO, bodyMat);
+  neck.position.set(0, 1.32, 0.62);
+  neck.rotation.x = 0.42;
+  horse.add(neck);
+
+  const head = new THREE.Mesh(HORSE_HEAD_GEO, bodyMat);
+  head.position.set(0, 1.56, 0.90);
+  head.rotation.x = 0.25;
+  horse.add(head);
+
+  const tail = new THREE.Mesh(HORSE_TAIL_GEO, sharedMats.mane);
+  tail.position.set(0, 0.82, -0.82);
+  tail.rotation.x = -0.45;
+  horse.add(tail);
+
+  // 4 animated legs (pivoted at hip/shoulder)
+  const legSpecs = [
+    [-0.22, 0.62, 0.50, 0],
+    [0.22, 0.62, 0.50, Math.PI],
+    [-0.22, 0.62, -0.50, Math.PI],
+    [0.22, 0.62, -0.50, 0],
+  ];
+  const legs = legSpecs.map(([lx, ly, lz, phase]) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(lx, ly, lz);
+    const mesh = new THREE.Mesh(HORSE_LEG_GEO, bodyMat);
+    mesh.position.y = -0.30;
+    pivot.add(mesh);
+    horse.add(pivot);
+    return { pivot, phase };
+  });
+
+  // Jousting lance with team pennant
+  const lanceGroup = new THREE.Group();
+  lanceGroup.position.set(0.46, 1.68, 0.45);
+  lanceGroup.rotation.x = Math.PI * 0.44;
+  const shaft = new THREE.Mesh(LANCE_SHAFT_GEO, sharedMats.wood);
+  lanceGroup.add(shaft);
+  const tip = new THREE.Mesh(LANCE_TIP_GEO, sharedMats.steel);
+  tip.position.y = 1.56;
+  lanceGroup.add(tip);
+  const pennant = new THREE.Mesh(PENNANT_GEO, bardMat);
+  pennant.material = bardMat.clone();
+  pennant.material.side = THREE.DoubleSide;
+  pennant.position.set(0.24, 1.12, 0);
+  lanceGroup.add(pennant);
+  horse.add(lanceGroup);
+
+  return { horse, legs, lanceGroup };
+}
+
+function createUnitInstance(knightGltf, sharedMats, team, kind) {
+  const isElite = kind === 'elite';
+  const isCavalry = kind === 'cavalry';
+  const isArcher = kind === 'archer';
+
+  const container = new THREE.Group();
+  const rider = SkeletonUtils.clone(knightGltf.scene);
+  const sharedMat = sharedMats[`${team}_${kind}`] || sharedMats[`${team}_warrior`];
+
+  rider.traverse((obj) => {
     if (!obj.isMesh) return;
-    // Soldiers have ground team rings; disabling per-soldier skinned shadow pass cuts GPU cost by ~50%
     obj.castShadow = false;
     obj.receiveShadow = false;
     obj.frustumCulled = false;
     obj.material = sharedMat;
   });
 
-  // Ground team halo ring under feet (depthWrite: false + polygonOffset prevents Z-fighting flicker!)
+  let horseRig = null;
+  if (isCavalry) {
+    horseRig = createWarhorseMount(team, sharedMats);
+    container.add(horseRig.horse);
+    rider.position.set(0, 0.92, -0.06);
+    rider.scale.setScalar(0.86);
+    container.add(rider);
+  } else {
+    if (isArcher) {
+      attachArcherGear(rider, team, sharedMats);
+    }
+    container.add(rider);
+  }
+
+  const baseScale = isElite ? 3.15 : isCavalry ? 2.45 : isArcher ? 2.05 : 2.25;
+  container.scale.setScalar(baseScale);
+
+  // Ground team halo ring under feet
   const disc = new THREE.Mesh(
-    SHARED_RING_GEO,
+    isCavalry ? SHARED_CAV_RING_GEO : SHARED_RING_GEO,
     new THREE.MeshBasicMaterial({
-      color: isElite ? 0xffd24c : TEAM_TINT[team],
+      color: isElite ? 0xffd24c : isArcher ? ARCHER_TINT[team] : TEAM_TINT[team],
       side: THREE.DoubleSide,
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -4,
-      opacity: isElite ? 0.92 : 0.7,
+      opacity: isElite ? 0.92 : 0.72,
     })
   );
   disc.rotation.x = -Math.PI / 2;
   disc.position.y = 0.14;
   disc.renderOrder = 2;
-  root.add(disc);
+  container.add(disc);
 
   // Elite golden plume crest above helmet
   if (isElite) {
@@ -89,11 +243,11 @@ function createUnitInstance(knightGltf, sharedMats, team, isElite) {
     );
     plume.position.set(0, 2.25, -0.1);
     plume.rotation.x = -0.35;
-    root.add(plume);
+    container.add(plume);
   }
 
-  // AnimationMixer with core clips
-  const mixer = new THREE.AnimationMixer(root);
+  // AnimationMixer bound to rider skeleton
+  const mixer = new THREE.AnimationMixer(rider);
   const actions = {};
   const clipMap = {
     idle: 'Idle',
@@ -111,9 +265,9 @@ function createUnitInstance(knightGltf, sharedMats, team, isElite) {
         act.setLoop(THREE.LoopOnce, 1);
         act.clampWhenFinished = true;
       } else if (alias === 'run') {
-        act.timeScale = 0.85;
+        act.timeScale = isCavalry ? 0.55 : 0.85;
       } else if (alias === 'attack') {
-        act.timeScale = 1.0;
+        act.timeScale = isArcher ? 0.75 : 1.0;
       }
       actions[alias] = act;
     }
@@ -137,19 +291,25 @@ function createUnitInstance(knightGltf, sharedMats, team, isElite) {
   play('idle', Math.random() * 2);
 
   return {
-    root,
+    root: container,
+    horseRig,
     mixer,
     play,
     team,
-    isElite,
+    kind,
+    baseScale,
     active: false,
     dying: false,
     deathTimer: 0,
     phase: Math.random() * 10,
+    gallopT: Math.random() * 6,
+    arrowCd: 0.4 + Math.random() * 1.1,
     targetPos: new THREE.Vector3(),
     targetYaw: 0,
   };
 }
+
+const UNIT_KINDS = ['warrior', 'archer', 'cavalry', 'elite'];
 
 export class UnitManager {
   constructor(scene, assets, effects, quality = 'high') {
@@ -157,31 +317,29 @@ export class UnitManager {
     this.knightGltf = assets.models.knight;
     this.sharedMats = this.knightGltf ? buildSharedUnitMaterials(this.knightGltf) : null;
     this.effects = effects;
-    this.maxUnits = quality === 'high' ? 42 : quality === 'medium' ? 34 : 30;
-    this.pools = {
-      A_reg: [],
-      A_elite: [],
-      B_reg: [],
-      B_elite: [],
-    };
+    this.maxUnits = quality === 'high' ? 44 : quality === 'medium' ? 36 : 30;
+    this.pools = {};
+    for (const team of ['A', 'B']) {
+      for (const kind of UNIT_KINDS) {
+        this.pools[`${team}_${kind}`] = [];
+      }
+    }
     this.dyingUnits = [];
     this.boundUnits = new Map(); // slotKey -> unit (prevents cross-lane teleportation!)
     this.prevCounts = {}; // `${laneId}_${team}` -> visible count for death trigger
     this.marchInterp = new Map(); // marchId -> smooth 60fps distance along lane
     this.sparkTimer = 0;
-    this.animFrame = 0;
-    this.animAccumDt = 0;
   }
 
   setQuality(quality) {
-    this.maxUnits = quality === 'high' ? 42 : quality === 'medium' ? 34 : 30;
+    this.maxUnits = quality === 'high' ? 44 : quality === 'medium' ? 36 : 30;
   }
 
-  _acquire(team, isElite) {
-    const key = `${team}_${isElite ? 'elite' : 'reg'}`;
+  _acquire(team, kind = 'warrior') {
+    const cleanKind = UNIT_KINDS.includes(kind) ? kind : 'warrior';
+    const key = `${team}_${cleanKind}`;
     const arr = this.pools[key];
     for (const u of arr) {
-      // Never hijack a unit currently bound to another lane/slot!
       if (!u.active && !u.dying && !u.slotKey) {
         u.active = true;
         u.root.visible = true;
@@ -189,7 +347,7 @@ export class UnitManager {
         return u;
       }
     }
-    const u = createUnitInstance(this.knightGltf, this.sharedMats, team, isElite);
+    const u = createUnitInstance(this.knightGltf, this.sharedMats, team, cleanKind);
     u.active = true;
     u.slotKey = null;
     u.justBound = true;
@@ -198,9 +356,10 @@ export class UnitManager {
     return u;
   }
 
-  _acquireForSlot(slotKey, team, isElite) {
+  _acquireForSlot(slotKey, team, kind = 'warrior') {
+    const cleanKind = UNIT_KINDS.includes(kind) ? kind : 'warrior';
     const existing = this.boundUnits.get(slotKey);
-    if (existing && !existing.dying && existing.team === team && existing.isElite === isElite) {
+    if (existing && !existing.dying && existing.team === team && existing.kind === cleanKind) {
       existing.active = true;
       existing.root.visible = true;
       existing.justBound = false;
@@ -210,7 +369,7 @@ export class UnitManager {
       existing.slotKey = null;
       this.boundUnits.delete(slotKey);
     }
-    const u = this._acquire(team, isElite);
+    const u = this._acquire(team, cleanKind);
     u.slotKey = slotKey;
     this.boundUnits.set(slotKey, u);
     return u;
@@ -228,20 +387,17 @@ export class UnitManager {
 
     // Compute total power across all lanes to proportionally allocate up to maxUnits
     let totalWeight = 0;
-    const laneDemand = {};
     for (const laneId of LANE_IDS) {
       const l = snap.lanes[laneId];
       for (const team of ['A', 'B']) {
         const p = l.pool[team];
         const mCount = l.marching.filter((m) => m.team === team).length;
         const w = Math.min(30, Math.ceil(p.n / 4)) + Math.min(8, Math.ceil(p.e)) + Math.min(8, mCount * 2);
-        laneDemand[`${laneId}_${team}`] = w;
         totalWeight += w;
       }
     }
 
     const scaleCap = totalWeight > this.maxUnits ? this.maxUnits / totalWeight : 1;
-
     const seenMarchIds = new Set();
 
     // Place frontline & marching formations per lane
@@ -253,20 +409,25 @@ export class UnitManager {
         const dir = team === 'A' ? 1 : -1;
         const pool = lane.pool[team];
 
-        // Visible regular & elite counts (1:1 mapping for 1/2/3 spawns, capped by maxUnits)
-        let visReg = pool.n > 0.2 ? Math.max(1, Math.min(18, Math.round(pool.n * scaleCap))) : 0;
-        let visElite = pool.e > 0.1 ? Math.max(1, Math.min(6, Math.round(pool.e * scaleCap))) : 0;
+        // Split visible frontline pool by class: Elites, Cavalry, Warriors (frontline), Archers (backline)
+        const rawW = pool.w ?? pool.n;
+        const rawA = pool.a ?? 0;
+        const rawC = pool.c ?? 0;
+        const visElite = pool.e > 0.1 ? Math.max(1, Math.min(5, Math.round(pool.e * scaleCap))) : 0;
+        const visCav = rawC > 0.2 ? Math.max(1, Math.min(6, Math.round(rawC * scaleCap))) : 0;
+        const visWar = rawW > 0.2 ? Math.max(1, Math.min(8, Math.round(rawW * scaleCap))) : 0;
+        const visArch = rawA > 0.2 ? Math.max(1, Math.min(7, Math.round(rawA * scaleCap))) : 0;
 
         // Detect casualties -> trigger Death_A animation!
         const key = `${laneId}_${team}`;
         const prev = this.prevCounts[key] || 0;
-        const curTotal = visReg + visElite;
+        const curTotal = visElite + visCav + visWar + visArch;
         if (prev > curTotal && lane.inCombat) {
           const deadNum = Math.min(3, prev - curTotal);
           const s = sampleLane(laneId, frontDist - dir * 2.2);
           const y = Math.max(0.55, getTerrainHeight(s.x, s.z));
           for (let d = 0; d < deadNum; d++) {
-            const corpse = this._acquire(team, false);
+            const corpse = this._acquire(team, 'warrior');
             corpse.dying = true;
             corpse.deathTimer = 2.4;
             const spread = (Math.random() - 0.5) * 4.5;
@@ -278,32 +439,41 @@ export class UnitManager {
         }
         this.prevCounts[key] = curTotal;
 
-        // Place frontline units in 3-rank formation with independent elite/reg slot keys (no index shift!)
-        const totalFrontUnits = visReg + visElite;
-        for (let idx = 0; idx < totalFrontUnits; idx++) {
-          const isElite = idx < visElite;
-          const localIdx = isElite ? idx : idx - visElite;
-          const slotKey = `f_${laneId}_${team}_${isElite ? 'e' : 'r'}_${localIdx}`;
-          const u = this._acquireForSlot(slotKey, team, isElite);
+        // Ordered tactical formation: Elites & Cavalry & Warriors up front, Archers in ranged backline!
+        const frontList = [];
+        for (let i = 0; i < visElite; i++) frontList.push({ kind: 'elite', localIdx: i, backOffset: 0 });
+        for (let i = 0; i < visCav; i++) frontList.push({ kind: 'cavalry', localIdx: i, backOffset: 0.6 });
+        for (let i = 0; i < visWar; i++) frontList.push({ kind: 'warrior', localIdx: i, backOffset: 0 });
+        for (let i = 0; i < visArch; i++) frontList.push({ kind: 'archer', localIdx: i, backOffset: 6.5 });
 
-          const rank = Math.floor(idx / 3); // 0, 1, 2...
-          const col = (idx % 3) - 1; // -1, 0, 1
-          const jitterAlong = Math.sin(idx * 2.7 + u.phase) * 0.7;
+        const enemyFrontSample = sampleLane(laneId, Math.max(4, Math.min(lane.total - 4, frontDist + dir * 2.5)));
+        const enemyFrontY = Math.max(0.55, getTerrainHeight(enemyFrontSample.x, enemyFrontSample.z));
+
+        for (let idx = 0; idx < frontList.length; idx++) {
+          const item = frontList[idx];
+          const slotKey = `f_${laneId}_${team}_${item.kind}_${item.localIdx}`;
+          const u = this._acquireForSlot(slotKey, team, item.kind);
+
+          const isArcher = item.kind === 'archer';
+          const rankIdx = isArcher ? item.localIdx : idx;
+          const rank = Math.floor(rankIdx / 3);
+          const col = (rankIdx % 3) - 1;
+          const jitterAlong = Math.sin(idx * 2.7 + u.phase) * 0.65;
           const jitterLat = Math.cos(idx * 3.1 + u.phase) * 0.55;
 
+          const spacing = item.kind === 'cavalry' ? 3.2 : 2.5;
           const dist = Math.max(
             6,
-            Math.min(lane.total - 6, frontDist - dir * (1.8 + rank * 2.5 + jitterAlong))
+            Math.min(lane.total - 6, frontDist - dir * (1.8 + item.backOffset + rank * spacing + jitterAlong))
           );
           const s = sampleLane(laneId, dist);
-          const lat = col * 2.35 + jitterLat;
+          const lat = col * 2.45 + jitterLat;
           const wx = s.x - s.tz * lat;
           const wz = s.z + s.tx * lat;
           const wy = Math.max(0.55, getTerrainHeight(wx, wz));
 
-          const baseScale = isElite ? 3.15 : 2.25;
-          const pwrBoost = Math.min(1.38, 1 + Math.max(0, (pool.pwr || 1) - 1) * 0.16);
-          u.root.scale.setScalar(baseScale * pwrBoost);
+          const pwrBoost = Math.min(1.32, 1 + Math.max(0, (pool.pwr || 1) - 1) * 0.14);
+          u.root.scale.setScalar(u.baseScale * pwrBoost);
 
           u.targetPos.set(wx, wy, wz);
           if (u.justBound || u.root.position.distanceToSquared(u.targetPos) > 400) {
@@ -313,15 +483,43 @@ export class UnitManager {
           }
           u.root.rotation.y = Math.atan2(s.tx * dir, s.tz * dir);
 
-          // Choose animation
+          // Choose animation & ranged archer arrow volleys
+          const isMoving = snap.status === 'playing' && !lane.inCombat;
           if (snap.status === 'ended' && snap.result?.winner === team) {
             u.play('cheer', u.phase);
           } else if (snap.status === 'plan' || snap.status === 'paused' || snap.status === 'lobby') {
             u.play('idle', u.phase);
-          } else if (lane.inCombat && rank <= 2) {
+          } else if (lane.inCombat && (isArcher || rank <= 2)) {
             u.play('attack', u.phase);
+            if (isArcher) {
+              u.arrowCd -= dt;
+              if (u.arrowCd <= 0) {
+                u.arrowCd = 1.05 + Math.random() * 0.75;
+                const start = new THREE.Vector3(wx, wy + 2.6, wz);
+                const end = new THREE.Vector3(
+                  enemyFrontSample.x + (Math.random() - 0.5) * 4.0,
+                  enemyFrontY + 1.4,
+                  enemyFrontSample.z + (Math.random() - 0.5) * 4.0
+                );
+                this.effects.spawnArrow(start, end, team);
+              }
+            }
           } else {
             u.play('run', u.phase);
+          }
+
+          // Animate warhorse legs & lance bobbing for Cavalry
+          if (u.horseRig) {
+            const gallopSpd = isMoving ? 14 : lane.inCombat ? 7 : 0;
+            if (gallopSpd > 0) {
+              u.gallopT += dt * gallopSpd;
+              for (const leg of u.horseRig.legs) {
+                leg.pivot.rotation.x = Math.sin(u.gallopT + leg.phase) * (isMoving ? 0.65 : 0.25);
+              }
+              u.horseRig.lanceGroup.rotation.x = Math.PI * 0.44 + Math.sin(u.gallopT * 0.8) * (lane.inCombat ? 0.22 : 0.06);
+            } else {
+              for (const leg of u.horseRig.legs) leg.pivot.rotation.x = 0;
+            }
           }
         }
 
@@ -333,7 +531,6 @@ export class UnitManager {
           if (smoothPos === undefined) {
             smoothPos = m.pos;
           } else if (snap.status === 'playing') {
-            // Advance smoothly at 60fps matching each squad's upgraded spdMult, clamped so it never overshoots frontline
             const predicted = smoothPos + dir * 10 * (m.spdMult || 1) * (snap.cfg?.timeScale || 1) * dt;
             smoothPos = THREE.MathUtils.lerp(predicted, m.pos, Math.min(1, dt * 8));
             smoothPos = team === 'A' ? Math.min(frontDist, smoothPos) : Math.max(frontDist, smoothPos);
@@ -343,26 +540,33 @@ export class UnitManager {
           this.marchInterp.set(m.id, smoothPos);
 
           const squadVis = Math.max(1, Math.min(3, Math.round(m.n)));
+          const marchKind = m.unitType || 'warrior';
           for (let k = 0; k < squadVis; k++) {
-            const isElite = (m.e > 0 && k === 0) || (m.pwr >= 2.2 && k === 0);
-            const u = this._acquireForSlot(`m_${m.id}_${k}`, team, isElite);
-            const baseScale = isElite ? 3.0 : 2.25;
-            const pwrBoost = Math.min(1.35, 1 + Math.max(0, (m.pwr || 1) - 1) * 0.16);
-            u.root.scale.setScalar(baseScale * pwrBoost);
-            const dist = Math.max(4, Math.min(lane.total - 4, smoothPos - dir * k * 2.2));
+            const kind = m.e > 0 && k === 0 ? 'elite' : marchKind;
+            const u = this._acquireForSlot(`m_${m.id}_${k}`, team, kind);
+            const pwrBoost = Math.min(1.3, 1 + Math.max(0, (m.pwr || 1) - 1) * 0.14);
+            u.root.scale.setScalar(u.baseScale * pwrBoost);
+            const dist = Math.max(4, Math.min(lane.total - 4, smoothPos - dir * k * (kind === 'cavalry' ? 3.2 : 2.2)));
             const s = sampleLane(laneId, dist);
-            const lat = ((k % 3) - 1) * 1.6;
+            const lat = ((k % 3) - 1) * 1.75;
             const wx = s.x - s.tz * lat;
             const wz = s.z + s.tx * lat;
             const wy = Math.max(0.55, getTerrainHeight(wx, wz));
             u.root.position.set(wx, wy, wz);
             u.root.rotation.y = Math.atan2(s.tx * dir, s.tz * dir);
             u.play(snap.status === 'playing' ? 'run' : 'idle', u.phase);
+
+            if (u.horseRig && snap.status === 'playing') {
+              u.gallopT += dt * 16;
+              for (const leg of u.horseRig.legs) {
+                leg.pivot.rotation.x = Math.sin(u.gallopT + leg.phase) * 0.72;
+              }
+            }
           }
         }
       }
 
-      // Clash sparks, dust & ground battle scorch decals at frontline
+      // Clash sparks at frontline
       if (lane.clashing && snap.status === 'playing') {
         this.sparkTimer -= dt;
         if (this.sparkTimer <= 0) {
@@ -370,9 +574,6 @@ export class UnitManager {
           const s = sampleLane(laneId, frontDist);
           const gy = getTerrainHeight(s.x, s.z);
           this.effects.spawnClashSpark(s.x + (Math.random() - 0.5) * 3, gy + 1.4, s.z + (Math.random() - 0.5) * 3);
-          if (Math.random() < 0.25) {
-            this.effects.spawnGroundScorch(s.x + (Math.random() - 0.5) * 3.5, gy, s.z + (Math.random() - 0.5) * 3.5, 1.1);
-          }
         }
       }
     }
@@ -388,7 +589,7 @@ export class UnitManager {
       }
     }
 
-    // Hide unused pooled units & advance animation mixers smoothly every frame (no alternating-frame flicker)
+    // Hide unused pooled units & advance animation mixers smoothly every frame
     for (const arr of Object.values(this.pools)) {
       for (const u of arr) {
         if (!u.active && !u.dying) {

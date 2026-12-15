@@ -3,9 +3,9 @@ import { LANE_IDS, LANES, TOWER_FRACTIONS, getLaneLength } from './map.js';
 import { ALL_TOPIC_IDS, normalizeTopics, generateProblem, checkAnswer } from './problems.js';
 
 export const TIER_REWARDS = {
-  easy: { soldiers: 1, elites: 0, exp: 10, gold: 10 },
-  mid: { soldiers: 2, elites: 0, exp: 25, gold: 25 },
-  hard: { soldiers: 3, elites: 0, exp: 60, gold: 60 },
+  easy: { unitType: 'warrior', soldiers: 1, elites: 0, exp: 10, gold: 10, baseAtk: 1.0, baseDef: 1.2, baseSpd: 1.0 },
+  mid: { unitType: 'archer', soldiers: 2, elites: 0, exp: 25, gold: 25, baseAtk: 1.3, baseDef: 0.85, baseSpd: 1.05 },
+  hard: { unitType: 'cavalry', soldiers: 3, elites: 0, exp: 60, gold: 60, baseAtk: 1.55, baseDef: 1.45, baseSpd: 1.35 },
 };
 
 export const POTION_COST = 150;
@@ -111,8 +111,8 @@ export class Game {
         total,
         front: total * 0.5,
         pool: {
-          A: { n: 0, e: 0, atkMult: 1, spdMult: 1, defMult: 1 },
-          B: { n: 0, e: 0, atkMult: 1, spdMult: 1, defMult: 1 },
+          A: { n: 0, w: 0, a: 0, c: 0, e: 0, atkMult: 1, spdMult: 1, defMult: 1 },
+          B: { n: 0, w: 0, a: 0, c: 0, e: 0, atkMult: 1, spdMult: 1, defMult: 1 },
         },
         marching: [], // { id, team, n, e, pos, source }
         towers: TOWER_FRACTIONS.map((frac, slot) => {
@@ -301,6 +301,9 @@ export class Game {
       if (inMyHalf) {
         wipedPower += l.pool[enemy].n + 8 * l.pool[enemy].e;
         l.pool[enemy].n = 0;
+        l.pool[enemy].w = 0;
+        l.pool[enemy].a = 0;
+        l.pool[enemy].c = 0;
         l.pool[enemy].e = 0;
       }
       const kept = [];
@@ -589,11 +592,12 @@ export class Game {
       else this.objective.scoreB += objPts;
     }
 
-    // Dispatch marching squad with ONLY this student's ATK / SPD / DEF stats (strong RPG scaling!)
+    // Dispatch marching squad with unit-class base stats × student's personal RPG stats
     const squadStats = {
-      atkMult: 1 + p.atkLevel * 0.30,
-      spdMult: 1 + p.spdLevel * 0.20,
-      defMult: 1 + p.defLevel * 0.35,
+      unitType: reward.unitType || 'warrior',
+      atkMult: (reward.baseAtk || 1.0) * (1 + p.atkLevel * 0.30),
+      spdMult: (reward.baseSpd || 1.0) * (1 + p.spdLevel * 0.20),
+      defMult: (reward.baseDef || 1.0) * (1 + p.defLevel * 0.35),
       upgradeLv: p.atkLevel + p.spdLevel + p.defLevel,
     };
     this._spawnMarching(p.team, chosenLane, soldiers, elites, heroTriggered ? 'hero' : 'solve', squadStats);
@@ -625,6 +629,7 @@ export class Game {
     return {
       ok: true,
       correct: true,
+      unitType: reward.unitType || 'warrior',
       soldiers,
       elites,
       heroTriggered,
@@ -747,9 +752,11 @@ export class Game {
   _spawnMarching(team, laneId, soldiers, elites, source = 'solve', stats = {}) {
     const lane = this.lanes[laneId];
     const startPos = team === 'A' ? 0 : lane.total;
+    const unitType = stats.unitType || 'warrior';
     lane.marching.push({
       id: ++this.marchSeq,
       team,
+      unitType,
       n: soldiers,
       e: elites,
       pos: startPos,
@@ -759,7 +766,7 @@ export class Game {
       upgradeLv: stats.upgradeLv || 0,
       source,
     });
-    this._pushEvent('spawn', { team, lane: laneId, n: soldiers, e: elites, source });
+    this._pushEvent('spawn', { team, lane: laneId, unitType, n: soldiers, e: elites, source });
   }
 
   _mergeSquadIntoPool(pool, m) {
@@ -771,7 +778,11 @@ export class Game {
       pool.spdMult = (pool.spdMult * oldPow + (m.spdMult || 1) * addPow) / totalPow;
       pool.defMult = (pool.defMult * oldPow + (m.defMult || 1) * addPow) / totalPow;
     }
-    pool.n += m.n;
+    const ut = m.unitType || 'warrior';
+    if (ut === 'archer') pool.a = (pool.a || 0) + m.n;
+    else if (ut === 'cavalry') pool.c = (pool.c || 0) + m.n;
+    else pool.w = (pool.w || 0) + m.n;
+    pool.n = (pool.w || 0) + (pool.a || 0) + (pool.c || 0);
     pool.e += m.e;
   }
 
@@ -1262,13 +1273,22 @@ export class Game {
 
   _applyPoolLoss(pool, powerLoss) {
     if (powerLoss <= 0) return;
-    if (pool.n >= powerLoss) {
-      pool.n -= powerLoss;
-      return;
+    let rem = powerLoss;
+    // Frontline Warriors absorb damage first, then Cavalry, then backline Archers, then Elites
+    for (const k of ['w', 'c', 'a']) {
+      const cur = pool[k] || 0;
+      if (cur >= rem) {
+        pool[k] = cur - rem;
+        rem = 0;
+        break;
+      }
+      rem -= cur;
+      pool[k] = 0;
     }
-    const rem = powerLoss - pool.n;
-    pool.n = 0;
-    pool.e = Math.max(0, pool.e - rem / 8);
+    pool.n = (pool.w || 0) + (pool.a || 0) + (pool.c || 0);
+    if (rem > 0) {
+      pool.e = Math.max(0, pool.e - rem / 8);
+    }
     if (pool.n <= 0 && pool.e <= 0) {
       pool.atkMult = 1;
       pool.spdMult = 1;
@@ -1542,11 +1562,17 @@ export class Game {
         pool: {
           A: {
             n: Number(l.pool.A.n.toFixed(1)),
+            w: Number((l.pool.A.w || 0).toFixed(1)),
+            a: Number((l.pool.A.a || 0).toFixed(1)),
+            c: Number((l.pool.A.c || 0).toFixed(1)),
             e: Number(l.pool.A.e.toFixed(2)),
             pwr: Number((((l.pool.A.atkMult || 1) + (l.pool.A.defMult || 1)) * 0.5 * this._getArmyBuffs('A').atk).toFixed(2)),
           },
           B: {
             n: Number(l.pool.B.n.toFixed(1)),
+            w: Number((l.pool.B.w || 0).toFixed(1)),
+            a: Number((l.pool.B.a || 0).toFixed(1)),
+            c: Number((l.pool.B.c || 0).toFixed(1)),
             e: Number(l.pool.B.e.toFixed(2)),
             pwr: Number((((l.pool.B.atkMult || 1) + (l.pool.B.defMult || 1)) * 0.5 * this._getArmyBuffs('B').atk).toFixed(2)),
           },
@@ -1554,6 +1580,7 @@ export class Game {
         marching: l.marching.map((m) => ({
           id: m.id,
           team: m.team,
+          unitType: m.unitType || 'warrior',
           n: m.n,
           e: m.e,
           pos: Number(m.pos.toFixed(1)),
