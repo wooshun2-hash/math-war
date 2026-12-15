@@ -386,7 +386,7 @@ function handleGiveUpResult(res) {
   }
   resetAnswerInputs();
   fb.style.color = '#c92a2a';
-  fb.textContent = `🏳️ 문제 포기! 성채 체력 -${res.hpPenalty || 5} · 새 문제를 받았습니다.`;
+  fb.textContent = `🏳️ 문제 포기! 성채 체력 -${res.hpPenalty || 2} · 새 문제를 받았습니다.`;
 }
 
 function handleShopResult(action, res) {
@@ -425,7 +425,7 @@ function handleAnswerResult(res) {
     fb.textContent = `✅ 정답! ${LANE_LABELS[res.lane]} 병사 ${res.soldiers}${eliteTxt} 출격! (+${res.gold}G · +${res.exp} EXP)`;
   } else {
     fb.style.color = '#c92a2a';
-    fb.textContent = `❌ 오답! 성채 체력 -${res.hpPenalty || 5} · ${res.cooldown}초 뒤 다시 도전하세요.`;
+    fb.textContent = `❌ 오답! 성채 체력 -${res.hpPenalty || 2} · ${res.cooldown}초 뒤 다시 도전하세요.`;
   }
 }
 

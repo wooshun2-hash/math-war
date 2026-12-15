@@ -32,10 +32,10 @@ export const DEFAULT_CONFIG = {
   combatLossRate: 0.25,
   combatFrontCap: 20,
   frontMoveSpeed: 7,
-  baseDamageRate: 0.5,
-  baseDamageCap: 200,
-  towerDamageRate: 0.75,
-  towerDamageCap: 200,
+  baseDamageRate: 0.22,
+  baseDamageCap: 18,
+  towerDamageRate: 0.38,
+  towerDamageCap: 18,
   towerRange: 18,
   towerStopMargin: 6,
   baseStopMargin: 12,
@@ -432,14 +432,14 @@ export class Game {
       const cd = Math.max(1.0, this.cfg.wrongCooldownSec - p.spdLevel * 0.2);
       p.cooldownUntil = this.elapsed + cd;
       const tm = this.teams[p.team];
-      tm.baseHp = Math.max(0, tm.baseHp - 5);
+      tm.baseHp = Math.max(0, tm.baseHp - 2);
       if (tm.baseHp <= 0) {
         this._finish('base_destroyed');
       }
       return {
         ok: true,
         correct: false,
-        hpPenalty: 5,
+        hpPenalty: 2,
         cooldown: Number(cd.toFixed(1)),
         state: this.getPlayerState(pid),
       };
@@ -505,12 +505,12 @@ export class Game {
     p.streak = 0;
     p.cooldownUntil = Math.max(p.cooldownUntil, this.elapsed + 1.5);
     const tm = this.teams[p.team];
-    tm.baseHp = Math.max(0, tm.baseHp - 5);
+    tm.baseHp = Math.max(0, tm.baseHp - 2);
     if (tm.baseHp <= 0) {
       this._finish('base_destroyed');
     }
     this._issueProblem(p, p.tier);
-    return { ok: true, hpPenalty: 5, state: this.getPlayerState(pid) };
+    return { ok: true, hpPenalty: 2, state: this.getPlayerState(pid) };
   }
 
   buyPotion(pid) {
