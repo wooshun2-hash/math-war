@@ -113,6 +113,47 @@ function applyLockedBanner(teamName) {
   if (btnJoinEl) btnJoinEl.textContent = `${teamName}으로 입장하기`;
 }
 
+let lastLookedUpCode = '';
+function lookupRoomTeamNames(rawCode) {
+  const code = String(rawCode || '').trim();
+  const statusEl = document.getElementById('team-lookup-status');
+  if (!/^\d{6}$/.test(code)) {
+    lastLookedUpCode = '';
+    if (!isClassLocked) {
+      document.getElementById('pick-a').textContent = '🔵 블루팀';
+      document.getElementById('pick-b').textContent = '🔴 레드팀';
+    }
+    if (statusEl) statusEl.textContent = '(방 코드 6자리 입력 시 자동 표시)';
+    return;
+  }
+  if (code === lastLookedUpCode) return;
+  lastLookedUpCode = code;
+  if (statusEl) statusEl.textContent = '(방 정보 확인 중...)';
+  fetch(`/api/room?code=${encodeURIComponent(code)}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (inCode.value.trim() !== code && urlCode !== code) return;
+      if (data && data.exists) {
+        document.getElementById('pick-a').textContent = `🔵 ${data.teamA}`;
+        document.getElementById('pick-b').textContent = `🔴 ${data.teamB}`;
+        if (statusEl) statusEl.textContent = `(${data.teamA} vs ${data.teamB})`;
+        if (isClassLocked) {
+          applyLockedBanner(urlTeam === 'A' ? data.teamA : data.teamB);
+        }
+      } else {
+        document.getElementById('pick-a').textContent = '🔵 블루팀';
+        document.getElementById('pick-b').textContent = '🔴 레드팀';
+        if (statusEl) statusEl.textContent = '(방을 찾을 수 없음)';
+      }
+    })
+    .catch(() => {});
+}
+
+inCode?.addEventListener('input', () => {
+  joinErr.textContent = '';
+  lookupRoomTeamNames(inCode.value);
+});
+
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
   if (urlCode) inCode.value = urlCode;
@@ -126,23 +167,12 @@ try {
   }
 
   if (isClassLocked) {
-    applyLockedBanner(urlTeam === 'A' ? 'A반' : 'B반');
+    applyLockedBanner(urlTeam === 'A' ? '블루팀' : '레드팀');
   }
 
-  // Fetch room team names immediately when code is in URL
-  if (urlCode && /^\d{6}$/.test(urlCode)) {
-    fetch(`/api/room?code=${encodeURIComponent(urlCode)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data && data.exists) {
-          document.getElementById('pick-a').textContent = `🔵 ${data.teamA}`;
-          document.getElementById('pick-b').textContent = `🔴 ${data.teamB}`;
-          if (isClassLocked) {
-            applyLockedBanner(urlTeam === 'A' ? data.teamA : data.teamB);
-          }
-        }
-      })
-      .catch(() => {});
+  // Fetch room team names immediately if a 6-digit code is prefilled
+  if (inCode.value && /^\d{6}$/.test(inCode.value.trim())) {
+    lookupRoomTeamNames(inCode.value.trim());
   }
 
   // Auto-rejoin only if same code AND same team (if urlTeam specified)
