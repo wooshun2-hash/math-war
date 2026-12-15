@@ -74,12 +74,12 @@ function updateHUD(snap) {
     document.getElementById('noise-val').textContent = `${myTm.noiseLevel}`;
     const quiet = myTm.noiseLevel <= thresh;
     document.getElementById('noise-sub').textContent = quiet
-      ? `정숙 유지 중! 보너스 충전 ${Math.round(myTm.noiseQuietProgress * 100)}% (누적 ${myTm.noiseBonuses}회)`
-      : `소음 기준(${thresh}) 초과 · 조용히 하면 지원군 출격!`;
+      ? `정숙 충전 ${Math.round(myTm.noiseQuietProgress * 100)}% · 누적 ${myTm.noiseBonuses}회`
+      : `기준(${thresh}) 초과 · 조용히 하면 지원군!`;
   } else {
     document.getElementById('noise-fill').style.width = '0%';
     document.getElementById('noise-val').textContent = 'OFF';
-    document.getElementById('noise-sub').textContent = '마이크 미사용 (정숙 보너스 없음)';
+    document.getElementById('noise-sub').textContent = '마이크 미사용';
   }
 
   // Bottom: Gold & Auto-upgrade
@@ -87,16 +87,16 @@ function updateHUD(snap) {
   if (myTm.nextUpgrade) {
     const u = myTm.nextUpgrade;
     const pct = Math.min(100, (myTm.gold / Math.max(1, u.cost)) * 100);
-    document.getElementById('upgrade-target').textContent = `${u.label} (${myTm.gold.toFixed(1)} / ${u.cost} G)`;
+    document.getElementById('upgrade-target').textContent = `${u.label} (${myTm.gold.toFixed(1)}/${u.cost}G)`;
     document.getElementById('upg-fill').style.width = `${pct}%`;
   } else {
     document.getElementById('upgrade-target').textContent = '모든 업그레이드 완료!';
     document.getElementById('upg-fill').style.width = '100%';
   }
 
-  // Bottom: Herald Logs
+  // Bottom: Herald Logs (latest 1 headline in compact command bar)
   const logEl = document.getElementById('herald-logs');
-  const recent = (snap.logs || []).slice(-3).reverse();
+  const recent = (snap.logs || []).slice(-1);
   logEl.innerHTML = recent.map((l) => `<div class="herald-item">${l.text}</div>`).join('');
 
   // Plan Timeout Overlay

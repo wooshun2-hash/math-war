@@ -137,15 +137,29 @@ for (const btn of document.querySelectorAll('.copy-btn')) {
 }
 
 function renderSnap(snap) {
-  document.getElementById('timeline-info').textContent =
-    `${snap.stageLabel} (${snap.status.toUpperCase()}) · 남은 시간 ${formatClock(snap.stageRemaining)}`;
+  const clockEl = document.getElementById('kpi-clock');
+  if (clockEl) clockEl.textContent = formatClock(snap.stageRemaining);
+  document.getElementById('timeline-info').textContent = `${snap.stageLabel} (${snap.status.toUpperCase()})`;
 
   for (const t of ['A', 'B']) {
     const lc = t.toLowerCase();
     const tm = snap.teams[t];
+    const pct = Math.max(0, Math.min(100, (tm.baseHp / Math.max(1, tm.baseMaxHp)) * 100));
     document.getElementById(`t-name-${lc}`).textContent = tm.name;
+    const lvEl = document.getElementById(`t-lv-${lc}`);
+    if (lvEl) lvEl.textContent = `Lv${tm.baseLevel}`;
+    const barEl = document.getElementById(`t-bar-${lc}`);
+    if (barEl) barEl.style.width = `${pct}%`;
+
+    const kName = document.getElementById(`kpi-name-${lc}`);
+    if (kName) kName.textContent = `${tm.name} (${t === 'A' ? '블루' : '레드'})`;
+    const kHp = document.getElementById(`kpi-hp-${lc}`);
+    if (kHp) kHp.textContent = `${tm.baseHp} / ${tm.baseMaxHp}`;
+    const kSub = document.getElementById(`kpi-sub-${lc}`);
+    if (kSub) kSub.textContent = `접속 ${tm.players}명 · 기지 Lv${tm.baseLevel}`;
+
     document.getElementById(`t-players-${lc}`).textContent = `접속 인원: ${tm.players}명`;
-    document.getElementById(`t-hp-${lc}`).textContent = `성채: ${tm.baseHp} / ${tm.baseMaxHp} (Lv${tm.baseLevel})`;
+    document.getElementById(`t-hp-${lc}`).textContent = `성채: ${tm.baseHp} / ${tm.baseMaxHp}`;
     document.getElementById(`t-gold-${lc}`).textContent = `금화: ${tm.gold.toFixed(1)} G · 누적 정답 ${tm.totalSolved}개`;
     document.getElementById(`t-noise-${lc}`).textContent = tm.noiseActive
       ? `소음: ${tm.noiseLevel} / 기준 ${snap.cfg.noiseThreshold} (보너스 ${tm.noiseBonuses}회)`

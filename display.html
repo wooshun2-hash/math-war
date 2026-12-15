@@ -66,48 +66,51 @@
         </div>
       </header>
 
-      <!-- Bottom HUD: Classroom Noise | Auto-Upgrade Gold Progress | Herald Log -->
+      <!-- Bottom HUD: Sleek Unified Floating Command Bar -->
       <footer id="hud-bottom">
-        <div class="hud-box noise-box mw-panel">
-          <div class="box-title">
-            <span class="title-ico">
-              <svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><path d="M10 2a3 3 0 0 0-3 3v5a3 3 0 1 0 6 0V5a3 3 0 0 0-3-3Zm-5 8a1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V19H7a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-2.08A7 7 0 0 0 17 10a1 1 0 1 0-2 0 5 5 0 0 1-10 0Z"/></svg>
-              우리 반 정숙 보너스
-            </span>
-            <span id="noise-val" class="noise-val">OFF</span>
-          </div>
-          <div class="noise-row">
+        <div class="cmd-bar mw-panel">
+          <!-- Left: Quiet Noise Bonus -->
+          <div class="cmd-seg seg-noise">
+            <div class="seg-top">
+              <span class="seg-label">
+                <svg viewBox="0 0 20 20" width="13" height="13" fill="currentColor"><path d="M10 2a3 3 0 0 0-3 3v5a3 3 0 1 0 6 0V5a3 3 0 0 0-3-3Zm-5 8a1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V19H7a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-2.08A7 7 0 0 0 17 10a1 1 0 1 0-2 0 5 5 0 0 1-10 0Z"/></svg>
+                정숙 보너스
+              </span>
+              <span id="noise-val" class="seg-val">OFF</span>
+            </div>
             <div class="noise-meter">
               <div id="noise-fill" class="noise-fill" style="width:0%"></div>
               <div id="noise-thresh-mark" class="noise-thresh" style="left:45%"></div>
             </div>
+            <div id="noise-sub" class="seg-sub">마이크 미사용</div>
           </div>
-          <div id="noise-sub" class="box-sub">마이크 미사용 (보너스 없음)</div>
-        </div>
 
-        <div class="hud-box upgrade-box mw-panel">
-          <div class="box-title">
-            <span class="title-ico">
-              <svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><circle cx="10" cy="10" r="8" fill="#f3c869" stroke="#8a5e13" stroke-width="1.5"/><text x="10" y="14" text-anchor="middle" font-size="10" font-weight="900" fill="#462b04">G</text></svg>
-              자동 업그레이드
-            </span>
-            <span id="gold-val" class="gold-val">0.0 G</span>
-          </div>
-          <div id="upgrade-target" class="upgrade-target">상단 거점 건설 (30G)</div>
-          <div class="upg-track">
-            <div id="upg-fill" class="upg-fill" style="width:0%"></div>
-          </div>
-        </div>
+          <div class="cmd-sep"></div>
 
-        <div class="hud-box log-box mw-panel">
-          <div class="box-title">
-            <span class="title-ico">
-              <svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><path d="M4 3h10a2 2 0 0 1 2 2v11a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1Zm2 4v1.5h7V7H6Zm0 3.5V12h7v-1.5H6Z"/></svg>
-              전령 소식
-            </span>
-            <span id="quality-badge" class="quality-pill">HIGH</span>
+          <!-- Center: Gold & Next Auto-Upgrade -->
+          <div class="cmd-seg seg-upgrade">
+            <div class="seg-top">
+              <span class="seg-label">
+                <svg viewBox="0 0 20 20" width="14" height="14"><circle cx="10" cy="10" r="8" fill="#f3c869" stroke="#8a5e13" stroke-width="1.5"/><text x="10" y="13.5" text-anchor="middle" font-size="9.5" font-weight="900" fill="#462b04">G</text></svg>
+                <span id="upgrade-target">상단 거점 건설</span>
+              </span>
+              <span id="gold-val" class="gold-val">0.0 G</span>
+            </div>
+            <div class="upg-track">
+              <div id="upg-fill" class="upg-fill" style="width:0%"></div>
+            </div>
           </div>
-          <div id="herald-logs" class="herald-logs"></div>
+
+          <div class="cmd-sep"></div>
+
+          <!-- Right: Compact Herald Ticker -->
+          <div class="cmd-seg seg-log">
+            <div class="seg-top">
+              <span class="seg-label">전령 소식</span>
+              <span id="quality-badge" class="quality-pill">HIGH</span>
+            </div>
+            <div id="herald-logs" class="herald-logs"></div>
+          </div>
         </div>
       </footer>
 

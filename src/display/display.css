@@ -286,55 +286,87 @@ html, body {
   letter-spacing: 0.06em;
 }
 
-/* BOTTOM HUD */
+/* BOTTOM HUD — Sleek Unified Floating Command Bar */
 #hud-bottom {
   position: absolute;
-  bottom: 12px;
-  left: 16px;
-  right: 16px;
-  display: grid;
-  grid-template-columns: 270px 345px 1fr;
-  gap: 14px;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(980px, calc(100% - 40px));
   z-index: 10;
   pointer-events: none;
 }
 
-.hud-box {
-  padding: 10px 15px;
-  min-height: 88px;
+.cmd-bar {
+  display: grid;
+  grid-template-columns: 210px 1px 280px 1px 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(18, 24, 35, 0.88) 0%, rgba(10, 13, 20, 0.94) 100%);
+  border: 1.5px solid rgba(200, 155, 60, 0.65);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(243, 200, 105, 0.28);
 }
 
-.box-title {
+.cmd-bar::before {
+  border-radius: 999px;
+  inset: 2px;
+  border-color: rgba(200, 155, 60, 0.18);
+}
+
+.cmd-sep {
+  width: 1px;
+  height: 32px;
+  background: linear-gradient(180deg, transparent, rgba(200, 155, 60, 0.45), transparent);
+}
+
+.cmd-seg {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.seg-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--gold-accent);
-  letter-spacing: 0.03em;
-  margin-bottom: 7px;
-  padding-bottom: 5px;
-  border-bottom: 1px solid rgba(200, 155, 60, 0.22);
+  gap: 8px;
 }
 
-.title-ico {
+.seg-label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--gold-accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.noise-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.seg-val {
+  font-size: 12px;
+  font-weight: 900;
+  color: #fff;
+  font-family: var(--font-num);
+}
+
+.seg-sub {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .noise-meter {
-  flex: 1;
-  height: 15px;
+  height: 7px;
   border-radius: 999px;
-  background: rgba(5, 7, 11, 0.85);
-  border: 1px solid rgba(200, 155, 60, 0.45);
+  background: rgba(5, 7, 11, 0.88);
+  border: 1px solid rgba(200, 155, 60, 0.35);
   position: relative;
   overflow: hidden;
 }
@@ -351,43 +383,22 @@ html, body {
   bottom: 0;
   width: 2px;
   background: #fff;
-  box-shadow: 0 0 6px #fff;
-}
-
-.noise-val {
-  font-size: 13px;
-  font-weight: 900;
-  color: #fff;
-}
-
-.box-sub {
-  font-size: 11.5px;
-  color: var(--text-muted);
-  margin-top: 6px;
+  box-shadow: 0 0 4px #fff;
 }
 
 .gold-val {
   color: #ffe382;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 900;
   font-family: var(--font-num);
-}
-
-.upgrade-target {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #fff;
-  margin-bottom: 7px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .upg-track {
-  height: 12px;
+  height: 9px;
   border-radius: 999px;
-  background: rgba(5, 7, 11, 0.85);
-  border: 1px solid rgba(200, 155, 60, 0.55);
+  background: rgba(5, 7, 11, 0.88);
+  border: 1px solid rgba(200, 155, 60, 0.5);
   overflow: hidden;
 }
 
@@ -400,27 +411,27 @@ html, body {
 .herald-logs {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  max-height: 52px;
+  gap: 1px;
+  max-height: 20px;
   overflow: hidden;
 }
 
 .herald-item {
-  font-size: 12.5px;
-  line-height: 1.32;
-  color: #ebe4d4;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #f0eadc;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .quality-pill {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   color: var(--text-muted);
-  background: rgba(0, 0, 0, 0.42);
-  padding: 2px 7px;
-  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.45);
+  padding: 1px 6px;
+  border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
