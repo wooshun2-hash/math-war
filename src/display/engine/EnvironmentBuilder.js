@@ -142,9 +142,9 @@ export class EnvironmentBuilder {
 
     const dummy = new THREE.Object3D();
 
-    // 1. Place ~150 lush stylized trees (optimized for classroom integrated GPUs)
+    // 1. Place ~95 lush stylized trees (optimized for classroom integrated GPUs)
     let tries = 0;
-    while (tries < 1400 && treeTransforms.pineTree.length + treeTransforms.tree1.length + treeTransforms.tree2.length < 150) {
+    while (tries < 1000 && treeTransforms.pineTree.length + treeTransforms.tree1.length + treeTransforms.tree2.length < 95) {
       tries++;
       const x = (rng() - 0.5) * (MAP_WIDTH + 8);
       const z = (rng() - 0.5) * (MAP_DEPTH + 8);
@@ -170,9 +170,9 @@ export class EnvironmentBuilder {
       treeTransforms[key].push(dummy.matrix.clone());
     }
 
-    // 2. Place ~55 rocks along riverbanks, cliffs, and jungle clearings
+    // 2. Place ~35 rocks along riverbanks, cliffs, and jungle clearings
     tries = 0;
-    while (tries < 550 && rockTransforms.rock1.length + rockTransforms.rock2.length + rockTransforms.rock3.length < 55) {
+    while (tries < 420 && rockTransforms.rock1.length + rockTransforms.rock2.length + rockTransforms.rock3.length < 35) {
       tries++;
       const x = (rng() - 0.5) * (MAP_WIDTH + 6);
       const z = (rng() - 0.5) * (MAP_DEPTH + 6);

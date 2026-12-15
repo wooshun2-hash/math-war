@@ -189,6 +189,10 @@ function createUnitInstance(knightGltf, sharedMats, team, kind) {
 
   rider.traverse((obj) => {
     if (!obj.isMesh) return;
+    if ((isArcher || isCavalry) && !obj.isSkinnedMesh) {
+      obj.visible = false;
+      return;
+    }
     obj.castShadow = false;
     obj.receiveShadow = false;
     obj.frustumCulled = false;

@@ -38,8 +38,8 @@ export class TerrainBuilder {
   }
 
   _buildTerrainMesh() {
-    const segX = 110;
-    const segZ = 72;
+    const segX = 88;
+    const segZ = 58;
     const geo = new THREE.PlaneGeometry(MAP_WIDTH + 30, MAP_DEPTH + 30, segX, segZ);
     geo.rotateX(-Math.PI / 2);
 
