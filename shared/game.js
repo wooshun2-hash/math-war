@@ -3,9 +3,9 @@ import { LANE_IDS, LANES, TOWER_FRACTIONS, getLaneLength } from './map.js';
 import { ALL_TOPIC_IDS, normalizeTopics, generateProblem, checkAnswer } from './problems.js';
 
 export const TIER_REWARDS = {
-  easy: { unitType: 'warrior', soldiers: 1, elites: 0, exp: 10, gold: 10, baseAtk: 1.0, baseDef: 1.2, baseSpd: 1.0 },
+  easy: { unitType: 'warrior', soldiers: 2, elites: 0, exp: 10, gold: 10, baseAtk: 1.0, baseDef: 1.2, baseSpd: 1.0 },
   mid: { unitType: 'archer', soldiers: 2, elites: 0, exp: 25, gold: 25, baseAtk: 1.3, baseDef: 0.85, baseSpd: 1.05 },
-  hard: { unitType: 'cavalry', soldiers: 3, elites: 0, exp: 60, gold: 60, baseAtk: 1.55, baseDef: 1.45, baseSpd: 1.35 },
+  hard: { unitType: 'cavalry', soldiers: 2, elites: 0, exp: 60, gold: 60, baseAtk: 1.55, baseDef: 1.45, baseSpd: 1.35 },
 };
 
 export const POTION_COST = 150;
