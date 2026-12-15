@@ -1264,7 +1264,7 @@ export class Game {
       stageRemaining:
         this.status === 'plan'
           ? Math.max(0, Math.ceil(this.manualPlanRemaining))
-          : Math.round(this.elapsed),
+          : Math.max(0, Math.ceil(this.stageRemaining)),
       elapsed: Math.round(this.elapsed),
       cfg: {
         noiseThreshold: this.cfg.noiseThreshold,

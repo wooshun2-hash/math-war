@@ -27,6 +27,7 @@ const lobbyLoadPill = document.getElementById('lobby-load-pill');
 const btnLobbyMic = document.getElementById('btn-lobby-mic');
 const btnLobbyReady = document.getElementById('btn-lobby-ready');
 const teacherDock = document.getElementById('teacher-dock');
+const btnPauseToggle = document.getElementById('btn-pause-toggle');
 const btnTimeout = document.getElementById('btn-timeout');
 const btnUlt = document.getElementById('btn-ult');
 const btnEndTimeout = document.getElementById('btn-end-timeout');
@@ -316,6 +317,10 @@ function updateHUD(snap) {
       const uLeft = myTm.ultCharges ?? 0;
       const enemiesIn = myTm.enemiesInTerritory ?? 0;
 
+      if (btnPauseToggle) {
+        btnPauseToggle.textContent = snap.status === 'paused' ? '▶️ 전투 재개' : '⏸️ 일시정지';
+      }
+
       btnTimeout.disabled = snap.status !== 'playing' || tLeft <= 0;
       btnTimeout.innerHTML = `⏱️ 1분 타임아웃 <span class="dock-badge">${tLeft}/2</span>`;
 
@@ -494,6 +499,11 @@ document.getElementById('lobby-roster-list')?.addEventListener('click', (e) => {
   if (pid) {
     ws.send(JSON.stringify({ type: 'kick', pid }));
   }
+});
+
+btnPauseToggle?.addEventListener('click', () => {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: 'toggle_pause' }));
 });
 
 btnTimeout?.addEventListener('click', () => {

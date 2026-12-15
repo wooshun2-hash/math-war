@@ -39,7 +39,7 @@
 
         <div class="timer-card mw-panel">
           <div id="phase-label" class="phase-label">전투 대기 중</div>
-          <div id="timer-clock" class="timer-clock">00:00</div>
+          <div id="timer-clock" class="timer-clock">30:00</div>
           <div id="room-code-pill" class="room-pill">ROOM · ------</div>
         </div>
 
@@ -68,6 +68,9 @@
 
       <!-- Homeroom Teacher Action Dock (Clickable on Big Screen) -->
       <div id="teacher-dock" class="teacher-dock hidden">
+        <button id="btn-pause-toggle" class="mw-btn dock-btn dock-timeout" type="button">
+          ⏸️ 일시정지
+        </button>
         <button id="btn-timeout" class="mw-btn dock-btn dock-timeout" type="button">
           ⏱️ 1분 타임아웃 <span id="timeout-count" class="dock-badge">2/2</span>
         </button>
