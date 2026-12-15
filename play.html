@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>반대항 수학전쟁 · 학생 전장</title>
+  <link rel="stylesheet" href="/src/styles/theme.css" />
+  <style>
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(36, 54, 86, 0.52), transparent 58%),
+        #090c12;
+      padding: 12px;
+      display: flex;
+      justify-content: center;
+    }
+    .app { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 11px; }
+    .hidden { display: none !important; }
+
+    /* Join Card */
+    .join-card { padding: 30px 24px; margin-top: 20px; border-color: var(--gold); }
+    .join-card h1 { text-align: center; font-size: 30px; margin-bottom: 4px; }
+    .eyebrow { text-align: center; font-family: var(--font-num); font-size: 11px; letter-spacing: 0.2em; color: var(--gold); margin-bottom: 4px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; font-weight: 700; color: var(--gold-accent); margin-bottom: 6px; }
+    .field input {
+      width: 100%; padding: 14px; font-size: 18px; font-weight: 700; border-radius: 8px;
+      border: 1.5px solid var(--gold-dim); background: #0c1018; color: #fff;
+    }
+    .field input:focus { outline: none; border-color: var(--gold-accent); }
+    .team-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .team-opt {
+      padding: 16px; border-radius: 8px; font-size: 17px; font-weight: 800;
+      border: 1.5px solid #354156; background: #141b28; color: #cbd5e1; cursor: pointer;
+    }
+    .team-opt.active.a { border-color: var(--team-a-light); background: linear-gradient(180deg, #2d76e8, #143673); color: #fff; box-shadow: 0 0 14px rgba(47, 125, 246, 0.35); }
+    .team-opt.active.b { border-color: var(--team-b-light); background: linear-gradient(180deg, #e04141, #781414); color: #fff; box-shadow: 0 0 14px rgba(224, 65, 65, 0.35); }
+
+    /* Top Status Bar */
+    .top-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; font-size: 14px; }
+    .stat-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(6, 9, 14, 0.65); border: 1px solid rgba(200, 155, 60, 0.45);
+      font-weight: 700; font-size: 12.5px; color: var(--gold-bright);
+    }
+
+    /* Difficulty Tabs */
+    .tier-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tier-btn {
+      padding: 11px 6px; border-radius: 8px; border: 1.5px solid var(--gold-dim);
+      background: linear-gradient(180deg, #222b3d, #141a26); color: #d8e0ef;
+      font-weight: 800; font-size: 15px; cursor: pointer;
+    }
+    .tier-btn small { display: block; font-size: 11px; font-weight: 500; opacity: 0.82; margin-top: 2px; }
+    .tier-btn.active {
+      background: linear-gradient(180deg, #eec463, #a8751c); color: #191003;
+      border-color: #ffe7a8; box-shadow: 0 0 14px rgba(238, 196, 99, 0.3);
+    }
+
+    /* Problem Parchment Scroll */
+    .prob-card { padding: 16px 16px 14px; text-align: center; }
+    .time-track { height: 7px; border-radius: 999px; background: rgba(60, 38, 12, 0.22); overflow: hidden; margin-bottom: 10px; }
+    .time-fill { height: 100%; background: linear-gradient(90deg, #16a34a, #eab308, #dc2626); transition: width 0.25s linear; }
+    .prob-hint { font-size: 12px; font-weight: 800; color: #7c5618; letter-spacing: 0.03em; margin-bottom: 6px; }
+    .prob-text {
+      font-size: 23px; font-weight: 900; line-height: 1.4; color: var(--text-ink);
+      min-height: 66px; display: flex; align-items: center; justify-content: center;
+    }
+    .ans-display {
+      margin-top: 10px; padding: 11px 16px; border-radius: 8px;
+      background: #fffdf7; border: 2px solid #96702d; font-size: 26px; font-weight: 900;
+      color: #1c140a; min-height: 52px; display: flex; align-items: center; justify-content: center;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+    .feedback { margin-top: 8px; font-size: 13.5px; font-weight: 800; min-height: 20px; }
+
+    /* Lane Selector Cards */
+    .lane-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .lane-card {
+      padding: 10px 8px; border-radius: 8px; border: 1.5px solid #2e394e;
+      background: linear-gradient(180deg, #1c2435, #121824); color: #fff; cursor: pointer; text-align: center;
+    }
+    .lane-card.active {
+      border-color: var(--gold-accent);
+      background: linear-gradient(180deg, #2b3854, #1b2438);
+      box-shadow: 0 0 14px rgba(243, 200, 105, 0.32);
+    }
+    .lane-title { font-size: 13.5px; font-weight: 800; margin-bottom: 6px; color: var(--gold-bright); }
+    .lane-bar { height: 8px; border-radius: 999px; background: #cc2222; overflow: hidden; border: 1px solid rgba(255,255,255,0.2); }
+    .lane-bar-a { height: 100%; background: linear-gradient(90deg, #1c5ed0, #5eb0ff); }
+    .lane-pct { font-size: 11px; color: var(--text-muted); margin-top: 4px; font-weight: 600; }
+
+    /* Big Touch Keypad */
+    .keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .kbtn {
+      padding: 15px 0; font-size: 22px; font-weight: 800; border-radius: 8px;
+      border: 1.5px solid rgba(200, 155, 60, 0.32);
+      background: linear-gradient(180deg, #283348, #18202e);
+      color: #f6f1e4; cursor: pointer; touch-action: manipulation;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+    .kbtn:active { transform: scale(0.96); filter: brightness(1.18); }
+    .kbtn.submit {
+      grid-column: span 2;
+      background: linear-gradient(180deg, #eec463 0%, #b37f1f 100%);
+      color: #191003; border-color: #ffe59e; font-size: 20px;
+    }
+    .kbtn.del { background: linear-gradient(180deg, #6e2828, #451616); border-color: rgba(255, 130, 130, 0.4); }
+
+    /* Plan Overlay & Toast */
+    .plan-box { padding: 22px; text-align: center; border-color: var(--gold); }
+    .toast {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 20, 30, 0.96); border: 1.5px solid var(--gold-accent);
+      color: #fff6dc; padding: 10px 18px; border-radius: 999px; font-weight: 700;
+      z-index: 99; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65); white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast hidden"></div>
+
+  <main class="app">
+    <!-- Join Form -->
+    <section id="join-view" class="join-card mw-panel">
+      <div class="eyebrow">MATH WAR · KNIGHT RECRUITMENT</div>
+      <h1 class="mw-title">학생 전장 입장</h1>
+      <div class="mw-divider">✦</div>
+      <div class="field">
+        <label>방 코드 (6자리 숫자)</label>
+        <input id="in-code" type="text" inputmode="numeric" maxlength="6" placeholder="예: 123456" />
+      </div>
+      <div class="field">
+        <label>소속 반 선택</label>
+        <div class="team-pick">
+          <button type="button" id="pick-a" class="team-opt a active">5반 (블루)</button>
+          <button type="button" id="pick-b" class="team-opt b">6반 (레드)</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>이름</label>
+        <input id="in-name" type="text" maxlength="14" placeholder="내 이름을 입력하세요" />
+      </div>
+      <button id="btn-join" class="mw-btn mw-btn-gold" style="width:100%;padding:16px;font-size:18px;">전장 입장하기</button>
+      <p id="join-err" style="color:#ff8080;text-align:center;margin-top:10px;font-size:13.5px;"></p>
+    </section>
+
+    <!-- Battle View -->
+    <section id="play-view" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="top-bar mw-panel">
+        <div><strong id="me-label" style="color:var(--gold-bright);">5반 · 학생</strong></div>
+        <div class="stat-pills">
+          <span id="st-streak" class="pill">0연속</span>
+          <span id="st-solved" class="pill">0문제</span>
+          <span id="st-gold" class="pill">0.0G</span>
+        </div>
+      </div>
+
+      <!-- Plan Timeout Panel -->
+      <div id="stu-plan" class="plan-box mw-panel hidden">
+        <div class="eyebrow">TACTICAL TIMEOUT</div>
+        <h2 class="mw-title">작전 타임 (<span id="stu-plan-sec">01:30</span>)</h2>
+        <div class="mw-divider">✦</div>
+        <p id="stu-plan-base" style="margin:10px 0;font-size:15px;"></p>
+        <p id="stu-plan-upg" style="margin:8px 0;font-size:14px;color:var(--gold-accent);font-weight:700;"></p>
+        <div id="stu-plan-lanes" style="text-align:left;font-size:13.5px;margin-top:12px;line-height:1.8;background:rgba(0,0,0,0.35);padding:12px;border-radius:6px;"></div>
+      </div>
+
+      <!-- Math Problem & Controls -->
+      <div id="stu-battle" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="tier-tabs">
+          <button class="tier-btn active" data-tier="easy">하<small>병사 5 · 0.25G</small></button>
+          <button class="tier-btn" data-tier="mid">중<small>병사 12 · 0.5G</small></button>
+          <button class="tier-btn" data-tier="hard">상<small>25+정예1 · 1G</small></button>
+        </div>
+
+        <div class="prob-card mw-parchment">
+          <div class="time-track"><div id="prob-time-fill" class="time-fill" style="width:100%"></div></div>
+          <div id="prob-hint" class="prob-hint">6학년 수학</div>
+          <div id="prob-text" class="prob-text">교사가 전투를 시작할 때까지 기다려주세요...</div>
+          <div id="ans-box" class="ans-display">&nbsp;</div>
+          <div id="feedback" class="feedback"></div>
+        </div>
+
+        <div class="lane-grid">
+          <button class="lane-card" data-lane="top">
+            <div class="lane-title">상단 공격로</div>
+            <div class="lane-bar"><div id="lbar-top" class="lane-bar-a" style="width:50%"></div></div>
+            <div id="lpct-top" class="lane-pct">50%</div>
+          </button>
+          <button class="lane-card active" data-lane="mid">
+            <div class="lane-title">중앙 공격로</div>
+            <div class="lane-bar"><div id="lbar-mid" class="lane-bar-a" style="width:50%"></div></div>
+            <div id="lpct-mid" class="lane-pct">50%</div>
+          </button>
+          <button class="lane-card" data-lane="bot">
+            <div class="lane-title">하단 공격로</div>
+            <div class="lane-bar"><div id="lbar-bot" class="lane-bar-a" style="width:50%"></div></div>
+            <div id="lpct-bot" class="lane-pct">50%</div>
+          </button>
+        </div>
+
+        <div class="keypad">
+          <button class="kbtn" data-k="7">7</button>
+          <button class="kbtn" data-k="8">8</button>
+          <button class="kbtn" data-k="9">9</button>
+          <button class="kbtn del" data-k="BS">⌫</button>
+          <button class="kbtn" data-k="4">4</button>
+          <button class="kbtn" data-k="5">5</button>
+          <button class="kbtn" data-k="6">6</button>
+          <button class="kbtn" data-k="/">/</button>
+          <button class="kbtn" data-k="1">1</button>
+          <button class="kbtn" data-k="2">2</button>
+          <button class="kbtn" data-k="3">3</button>
+          <button class="kbtn" data-k=".">.</button>
+          <button class="kbtn" data-k="0">0</button>
+          <button class="kbtn" data-k=" ">공백</button>
+          <button class="kbtn submit" data-k="SUBMIT">기사단 출격</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/src/play/main.js"></script>
+</body>
+</html>

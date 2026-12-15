@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>반대항 수학전쟁 · 전장 큰 화면</title>
+  <link rel="stylesheet" href="/src/styles/theme.css" />
+  <link rel="stylesheet" href="/src/display/display.css" />
+</head>
+<body>
+  <div id="stage-wrapper">
+    <div id="stage-16x9">
+      <canvas id="gl-canvas"></canvas>
+      <div id="world-overlay"></div>
+
+      <!-- Top HUD: Team A Citadel | Medallion Clock | Team B Citadel -->
+      <header id="hud-top">
+        <div class="citadel-card team-a mw-panel">
+          <div class="crest crest-a" aria-hidden="true">
+            <svg viewBox="0 0 36 36" width="28" height="28" fill="none">
+              <path d="M18 3L5 8.5V17.5C5 25.5 10.6 31.6 18 34C25.4 31.6 31 25.5 31 17.5V8.5L18 3Z" fill="url(#shA)" stroke="#f6d88b" stroke-width="2"/>
+              <path d="M18 8V28M11 16H25" stroke="#eef7ff" stroke-width="2.4" stroke-linecap="round"/>
+              <defs><linearGradient id="shA" x1="18" y1="3" x2="18" y2="34"><stop stop-color="#5db2ff"/><stop offset="1" stop-color="#143d82"/></linearGradient></defs>
+            </svg>
+          </div>
+          <div class="citadel-info">
+            <div class="citadel-head">
+              <span id="name-a" class="team-name">5반</span>
+              <span id="lv-a" class="lv-badge">기지 Lv0</span>
+              <span id="players-a" class="players-badge">0명 참전</span>
+            </div>
+            <div class="hp-track">
+              <div id="hp-fill-a" class="hp-fill fill-a" style="width:100%"></div>
+              <div class="hp-ticks"></div>
+              <span id="hp-text-a" class="hp-text">3000 / 3000</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="timer-card mw-panel">
+          <div id="phase-label" class="phase-label">전투 대기 중</div>
+          <div id="timer-clock" class="timer-clock">10:00</div>
+          <div id="room-code-pill" class="room-pill">ROOM · ------</div>
+        </div>
+
+        <div class="citadel-card team-b mw-panel">
+          <div class="citadel-info">
+            <div class="citadel-head right">
+              <span id="players-b" class="players-badge">0명 참전</span>
+              <span id="lv-b" class="lv-badge">기지 Lv0</span>
+              <span id="name-b" class="team-name">6반</span>
+            </div>
+            <div class="hp-track">
+              <div id="hp-fill-b" class="hp-fill fill-b" style="width:100%"></div>
+              <div class="hp-ticks"></div>
+              <span id="hp-text-b" class="hp-text">3000 / 3000</span>
+            </div>
+          </div>
+          <div class="crest crest-b" aria-hidden="true">
+            <svg viewBox="0 0 36 36" width="28" height="28" fill="none">
+              <path d="M18 3L5 8.5V17.5C5 25.5 10.6 31.6 18 34C25.4 31.6 31 25.5 31 17.5V8.5L18 3Z" fill="url(#shB)" stroke="#f6d88b" stroke-width="2"/>
+              <path d="M12 11L24 25M24 11L12 25" stroke="#fff0f0" stroke-width="2.4" stroke-linecap="round"/>
+              <defs><linearGradient id="shB" x1="18" y1="3" x2="18" y2="34"><stop stop-color="#ff6b6b"/><stop offset="1" stop-color="#7c1212"/></linearGradient></defs>
+            </svg>
+          </div>
+        </div>
+      </header>
+
+      <!-- Bottom HUD: Classroom Noise | Auto-Upgrade Gold Progress | Herald Log -->
+      <footer id="hud-bottom">
+        <div class="hud-box noise-box mw-panel">
+          <div class="box-title">
+            <span class="title-ico">
+              <svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><path d="M10 2a3 3 0 0 0-3 3v5a3 3 0 1 0 6 0V5a3 3 0 0 0-3-3Zm-5 8a1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V19H7a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-2.08A7 7 0 0 0 17 10a1 1 0 1 0-2 0 5 5 0 0 1-10 0Z"/></svg>
+              우리 반 정숙 보너스
+            </span>
+            <span id="noise-val" class="noise-val">OFF</span>
+          </div>
+          <div class="noise-row">
+            <div class="noise-meter">
+              <div id="noise-fill" class="noise-fill" style="width:0%"></div>
+              <div id="noise-thresh-mark" class="noise-thresh" style="left:45%"></div>
+            </div>
+          </div>
+          <div id="noise-sub" class="box-sub">마이크 미사용 (보너스 없음)</div>
+        </div>
+
+        <div class="hud-box upgrade-box mw-panel">
+          <div class="box-title">
+            <span class="title-ico">
+              <svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><circle cx="10" cy="10" r="8" fill="#f3c869" stroke="#8a5e13" stroke-width="1.5"/><text x="10" y="14" text-anchor="middle" font-size="10" font-weight="900" fill="#462b04">G</text></svg>
+              자동 업그레이드
+            </span>
+            <span id="gold-val" class="gold-val">0.0 G</span>
+          </div>
+          <div id="upgrade-target" class="upgrade-target">상단 거점 건설 (30G)</div>
+          <div class="upg-track">
+            <div id="upg-fill" class="upg-fill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="hud-box log-box mw-panel">
+          <div class="box-title">
+            <span class="title-ico">
+              <svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><path d="M4 3h10a2 2 0 0 1 2 2v11a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1Zm2 4v1.5h7V7H6Zm0 3.5V12h7v-1.5H6Z"/></svg>
+              전령 소식
+            </span>
+            <span id="quality-badge" class="quality-pill">HIGH</span>
+          </div>
+          <div id="herald-logs" class="herald-logs"></div>
+        </div>
+      </footer>
+
+      <!-- Plan Timeout Tactical Overlay -->
+      <div id="plan-overlay" class="modal-overlay hidden">
+        <div class="plan-card mw-panel">
+          <div class="modal-eyebrow">TACTICAL BRIEFING</div>
+          <h1 class="mw-title">작전 타임</h1>
+          <div class="mw-divider">✦</div>
+          <div id="plan-countdown" class="plan-countdown">01:30</div>
+          <div class="plan-grid">
+            <div class="plan-sec">
+              <h3 id="plan-team-title">우리 반 전략 현황</h3>
+              <div id="plan-base-info" class="plan-stat"></div>
+              <div id="plan-upgrade-info" class="plan-stat"></div>
+            </div>
+            <div class="plan-sec">
+              <h3>공격로별 방어 거점</h3>
+              <div id="plan-lanes-list" class="plan-lanes"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Victory / Defeat Result Overlay -->
+      <div id="end-overlay" class="modal-overlay hidden">
+        <div class="end-card mw-panel">
+          <div class="modal-eyebrow">BATTLE CONCLUDED</div>
+          <div id="end-banner" class="end-banner mw-title">5반 승리!</div>
+          <div id="end-reason" class="end-reason">성채 함락</div>
+          <div class="mw-divider">✦</div>
+          <div class="end-scores">
+            <div class="end-team-box team-a-box">
+              <h3 id="end-name-a">5반</h3>
+              <div id="end-stat-a" class="end-stat"></div>
+              <ol id="end-mvp-a" class="mvp-list"></ol>
+            </div>
+            <div class="end-team-box team-b-box">
+              <h3 id="end-name-b">6반</h3>
+              <div id="end-stat-b" class="end-stat"></div>
+              <ol id="end-mvp-b" class="mvp-list"></ol>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Entry Gate & Asset Loading Screen -->
+      <div id="gate-overlay" class="modal-overlay">
+        <div class="gate-card mw-panel">
+          <div class="gate-crest">
+            <svg viewBox="0 0 64 64" width="58" height="58" fill="none">
+              <circle cx="32" cy="32" r="29" fill="url(#gC)" stroke="#f3c869" stroke-width="2.5"/>
+              <path d="M20 44L44 20M44 44L20 20" stroke="#fff2cc" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="32" cy="32" r="7" fill="#c89b3c" stroke="#fff2cc" stroke-width="2"/>
+              <defs><radialGradient id="gC"><stop stop-color="#30415d"/><stop offset="1" stop-color="#111724"/></radialGradient></defs>
+            </svg>
+          </div>
+          <div class="modal-eyebrow">CLASSROOM REAL-TIME STRATEGY</div>
+          <h1 class="mw-title">반대항 수학전쟁</h1>
+          <div class="mw-divider">✦</div>
+          <p id="gate-subtitle" class="gate-sub">3D 전장 에셋을 불러오는 중입니다...</p>
+
+          <div id="load-wrap" class="load-wrap">
+            <div class="load-track">
+              <div id="load-bar" class="load-bar" style="width:0%"></div>
+            </div>
+            <div id="load-text" class="load-text">0% · 준비 중</div>
+          </div>
+
+          <div id="gate-actions" class="gate-actions hidden">
+            <button id="btn-enter-mic" class="mw-btn mw-btn-gold btn-lg">마이크 켜고 시작 (정숙 보너스 활성)</button>
+            <button id="btn-enter-nomic" class="mw-btn btn-lg">마이크 없이 입장</button>
+          </div>
+          <p id="gate-note" class="gate-note">※ 마이크는 소리 크기(0~100)만 측정하며, 음성 녹음이나 전송을 하지 않습니다.</p>
+          <p id="webgl-error" class="webgl-error hidden"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/display/main.js"></script>
+</body>
+</html>

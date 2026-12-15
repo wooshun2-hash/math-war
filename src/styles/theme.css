@@ -1,0 +1,190 @@
+/* Premium Medieval Fantasy Design System — LoL / Civ VI / CoH Inspired */
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Noto+Sans+KR:wght@400;500;600;700;900&family=Noto+Serif+KR:wght@600;700;900&display=swap');
+
+:root {
+  --bg-obsidian: #0b0e14;
+  --bg-stone: #151b26;
+  --bg-stone-light: #20293a;
+  --bg-parchment: #f5ebd4;
+  --bg-parchment-dark: #dfd0ac;
+
+  --gold: #c89b3c;
+  --gold-bright: #f0e6d2;
+  --gold-accent: #f3c869;
+  --gold-dim: #785a28;
+  --gold-deep: #463714;
+
+  --team-a: #257bf4;
+  --team-a-light: #6ec0ff;
+  --team-a-dark: #10326b;
+
+  --team-b: #dc3535;
+  --team-b-light: #ff7e7e;
+  --team-b-dark: #6b1111;
+
+  --text-light: #f3ede0;
+  --text-muted: #9fa8bc;
+  --text-ink: #241a0e;
+
+  --font-title: 'Noto Serif KR', 'Cinzel', Georgia, serif;
+  --font-num: 'Cinzel', 'Noto Serif KR', Georgia, serif;
+  --font-body: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --shadow-panel:
+    0 14px 36px rgba(0, 0, 0, 0.72),
+    0 2px 6px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(243, 200, 105, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg-obsidian);
+  color: var(--text-light);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  word-break: keep-all;
+}
+
+/* Custom Obsidian-Gold Scrollbar */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.35); border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: linear-gradient(180deg, var(--gold), var(--gold-dim)); border-radius: 4px; }
+
+/* Ornate Medieval Stone & Brushed-Gold Bevel Panel */
+.mw-panel {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(200, 155, 60, 0.11), transparent 62%),
+    linear-gradient(180deg, rgba(24, 31, 44, 0.94) 0%, rgba(13, 17, 25, 0.97) 100%);
+  border: 1.5px solid var(--gold-dim);
+  border-radius: 8px;
+  box-shadow: var(--shadow-panel);
+  position: relative;
+  backdrop-filter: blur(8px);
+}
+
+/* Inner golden hairline + subtle corner rivets */
+.mw-panel::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgba(200, 155, 60, 0.24);
+  border-radius: 5px;
+  pointer-events: none;
+}
+
+.mw-panel::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 16%;
+  right: 16%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(243, 200, 105, 0.78), transparent);
+  pointer-events: none;
+}
+
+/* Illuminated Parchment Scroll Surface */
+.mw-parchment {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 252, 240, 0.85), transparent 70%),
+    linear-gradient(180deg, #f8efd8 0%, #e9d9b5 100%);
+  color: var(--text-ink);
+  border: 2px solid #96702d;
+  border-radius: 10px;
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.55),
+    inset 0 0 28px rgba(122, 82, 24, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  position: relative;
+}
+
+.mw-title {
+  font-family: var(--font-title);
+  letter-spacing: 0.03em;
+  background: linear-gradient(180deg, #fff5d6 0%, #e7ba5c 62%, #b68329 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
+}
+
+.mw-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0;
+  color: var(--gold);
+  font-size: 11px;
+  opacity: 0.85;
+}
+.mw-divider::before,
+.mw-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+
+/* Engraved Metallic Medieval Buttons */
+.mw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--font-body);
+  font-weight: 700;
+  border-radius: 6px;
+  border: 1.5px solid var(--gold-dim);
+  background: linear-gradient(180deg, #2d374c 0%, #19202e 100%);
+  color: var(--gold-bright);
+  padding: 10px 18px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.mw-btn:hover:not(:disabled) {
+  border-color: var(--gold-accent);
+  filter: brightness(1.14);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6), 0 0 14px rgba(200, 155, 60, 0.25);
+  transform: translateY(-1px);
+}
+
+.mw-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.95);
+}
+
+.mw-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.mw-btn-gold {
+  background: linear-gradient(180deg, #eec463 0%, #b88424 52%, #8e6113 100%);
+  color: #191003;
+  border-color: #ffe59e;
+  text-shadow: 0 1px 0 rgba(255, 240, 195, 0.45);
+}
+
+.mw-btn-blue {
+  background: linear-gradient(180deg, #3c8eff 0%, #1d57be 100%);
+  color: #f4f9ff;
+  border-color: #8cc4ff;
+}
+
+.mw-btn-red {
+  background: linear-gradient(180deg, #e54949 0%, #991b1b 100%);
+  color: #fff4f4;
+  border-color: #ff9c9c;
+}

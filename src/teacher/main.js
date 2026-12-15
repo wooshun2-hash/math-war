@@ -1,0 +1,161 @@
+// Teacher Control Dashboard Logic
+const STORAGE_KEY = 'mathwar_teacher_room';
+
+let room = null; // { code, key, teamA, teamB }
+let ws = null;
+
+const setupPanel = document.getElementById('setup-panel');
+const dash = document.getElementById('dash');
+const connStatus = document.getElementById('conn-status');
+const setupMsg = document.getElementById('setup-msg');
+const btnResumeSaved = document.getElementById('btn-resume-saved');
+
+function formatClock(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function loadSavedRoom() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+const saved = loadSavedRoom();
+if (saved && saved.code && saved.key) {
+  btnResumeSaved.classList.remove('hidden');
+  btnResumeSaved.textContent = `이전 방 이어서 열기 (${saved.code})`;
+  btnResumeSaved.addEventListener('click', () => openRoom(saved));
+}
+
+document.getElementById('btn-create').addEventListener('click', async () => {
+  const teamA = document.getElementById('in-team-a').value.trim() || '5반';
+  const teamB = document.getElementById('in-team-b').value.trim() || '6반';
+  setupMsg.textContent = '방을 생성하는 중...';
+  try {
+    const res = await fetch('/api/create', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ teamA, teamB }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    openRoom(data);
+  } catch (err) {
+    setupMsg.textContent = `방 생성 실패: ${err.message}`;
+  }
+});
+
+document.getElementById('btn-new-room').addEventListener('click', () => {
+  if (ws) ws.close();
+  dash.classList.add('hidden');
+  setupPanel.classList.remove('hidden');
+});
+
+function openRoom(data) {
+  room = data;
+  setupPanel.classList.add('hidden');
+  dash.classList.remove('hidden');
+
+  document.getElementById('room-code').textContent = room.code;
+  const origin = location.origin;
+  document.getElementById('link-display-a').textContent = `${origin}/display.html?code=${room.code}&team=A`;
+  document.getElementById('link-display-b').textContent = `${origin}/display.html?code=${room.code}&team=B`;
+  document.getElementById('link-play').textContent = `${origin}/play.html?code=${room.code}`;
+
+  connectWs();
+}
+
+function connectWs() {
+  if (!room) return;
+  if (ws) ws.close();
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws?code=${room.code}&role=teacher&key=${encodeURIComponent(room.key)}`);
+
+  ws.addEventListener('open', () => {
+    connStatus.textContent = `🟢 연결됨 (${room.code})`;
+  });
+  ws.addEventListener('close', () => {
+    connStatus.textContent = '🔴 연결 끊김 (재연결 중...)';
+    setTimeout(() => {
+      if (room) connectWs();
+    }, 2000);
+  });
+  ws.addEventListener('message', (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.type === 'snapshot') renderSnap(msg.data);
+  });
+}
+
+function sendCtl(cmd, cfg) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: 'ctl', cmd, cfg }));
+}
+
+document.getElementById('ctl-start').addEventListener('click', () => sendCtl('start'));
+document.getElementById('ctl-pause').addEventListener('click', () => sendCtl('pause'));
+document.getElementById('ctl-resume').addEventListener('click', () => sendCtl('resume'));
+document.getElementById('ctl-plan').addEventListener('click', () => sendCtl('plan'));
+document.getElementById('ctl-skip').addEventListener('click', () => sendCtl('skip'));
+document.getElementById('ctl-end').addEventListener('click', () => {
+  if (confirm('정말 경기를 종료하시겠습니까?')) sendCtl('end');
+});
+
+// Sliders
+const slNoise = document.getElementById('sl-noise');
+const slSpeed = document.getElementById('sl-speed');
+const slHp = document.getElementById('sl-hp');
+
+slNoise.addEventListener('input', () => {
+  document.getElementById('val-noise').textContent = slNoise.value;
+});
+slNoise.addEventListener('change', () => sendCtl('cfg', { noiseThreshold: Number(slNoise.value) }));
+
+slSpeed.addEventListener('input', () => {
+  document.getElementById('val-speed').textContent = `${Number(slSpeed.value).toFixed(1)}x`;
+});
+slSpeed.addEventListener('change', () => sendCtl('cfg', { timeScale: Number(slSpeed.value) }));
+
+slHp.addEventListener('input', () => {
+  document.getElementById('val-hp').textContent = slHp.value;
+});
+slHp.addEventListener('change', () => sendCtl('cfg', { baseMaxHp: Number(slHp.value) }));
+
+// Copy buttons
+for (const btn of document.querySelectorAll('.copy-btn')) {
+  btn.addEventListener('click', async () => {
+    const text = document.getElementById(btn.dataset.target).textContent;
+    await navigator.clipboard.writeText(text);
+    const prev = btn.textContent;
+    btn.textContent = '복사됨!';
+    setTimeout(() => (btn.textContent = prev), 1200);
+  });
+}
+
+function renderSnap(snap) {
+  document.getElementById('timeline-info').textContent =
+    `${snap.stageLabel} (${snap.status.toUpperCase()}) · 남은 시간 ${formatClock(snap.stageRemaining)}`;
+
+  for (const t of ['A', 'B']) {
+    const lc = t.toLowerCase();
+    const tm = snap.teams[t];
+    document.getElementById(`t-name-${lc}`).textContent = tm.name;
+    document.getElementById(`t-players-${lc}`).textContent = `접속 인원: ${tm.players}명`;
+    document.getElementById(`t-hp-${lc}`).textContent = `성채: ${tm.baseHp} / ${tm.baseMaxHp} (Lv${tm.baseLevel})`;
+    document.getElementById(`t-gold-${lc}`).textContent = `금화: ${tm.gold.toFixed(1)} G · 누적 정답 ${tm.totalSolved}개`;
+    document.getElementById(`t-noise-${lc}`).textContent = tm.noiseActive
+      ? `소음: ${tm.noiseLevel} / 기준 ${snap.cfg.noiseThreshold} (보너스 ${tm.noiseBonuses}회)`
+      : '소음: 마이크 미연결';
+  }
+
+  const logList = document.getElementById('log-list');
+  logList.innerHTML = (snap.logs || [])
+    .slice()
+    .reverse()
+    .map((l) => `<div class="log-item">[${formatClock(l.t)}] ${l.text}</div>`)
+    .join('');
+}

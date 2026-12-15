@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>반대항 수학전쟁 · 교사 지휘실</title>
+  <link rel="stylesheet" href="/src/styles/theme.css" />
+  <style>
+    body {
+      min-height: 100vh;
+      padding: 22px 24px 40px;
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(36, 52, 82, 0.45), transparent 55%),
+        #090c12;
+    }
+    .wrap { max-width: 1240px; margin: 0 auto; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; padding-bottom: 14px;
+      border-bottom: 1px solid rgba(200, 155, 60, 0.25);
+      flex-wrap: wrap; gap: 12px;
+    }
+    header h1 { font-size: 30px; }
+    .eyebrow { font-family: var(--font-num); font-size: 10.5px; letter-spacing: 0.2em; color: var(--gold); }
+    .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
+    @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+    .card { padding: 20px 22px; margin-bottom: 18px; }
+    .card h2 {
+      font-size: 16px; color: var(--gold-accent); margin-bottom: 14px;
+      font-family: var(--font-title); padding-bottom: 8px;
+      border-bottom: 1px solid rgba(200, 155, 60, 0.2);
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    input[type="text"] {
+      background: #0c1018; border: 1.5px solid var(--gold-dim); color: #fff;
+      padding: 10px 14px; border-radius: 6px; font-size: 15px; font-weight: 600;
+    }
+    input[type="text"]:focus { outline: none; border-color: var(--gold-accent); }
+    .code-big {
+      font-family: var(--font-num); font-size: 36px; font-weight: 900;
+      color: var(--gold-accent); letter-spacing: 0.14em;
+      text-shadow: 0 2px 10px rgba(200, 155, 60, 0.35);
+    }
+    .link-row {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 9px;
+      background: rgba(6, 9, 14, 0.65); padding: 9px 12px; border-radius: 6px;
+      border: 1px solid rgba(200, 155, 60, 0.2);
+    }
+    .link-row span { min-width: 112px; font-weight: 700; font-size: 12.5px; color: var(--gold-accent); }
+    .link-row code { flex: 1; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cbd5e7; }
+    .slider-row { margin-bottom: 14px; }
+    .slider-row label { display: flex; justify-content: space-between; font-size: 13.5px; margin-bottom: 6px; color: #e2e8f0; }
+    .slider-row input[type="range"] { width: 100%; accent-color: var(--gold-accent); }
+    .team-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .team-box {
+      background: rgba(6, 9, 14, 0.68); border-radius: 8px; padding: 14px 16px;
+      border: 1.5px solid var(--gold-dim);
+    }
+    .team-box.a { border-color: var(--team-a-light); border-top-width: 3px; }
+    .team-box.b { border-color: var(--team-b-light); border-top-width: 3px; }
+    .team-box h3 { font-size: 19px; font-family: var(--font-title); margin-bottom: 8px; color: #fff; }
+    .stat-line { font-size: 13px; color: var(--text-muted); margin-bottom: 5px; }
+    .logs { max-height: 270px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+    .log-item { padding: 7px 11px; background: rgba(6, 9, 14, 0.55); border-left: 2px solid var(--gold-dim); border-radius: 4px; }
+    .hidden { display: none !important; }
+    .status-pill {
+      padding: 7px 14px; border-radius: 999px;
+      background: rgba(200, 155, 60, 0.16); border: 1.5px solid var(--gold);
+      font-weight: 700; font-size: 13px; color: var(--gold-bright);
+    }
+    .timeline-banner {
+      font-size: 16px; font-weight: 800; margin-bottom: 14px; color: #fffdf5;
+      background: rgba(6, 9, 14, 0.6); padding: 10px 14px; border-radius: 6px;
+      border: 1px solid rgba(200, 155, 60, 0.3);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow">COMMAND CENTER</div>
+        <h1 class="mw-title">반대항 수학전쟁 · 교사 지휘실</h1>
+      </div>
+      <div id="conn-status" class="status-pill">방 미연결</div>
+    </header>
+
+    <!-- Create or Resume Room -->
+    <section id="setup-panel" class="card mw-panel">
+      <h2>새 전장 개설 / 이전 방 이어서 열기</h2>
+      <div class="row" style="margin-bottom:12px;">
+        <input id="in-team-a" type="text" value="5반" placeholder="A팀 반 이름" style="width:128px" />
+        <span style="color:var(--gold);font-weight:800;">VS</span>
+        <input id="in-team-b" type="text" value="6반" placeholder="B팀 반 이름" style="width:128px" />
+        <button id="btn-create" class="mw-btn mw-btn-gold">새 방 만들기</button>
+        <button id="btn-resume-saved" class="mw-btn hidden">이전 방 이어서 열기</button>
+      </div>
+      <p id="setup-msg" style="font-size:13px;color:var(--text-muted);"></p>
+    </section>
+
+    <!-- Live Room Control Dashboard -->
+    <div id="dash" class="grid hidden">
+      <div>
+        <section class="card mw-panel">
+          <h2>전장 코드 & 접속 링크</h2>
+          <div class="row" style="justify-content:space-between;margin-bottom:14px;">
+            <div>방 코드: <span id="room-code" class="code-big">------</span></div>
+            <button id="btn-new-room" class="mw-btn" style="padding:7px 13px;font-size:12px;">다른 방 만들기</button>
+          </div>
+          <div class="link-row">
+            <span>A반 큰 화면</span>
+            <code id="link-display-a"></code>
+            <button class="mw-btn copy-btn" data-target="link-display-a" style="padding:6px 12px;font-size:12px;">복사</button>
+          </div>
+          <div class="link-row">
+            <span>B반 큰 화면</span>
+            <code id="link-display-b"></code>
+            <button class="mw-btn copy-btn" data-target="link-display-b" style="padding:6px 12px;font-size:12px;">복사</button>
+          </div>
+          <div class="link-row">
+            <span>학생 입장</span>
+            <code id="link-play"></code>
+            <button class="mw-btn copy-btn" data-target="link-play" style="padding:6px 12px;font-size:12px;">복사</button>
+          </div>
+        </section>
+
+        <section class="card mw-panel">
+          <h2>경기 진행 지휘</h2>
+          <div id="timeline-info" class="timeline-banner">대기 중 · 10:00</div>
+          <div class="row">
+            <button id="ctl-start" class="mw-btn mw-btn-gold">전투 시작</button>
+            <button id="ctl-pause" class="mw-btn">일시정지</button>
+            <button id="ctl-resume" class="mw-btn mw-btn-blue">재개</button>
+            <button id="ctl-plan" class="mw-btn">작전타임 호출</button>
+            <button id="ctl-skip" class="mw-btn">다음 페이즈</button>
+            <button id="ctl-end" class="mw-btn mw-btn-red">경기 종료</button>
+          </div>
+        </section>
+
+        <section class="card mw-panel">
+          <h2>실시간 밸런스 & 소음 설정</h2>
+          <div class="slider-row">
+            <label><span>소음 기준 (이하면 정숙 보너스)</span><strong id="val-noise">45</strong></label>
+            <input id="sl-noise" type="range" min="15" max="85" step="5" value="45" />
+          </div>
+          <div class="slider-row">
+            <label><span>시간 배속 (테스트용)</span><strong id="val-speed">1.0x</strong></label>
+            <input id="sl-speed" type="range" min="0.5" max="10" step="0.5" value="1" />
+          </div>
+          <div class="slider-row">
+            <label><span>성채 기본 체력</span><strong id="val-hp">3000</strong></label>
+            <input id="sl-hp" type="range" min="1500" max="6000" step="500" value="3000" />
+          </div>
+        </section>
+      </div>
+
+      <div>
+        <section class="card mw-panel">
+          <h2>반별 실시간 전황</h2>
+          <div class="team-grid">
+            <div class="team-box a">
+              <h3 id="t-name-a">5반</h3>
+              <div id="t-players-a" class="stat-line">접속: 0명</div>
+              <div id="t-hp-a" class="stat-line">성채: 3000 / 3000 (Lv0)</div>
+              <div id="t-gold-a" class="stat-line">금화: 0.0 G · 정답 0</div>
+              <div id="t-noise-a" class="stat-line">소음: OFF</div>
+            </div>
+            <div class="team-box b">
+              <h3 id="t-name-b">6반</h3>
+              <div id="t-players-b" class="stat-line">접속: 0명</div>
+              <div id="t-hp-b" class="stat-line">성채: 3000 / 3000 (Lv0)</div>
+              <div id="t-gold-b" class="stat-line">금화: 0.0 G · 정답 0</div>
+              <div id="t-noise-b" class="stat-line">소음: OFF</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card mw-panel">
+          <h2>전령 로그</h2>
+          <div id="log-list" class="logs"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/teacher/main.js"></script>
+</body>
+</html>

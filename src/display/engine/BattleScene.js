@@ -1,0 +1,338 @@
+// Main Three.js WebGL2 RTS Battlefield Scene Controller
+import * as THREE from 'three';
+import { LANE_IDS, sampleLane, getTerrainHeight } from '../../../shared/map.js';
+import { loadAllAssets } from './AssetLoader.js';
+import { TerrainBuilder } from './TerrainBuilder.js';
+import { EnvironmentBuilder } from './EnvironmentBuilder.js';
+import { EffectsManager } from './EffectsManager.js';
+import { BuildingManager } from './BuildingManager.js';
+import { UnitManager } from './UnitManager.js';
+import { PostFX } from './PostFX.js';
+
+export class BattleScene {
+  constructor(canvas, worldOverlayEl, { quality = 'high', manualQuality = false } = {}) {
+    this.canvas = canvas;
+    this.worldOverlayEl = worldOverlayEl;
+    this.quality = quality;
+    this.manualQuality = manualQuality;
+
+    // WebGL2 check
+    const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' });
+    if (!gl) {
+      throw new Error('WEBGL2_UNSUPPORTED');
+    }
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      context: gl,
+      antialias: false,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    this.scene = new THREE.Scene();
+
+    // Fixed RTS Perspective Camera (~54 deg downward tilt, narrow 34 deg FOV framing entire 16:9 battlefield)
+    this.camera = new THREE.PerspectiveCamera(34, 16 / 9, 10, 900);
+    this.baseCamPos = new THREE.Vector3(0, 198, 148);
+    this.baseCamLook = new THREE.Vector3(0, 2, 2);
+    this.camera.position.copy(this.baseCamPos);
+    this.camera.lookAt(this.baseCamLook);
+
+    this.shakeIntensity = 0;
+    this.shakeTime = 0;
+    this.zoomPulse = 0;
+    this.time = 0;
+
+    this.snapshot = null;
+    this.interpFronts = { top: 0, mid: 0, bot: 0 };
+    this.initializedFronts = false;
+
+    // Performance & adaptive quality monitor
+    this.frameTimes = [];
+    this.avgFrameMs = 16.6;
+    this.lowFpsStreak = 0;
+    this.lastRafMs = 0;
+    this.running = false;
+    this.ready = false;
+
+    // World-space DOM badges cache
+    this.frontBadges = {};
+    this.slotBadges = new Map();
+    this._projVec = new THREE.Vector3();
+  }
+
+  async init(onProgress) {
+    this.assets = await loadAllAssets(this.renderer, onProgress);
+
+    this.terrain = new TerrainBuilder(this.scene, this.assets.textures, this.assets.envMap);
+    this.env = new EnvironmentBuilder(this.scene, this.assets, this.quality);
+    this.effects = new EffectsManager(this.scene, this.quality);
+    this.buildings = new BuildingManager(
+      this.scene,
+      this.assets,
+      this.effects,
+      (intensity, duration) => this.triggerCameraShake(intensity, duration)
+    );
+    this.units = new UnitManager(this.scene, this.assets, this.effects, this.quality);
+    this.postfx = new PostFX(this.renderer, this.scene, this.camera, this.quality);
+
+    this._initWorldBadges();
+    this.resize();
+    this.ready = true;
+    this.startLoop();
+  }
+
+  _initWorldBadges() {
+    if (!this.worldOverlayEl) return;
+    this.worldOverlayEl.innerHTML = '';
+    for (const laneId of LANE_IDS) {
+      const el = document.createElement('div');
+      el.className = 'world-front-badge';
+      el.innerHTML = `
+        <div class="wfb-tag"></div>
+        <div class="wfb-bar">
+          <div class="wfb-a" style="width:50%"></div>
+          <div class="wfb-b" style="width:50%"></div>
+        </div>
+        <div class="wfb-nums"><span class="num-a">0</span><span class="num-b">0</span></div>
+      `;
+      el.style.display = 'none';
+      this.worldOverlayEl.appendChild(el);
+      this.frontBadges[laneId] = el;
+    }
+  }
+
+  triggerCameraShake(intensity = 1.4, duration = 0.5) {
+    this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
+    this.shakeTime = Math.max(this.shakeTime, duration);
+    this.zoomPulse = 1.0;
+  }
+
+  setQuality(q) {
+    if (this.quality === q) return;
+    this.quality = q;
+    this.postfx?.setQuality(q);
+    this.env?.setShadowQuality(q);
+    this.units?.setQuality(q);
+    this.effects?.setQuality(q);
+    this.resize();
+  }
+
+  resize() {
+    const parent = this.canvas.parentElement;
+    const w = parent ? parent.clientWidth : window.innerWidth;
+    const h = parent ? parent.clientHeight : window.innerHeight;
+    if (w <= 0 || h <= 0) return;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.postfx?.setSize(w, h);
+  }
+
+  applySnapshot(snap) {
+    if (!snap) return;
+    this.snapshot = snap;
+    if (!this.initializedFronts && snap.lanes) {
+      for (const id of LANE_IDS) {
+        this.interpFronts[id] = snap.lanes[id].front;
+      }
+      this.initializedFronts = true;
+    }
+    if (this.ready) {
+      this.buildings.syncSnapshot(snap);
+      if (snap.events && snap.events.length) {
+        this.buildings.handleEvents(snap.events);
+      }
+    }
+  }
+
+  pauseLoop() {
+    this.running = false;
+  }
+
+  stepFrames(count = 4, dt = 0.05) {
+    let totalMs = 0;
+    for (let i = 0; i < count; i++) {
+      const t0 = performance.now();
+      this._update(dt);
+      this.postfx.render(dt);
+      totalMs += performance.now() - t0;
+    }
+    this.avgFrameMs = totalMs / Math.max(1, count);
+    return this.avgFrameMs;
+  }
+
+  startLoop() {
+    if (this.running) return;
+    this.running = true;
+    this.lastRafMs = performance.now();
+    const step = (now) => {
+      if (!this.running) return;
+      requestAnimationFrame(step);
+      const rawDt = Math.max(0.001, (now - this.lastRafMs) / 1000);
+      this.lastRafMs = now;
+      const dt = Math.min(0.1, rawDt);
+
+      const t0 = performance.now();
+      this._update(dt);
+      this.postfx.render(dt);
+      const renderMs = performance.now() - t0;
+
+      // Track rolling frame time for adaptive quality & diagnostics
+      this.frameTimes.push(renderMs);
+      if (this.frameTimes.length > 60) this.frameTimes.shift();
+      const sum = this.frameTimes.reduce((a, b) => a + b, 0);
+      this.avgFrameMs = sum / this.frameTimes.length;
+
+      if (!this.manualQuality && this.frameTimes.length === 60) {
+        if (this.avgFrameMs > 38) {
+          this.lowFpsStreak++;
+          if (this.lowFpsStreak > 120) {
+            this.lowFpsStreak = 0;
+            if (this.quality === 'high') this.setQuality('medium');
+            else if (this.quality === 'medium') this.setQuality('low');
+          }
+        } else {
+          this.lowFpsStreak = 0;
+        }
+      }
+    };
+    requestAnimationFrame(step);
+  }
+
+  _update(dt) {
+    this.time += dt;
+
+    // Smoothly interpolate frontline positions between 200ms server snapshots
+    const frontFracs = {};
+    if (this.snapshot?.lanes) {
+      for (const id of LANE_IDS) {
+        const l = this.snapshot.lanes[id];
+        this.interpFronts[id] += (l.front - this.interpFronts[id]) * Math.min(1, dt * 7);
+        frontFracs[id] = this.interpFronts[id] / l.total;
+      }
+    }
+
+    // Subtle cinematic camera drift + shake + zoom pulse
+    const driftX = Math.sin(this.time * 0.14) * 2.4;
+    const driftY = Math.cos(this.time * 0.11) * 1.1;
+    const driftZ = Math.sin(this.time * 0.09) * 1.4;
+
+    let sx = 0, sy = 0, sz = 0;
+    if (this.shakeTime > 0) {
+      this.shakeTime = Math.max(0, this.shakeTime - dt);
+      const amt = this.shakeIntensity * (this.shakeTime * 2);
+      sx = (Math.random() - 0.5) * amt;
+      sy = (Math.random() - 0.5) * amt;
+      sz = (Math.random() - 0.5) * amt;
+    }
+    if (this.zoomPulse > 0) {
+      this.zoomPulse = Math.max(0, this.zoomPulse - dt * 2.4);
+    }
+
+    this.camera.position.set(
+      this.baseCamPos.x + driftX + sx,
+      this.baseCamPos.y + driftY + sy - this.zoomPulse * 4.5,
+      this.baseCamPos.z + driftZ + sz - this.zoomPulse * 3.0
+    );
+    this.camera.lookAt(this.baseCamLook.x + sx * 0.4, this.baseCamLook.y, this.baseCamLook.z + sz * 0.4);
+
+    // Update subsystems
+    this.terrain.update(dt, frontFracs);
+    this.env.update(dt);
+    this.buildings.update(dt, this.snapshot);
+    this.units.update(dt, this.snapshot, this.interpFronts);
+    this.effects.update(dt);
+    this._updateWorldBadges();
+  }
+
+  _projectToScreen(x, y, z) {
+    this._projVec.set(x, y, z).project(this.camera);
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    return {
+      x: (this._projVec.x * 0.5 + 0.5) * w,
+      y: (-this._projVec.y * 0.5 + 0.5) * h,
+      visible: this._projVec.z < 1,
+    };
+  }
+
+  _updateWorldBadges() {
+    if (!this.worldOverlayEl || !this.snapshot) return;
+
+    // 1. Frontline troop ratio bars & clash/breakthrough tags
+    for (const laneId of LANE_IDS) {
+      const el = this.frontBadges[laneId];
+      const lane = this.snapshot.lanes[laneId];
+      const powA = Math.round(lane.pool.A.n + 8 * lane.pool.A.e);
+      const powB = Math.round(lane.pool.B.n + 8 * lane.pool.B.e);
+      if (powA + powB < 1) {
+        el.style.display = 'none';
+        continue;
+      }
+
+      const dist = this.interpFronts[laneId];
+      const s = sampleLane(laneId, dist);
+      const y = getTerrainHeight(s.x, s.z) + 6.4;
+      const scr = this._projectToScreen(s.x, y, s.z);
+      if (!scr.visible) {
+        el.style.display = 'none';
+        continue;
+      }
+
+      el.style.display = 'flex';
+      el.style.transform = `translate(${Math.round(scr.x)}px, ${Math.round(scr.y)}px) translate(-50%, -100%)`;
+
+      const pctA = Math.round((powA / Math.max(1, powA + powB)) * 100);
+      el.querySelector('.wfb-a').style.width = `${pctA}%`;
+      el.querySelector('.wfb-b').style.width = `${100 - pctA}%`;
+      el.querySelector('.num-a').textContent = powA;
+      el.querySelector('.num-b').textContent = powB;
+
+      const tag = el.querySelector('.wfb-tag');
+      const frac = dist / lane.total;
+      if (frac > 0.82 || frac < 0.18) {
+        tag.textContent = '🔥 돌파 임박!';
+        tag.className = 'wfb-tag urgent';
+      } else if (lane.clashing && powA + powB >= 45) {
+        tag.textContent = '⚔️ 대규모 격전';
+        tag.className = 'wfb-tag clash';
+      } else {
+        tag.textContent = '';
+        tag.className = 'wfb-tag';
+      }
+    }
+
+    // 2. Empty buildable tower slot labels
+    const activeKeys = new Set();
+    for (const slot of this.buildings.emptyLabels) {
+      activeKeys.add(slot.key);
+      let el = this.slotBadges.get(slot.key);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = `world-slot-badge team-${slot.team}`;
+        this.worldOverlayEl.appendChild(el);
+        this.slotBadges.set(slot.key, el);
+      }
+      el.textContent = slot.destroyed ? '재건 가능' : '건설 가능';
+      const scr = this._projectToScreen(slot.x, slot.y, slot.z);
+      if (scr.visible) {
+        el.style.display = 'block';
+        el.style.transform = `translate(${Math.round(scr.x)}px, ${Math.round(scr.y)}px) translate(-50%, -100%)`;
+      } else {
+        el.style.display = 'none';
+      }
+    }
+    for (const [k, el] of this.slotBadges) {
+      if (!activeKeys.has(k)) {
+        el.remove();
+        this.slotBadges.delete(k);
+      }
+    }
+  }
+}

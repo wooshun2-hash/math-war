@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.wrangler/
+.asset_src/
+screenshots/round1/
+screenshots/round2/
+screenshots/round3/gif_frames/
+*.log
+.DS_Store

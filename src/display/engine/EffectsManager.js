@@ -1,0 +1,333 @@
+// GPU Soft-Particle System (sparks, dust, smoke, fire embers, golden upgrade aura,
+// sky-drop noise bonus, victory fireworks) + parabolic arrow/ballista projectiles + ground decals.
+import * as THREE from 'three';
+
+const MAX_PARTICLES = 1800;
+
+export class EffectsManager {
+  constructor(scene, quality = 'high') {
+    this.scene = scene;
+    this.particleScale = quality === 'high' ? 1.0 : quality === 'medium' ? 0.65 : 0.35;
+
+    // Ring buffer GPU particle pool
+    this.cursor = 0;
+    this.positions = new Float32Array(MAX_PARTICLES * 3);
+    this.velocities = new Float32Array(MAX_PARTICLES * 3);
+    this.colors = new Float32Array(MAX_PARTICLES * 3);
+    this.sizes = new Float32Array(MAX_PARTICLES);
+    this.life = new Float32Array(MAX_PARTICLES);
+    this.maxLife = new Float32Array(MAX_PARTICLES);
+    this.gravity = new Float32Array(MAX_PARTICLES);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(this.colors, 3));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(this.sizes, 1));
+    geo.setAttribute('aAlpha', new THREE.BufferAttribute(new Float32Array(MAX_PARTICLES), 1));
+
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute vec3 aColor;
+        attribute float aSize;
+        attribute float aAlpha;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          vColor = aColor;
+          vAlpha = aAlpha;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = clamp(aSize * (320.0 / max(10.0, -mv.z)), 1.0, 48.0);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          if (vAlpha <= 0.01) discard;
+          float d = length(gl_PointCoord - 0.5);
+          if (d > 0.5) discard;
+          float soft = pow(smoothstep(0.5, 0.0, d), 1.6);
+          gl_FragColor = vec4(vColor, soft * vAlpha);
+        }
+      `,
+    });
+
+    this.points = new THREE.Points(geo, mat);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 5;
+    this.scene.add(this.points);
+
+    // Parabolic arrow / ballista bolts
+    this.arrows = [];
+    this.arrowGeo = new THREE.CylinderGeometry(0.08, 0.08, 2.2, 5);
+    this.arrowGeo.rotateX(Math.PI / 2);
+    this.arrowMatA = new THREE.MeshBasicMaterial({ color: 0x99d6ff });
+    this.arrowMatB = new THREE.MeshBasicMaterial({ color: 0xffb38a });
+
+    // Ground battle scorch/scuff decals (pooled)
+    this.decals = [];
+    this.decalCursor = 0;
+    this.maxDecals = 28;
+    const decalGeo = new THREE.CircleGeometry(2.6, 16);
+    decalGeo.rotateX(-Math.PI / 2);
+    const decalMat = new THREE.MeshBasicMaterial({
+      color: 0x1a140d,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    for (let i = 0; i < this.maxDecals; i++) {
+      const d = new THREE.Mesh(decalGeo, decalMat);
+      d.visible = false;
+      d.renderOrder = 1;
+      this.scene.add(d);
+      this.decals.push(d);
+    }
+  }
+
+  spawnGroundScorch(x, y, z, scale = 1.0) {
+    const d = this.decals[this.decalCursor];
+    this.decalCursor = (this.decalCursor + 1) % this.maxDecals;
+    d.position.set(x, y + 0.09, z);
+    d.scale.setScalar(scale * (0.8 + Math.random() * 0.5));
+    d.visible = true;
+  }
+
+  setQuality(quality) {
+    this.particleScale = quality === 'high' ? 1.0 : quality === 'medium' ? 0.65 : 0.35;
+  }
+
+  _emit(x, y, z, vx, vy, vz, r, g, b, size, duration, grav = -9.8) {
+    const i = this.cursor;
+    this.cursor = (this.cursor + 1) % MAX_PARTICLES;
+
+    this.positions[i * 3 + 0] = x;
+    this.positions[i * 3 + 1] = y;
+    this.positions[i * 3 + 2] = z;
+
+    this.velocities[i * 3 + 0] = vx;
+    this.velocities[i * 3 + 1] = vy;
+    this.velocities[i * 3 + 2] = vz;
+
+    this.colors[i * 3 + 0] = r;
+    this.colors[i * 3 + 1] = g;
+    this.colors[i * 3 + 2] = b;
+
+    this.sizes[i] = size;
+    this.life[i] = duration;
+    this.maxLife[i] = duration;
+    this.gravity[i] = grav;
+  }
+
+  spawnClashSpark(x, y, z) {
+    const n = Math.max(2, Math.round(6 * this.particleScale));
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 2.5 + Math.random() * 5.0;
+      this._emit(
+        x, y, z,
+        Math.cos(a) * spd, 2.5 + Math.random() * 4.5, Math.sin(a) * spd,
+        1.0, 0.78 + Math.random() * 0.2, 0.28,
+        2.2 + Math.random() * 1.4,
+        0.35 + Math.random() * 0.25,
+        -12
+      );
+    }
+    // Dust puff
+    this._emit(x, y - 0.8, z, (Math.random() - 0.5) * 1.5, 1.2, (Math.random() - 0.5) * 1.5, 0.55, 0.48, 0.38, 4.5, 0.7, 0.5);
+  }
+
+  spawnTorchEmber(x, y, z) {
+    this._emit(
+      x + (Math.random() - 0.5) * 0.6,
+      y,
+      z + (Math.random() - 0.5) * 0.6,
+      (Math.random() - 0.5) * 0.8,
+      2.2 + Math.random() * 2.4,
+      (Math.random() - 0.5) * 0.8,
+      1.0, 0.52 + Math.random() * 0.35, 0.12,
+      2.4,
+      0.7 + Math.random() * 0.5,
+      1.2
+    );
+  }
+
+  spawnSmoke(x, y, z) {
+    this._emit(
+      x, y, z,
+      (Math.random() - 0.5) * 1.4,
+      2.4 + Math.random() * 1.8,
+      (Math.random() - 0.5) * 1.4,
+      0.38, 0.35, 0.34,
+      7.5 + Math.random() * 3.5,
+      1.6 + Math.random() * 0.8,
+      0.6
+    );
+  }
+
+  spawnDustBurst(x, y, z, count = 24) {
+    const n = Math.max(6, Math.round(count * this.particleScale));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.3;
+      const spd = 3.0 + Math.random() * 4.0;
+      this._emit(
+        x + Math.cos(a) * 1.8, y, z + Math.sin(a) * 1.8,
+        Math.cos(a) * spd, 1.8 + Math.random() * 2.5, Math.sin(a) * spd,
+        0.72, 0.62, 0.48,
+        5.2,
+        0.95 + Math.random() * 0.45,
+        -2.5
+      );
+    }
+  }
+
+  spawnGoldAura(x, y, z, count = 32) {
+    const n = Math.max(8, Math.round(count * this.particleScale));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const r = 2.0 + Math.random() * 3.2;
+      this._emit(
+        x + Math.cos(a) * r, y + Math.random() * 2, z + Math.sin(a) * r,
+        Math.cos(a) * 1.2, 5.5 + Math.random() * 5.0, Math.sin(a) * 1.2,
+        1.0, 0.84, 0.25,
+        3.6 + Math.random() * 2.0,
+        1.1 + Math.random() * 0.6,
+        1.5
+      );
+    }
+  }
+
+  spawnExplosion(x, y, z, scale = 1.0) {
+    const n = Math.max(12, Math.round(42 * scale * this.particleScale));
+    for (let i = 0; i < n; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI * 0.6;
+      const spd = (4 + Math.random() * 11) * scale;
+      const isFire = i < n * 0.65;
+      this._emit(
+        x, y, z,
+        Math.cos(theta) * Math.sin(phi) * spd,
+        Math.cos(phi) * spd + 3,
+        Math.sin(theta) * Math.sin(phi) * spd,
+        isFire ? 1.0 : 0.45,
+        isFire ? 0.35 + Math.random() * 0.45 : 0.42,
+        isFire ? 0.1 : 0.4,
+        (isFire ? 4.8 : 7.8) * scale,
+        0.7 + Math.random() * 0.8,
+        isFire ? -9 : 1.2
+      );
+    }
+  }
+
+  spawnSkyDrop(x, y, z, team) {
+    const isA = team === 'A';
+    const n = Math.max(10, Math.round(30 * this.particleScale));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      this._emit(
+        x + Math.cos(a) * 2.5,
+        y + 18 + Math.random() * 10,
+        z + Math.sin(a) * 2.5,
+        0, -24, 0,
+        isA ? 0.35 : 1.0,
+        isA ? 0.72 : 0.35,
+        isA ? 1.0 : 0.35,
+        4.2,
+        0.95,
+        0
+      );
+    }
+  }
+
+  spawnFirework(x, y, z, team) {
+    const isA = team === 'A';
+    const n = Math.max(16, Math.round(48 * this.particleScale));
+    for (let i = 0; i < n; i++) {
+      const u = Math.random() * 2 - 1;
+      const th = Math.random() * Math.PI * 2;
+      const rad = Math.sqrt(1 - u * u);
+      const spd = 8 + Math.random() * 9;
+      const gold = i % 3 === 0;
+      this._emit(
+        x, y, z,
+        rad * Math.cos(th) * spd,
+        u * spd,
+        rad * Math.sin(th) * spd,
+        gold ? 1.0 : isA ? 0.3 : 1.0,
+        gold ? 0.86 : isA ? 0.72 : 0.3,
+        gold ? 0.28 : isA ? 1.0 : 0.3,
+        3.6,
+        1.2 + Math.random() * 0.6,
+        -6.5
+      );
+    }
+  }
+
+  spawnArrow(start, end, team) {
+    const mesh = new THREE.Mesh(this.arrowGeo, team === 'A' ? this.arrowMatA : this.arrowMatB);
+    mesh.position.copy(start);
+    this.scene.add(mesh);
+    this.arrows.push({
+      mesh,
+      start: start.clone(),
+      end: end.clone(),
+      t: 0,
+      duration: 0.42,
+      arcHeight: 4.5 + start.distanceTo(end) * 0.14,
+    });
+  }
+
+  update(dt) {
+    const alphaAttr = this.points.geometry.attributes.aAlpha;
+    const posAttr = this.points.geometry.attributes.position;
+
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      if (this.life[i] <= 0) {
+        alphaAttr.array[i] = 0;
+        continue;
+      }
+      this.life[i] -= dt;
+      if (this.life[i] <= 0) {
+        alphaAttr.array[i] = 0;
+        continue;
+      }
+      this.velocities[i * 3 + 1] += this.gravity[i] * dt;
+      this.positions[i * 3 + 0] += this.velocities[i * 3 + 0] * dt;
+      this.positions[i * 3 + 1] += this.velocities[i * 3 + 1] * dt;
+      this.positions[i * 3 + 2] += this.velocities[i * 3 + 2] * dt;
+
+      alphaAttr.array[i] = Math.min(1, this.life[i] / this.maxLife[i]);
+    }
+
+    posAttr.needsUpdate = true;
+    alphaAttr.needsUpdate = true;
+    this.points.geometry.attributes.aColor.needsUpdate = true;
+    this.points.geometry.attributes.aSize.needsUpdate = true;
+
+    // Update parabolic arrows
+    for (let i = this.arrows.length - 1; i >= 0; i--) {
+      const a = this.arrows[i];
+      a.t += dt / a.duration;
+      if (a.t >= 1) {
+        this.spawnClashSpark(a.end.x, a.end.y, a.end.z);
+        this.scene.remove(a.mesh);
+        this.arrows.splice(i, 1);
+        continue;
+      }
+      const p = new THREE.Vector3().lerpVectors(a.start, a.end, a.t);
+      p.y += Math.sin(a.t * Math.PI) * a.arcHeight;
+      const nextT = Math.min(1, a.t + 0.05);
+      const nextP = new THREE.Vector3().lerpVectors(a.start, a.end, nextT);
+      nextP.y += Math.sin(nextT * Math.PI) * a.arcHeight;
+
+      a.mesh.position.copy(p);
+      a.mesh.lookAt(nextP);
+    }
+  }
+}
