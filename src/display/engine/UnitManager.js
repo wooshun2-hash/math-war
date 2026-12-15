@@ -58,18 +58,22 @@ function createUnitInstance(knightGltf, sharedMats, team, isElite) {
     obj.material = sharedMat;
   });
 
-  // Ground team halo ring under feet so team allegiance reads instantly from 10m away
+  // Ground team halo ring under feet (depthWrite: false + polygonOffset prevents Z-fighting flicker!)
   const disc = new THREE.Mesh(
     SHARED_RING_GEO,
     new THREE.MeshBasicMaterial({
       color: isElite ? 0xffd24c : TEAM_TINT[team],
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: isElite ? 0.95 : 0.72,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      opacity: isElite ? 0.92 : 0.7,
     })
   );
   disc.rotation.x = -Math.PI / 2;
-  disc.position.y = 0.08;
+  disc.position.y = 0.14;
+  disc.renderOrder = 2;
   root.add(disc);
 
   // Elite golden plume crest above helmet
@@ -290,6 +294,10 @@ export class UnitManager {
           const wz = s.z + s.tx * lat;
           const wy = getTerrainHeight(wx, wz);
 
+          const baseScale = isElite ? 3.15 : 2.25;
+          const pwrBoost = Math.min(1.38, 1 + Math.max(0, (pool.pwr || 1) - 1) * 0.16);
+          u.root.scale.setScalar(baseScale * pwrBoost);
+
           u.targetPos.set(wx, wy, wz);
           if (u.justBound || u.root.position.distanceToSquared(u.targetPos) > 400) {
             u.root.position.copy(u.targetPos);
@@ -318,8 +326,8 @@ export class UnitManager {
           if (smoothPos === undefined) {
             smoothPos = m.pos;
           } else if (snap.status === 'playing') {
-            // Advance smoothly at 60fps and gently reconcile toward authoritative server m.pos
-            const predicted = smoothPos + dir * 10 * (snap.cfg?.timeScale || 1) * dt;
+            // Advance smoothly at 60fps matching each squad's upgraded spdMult
+            const predicted = smoothPos + dir * 10 * (m.spdMult || 1) * (snap.cfg?.timeScale || 1) * dt;
             smoothPos = THREE.MathUtils.lerp(predicted, m.pos, Math.min(1, dt * 8));
           } else {
             smoothPos = m.pos;
@@ -328,8 +336,11 @@ export class UnitManager {
 
           const squadVis = Math.max(1, Math.min(3, Math.round(m.n)));
           for (let k = 0; k < squadVis; k++) {
-            const isElite = m.e > 0 && k === 0;
+            const isElite = (m.e > 0 && k === 0) || (m.pwr >= 2.2 && k === 0);
             const u = this._acquireForSlot(`m_${m.id}_${k}`, team, isElite);
+            const baseScale = isElite ? 3.0 : 2.25;
+            const pwrBoost = Math.min(1.35, 1 + Math.max(0, (m.pwr || 1) - 1) * 0.16);
+            u.root.scale.setScalar(baseScale * pwrBoost);
             const dist = Math.max(4, Math.min(lane.total - 4, smoothPos - dir * k * 2.2));
             const s = sampleLane(laneId, dist);
             const lat = ((k % 3) - 1) * 1.6;
@@ -366,19 +377,13 @@ export class UnitManager {
       if (!u.active || u.dying) this.boundUnits.delete(sKey);
     }
 
-    // Hide unused pooled units & advance animation mixers at 30Hz (halves CPU skeletal skinning)
-    this.animFrame++;
-    this.animAccumDt += dt;
-    const doSkinUpdate = this.animFrame % 2 === 0;
-    const skinDt = doSkinUpdate ? this.animAccumDt : 0;
-    if (doSkinUpdate) this.animAccumDt = 0;
-
+    // Hide unused pooled units & advance animation mixers smoothly every frame (no alternating-frame flicker)
     for (const arr of Object.values(this.pools)) {
       for (const u of arr) {
         if (!u.active && !u.dying) {
           u.root.visible = false;
-        } else if (doSkinUpdate) {
-          u.mixer.update(skinDt);
+        } else {
+          u.mixer.update(dt);
         }
       }
     }

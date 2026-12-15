@@ -17,13 +17,13 @@ export function statUpgradeCost(level) {
 }
 
 export const TIMELINE = [
-  { id: 'battle', type: 'phase', phase: 1, duration: 36000, spawnMult: 1.0, label: '전투 진행 중' },
+  { id: 'battle', type: 'phase', phase: 1, duration: 1800, spawnMult: 1.0, label: '전투 진행 중 (30분)' },
 ];
 
 export const DEFAULT_CONFIG = {
   noiseThreshold: 45,
   timeScale: 1.0,
-  baseMaxHp: 6000,
+  baseMaxHp: 5000,
   mode: 'vs', // 'vs' (two classes) | 'intra' (single class)
   teamNames: { A: '5반', B: '6반' },
   topics: [...ALL_TOPIC_IDS],
@@ -32,9 +32,9 @@ export const DEFAULT_CONFIG = {
   combatLossRate: 0.25,
   combatFrontCap: 20,
   frontMoveSpeed: 7,
-  baseDamageRate: 0.22,
+  baseDamageRate: 0.5,
   baseDamageCap: 200,
-  towerDamageRate: 0.35,
+  towerDamageRate: 0.75,
   towerDamageCap: 200,
   towerRange: 18,
   towerStopMargin: 6,
@@ -94,8 +94,8 @@ export class Game {
             frac,
             dist: frac * total,
             level: built ? 1 : 0,
-            hp: built ? 2500 : 0,
-            maxHp: built ? 2500 : 0,
+            hp: built ? 1600 : 0,
+            maxHp: built ? 1600 : 0,
             destroyed: false,
             shooting: false,
           };
@@ -451,11 +451,12 @@ export class Game {
     p.goldEarned += goldGain;
     p.soldiersSpawned += soldiers + elites * 8;
 
-    // Dispatch marching squad with ONLY this student's ATK / SPD / DEF stats
+    // Dispatch marching squad with ONLY this student's ATK / SPD / DEF stats (strong RPG scaling!)
     const squadStats = {
-      atkMult: 1 + p.atkLevel * 0.15,
-      spdMult: 1 + p.spdLevel * 0.12,
-      defMult: 1 + p.defLevel * 0.15,
+      atkMult: 1 + p.atkLevel * 0.30,
+      spdMult: 1 + p.spdLevel * 0.20,
+      defMult: 1 + p.defLevel * 0.35,
+      upgradeLv: p.atkLevel + p.spdLevel + p.defLevel,
     };
     this._spawnMarching(p.team, chosenLane, soldiers, elites, 'solve', squadStats);
 
@@ -585,6 +586,7 @@ export class Game {
       atkMult: stats.atkMult || 1.0,
       spdMult: stats.spdMult || 1.0,
       defMult: stats.defMult || 1.0,
+      upgradeLv: stats.upgradeLv || 0,
       source,
     });
     this._pushEvent('spawn', { team, lane: laneId, n: soldiers, e: elites, source });
@@ -760,8 +762,8 @@ export class Game {
       if (target.kind === 'build_tower') {
         const tw = this.lanes[target.lane].towers[target.slot];
         tw.level = 1;
-        tw.maxHp = 2500;
-        tw.hp = 2500;
+        tw.maxHp = 1600;
+        tw.hp = 1600;
         tw.destroyed = false;
         this._addLog('upgrade', `🏰 ${tName} ${target.label} 완료!`, team);
         this._pushEvent('tower_build', { team, lane: target.lane, slot: target.slot, level: 1, label: target.label });
@@ -773,8 +775,8 @@ export class Game {
       } else if (target.kind === 'upgrade_tower') {
         const tw = this.lanes[target.lane].towers[target.slot];
         tw.level = target.targetLevel;
-        tw.maxHp = 2500 * tw.level;
-        tw.hp = Math.min(tw.maxHp, tw.hp + 2500);
+        tw.maxHp = 1600 * tw.level;
+        tw.hp = Math.min(tw.maxHp, tw.hp + 1600);
         this._addLog('upgrade', `⬆️ ${tName} ${target.label} 완료!`, team);
         this._pushEvent('tower_upgrade', {
           team,
@@ -785,8 +787,8 @@ export class Game {
         });
       } else if (target.kind === 'upgrade_base') {
         tm.baseLevel = target.targetLevel;
-        tm.baseMaxHp += 2000;
-        tm.baseHp = Math.min(tm.baseMaxHp, tm.baseHp + 2500);
+        tm.baseMaxHp += 1000;
+        tm.baseHp = Math.min(tm.baseMaxHp, tm.baseHp + 1500);
         this._addLog('upgrade', `👑 ${tName} ${target.label}! (성채 체력 회복 + 병력 보너스)`, team);
         this._pushEvent('base_upgrade', { team, level: tm.baseLevel, label: target.label });
       }
@@ -931,7 +933,7 @@ export class Game {
       if (enemyPower > 0.1 && Math.abs(lane.front - tw.dist) <= this.cfg.towerRange) {
         tw.shooting = true;
         const hpRatio = tw.hp / tw.maxHp;
-        const kills = (3 * tw.level * (0.5 + 0.5 * hpRatio) * dt) / (enemyPool.defMult || 1);
+        const kills = (0.40 * tw.level * (0.5 + 0.5 * hpRatio) * dt) / (enemyPool.defMult || 1);
         this._applyPoolLoss(enemyPool, kills);
       }
     }
@@ -1209,8 +1211,16 @@ export class Game {
         front: Number(l.front.toFixed(2)),
         frontFrac: Number((l.front / l.total).toFixed(4)),
         pool: {
-          A: { n: Number(l.pool.A.n.toFixed(1)), e: Number(l.pool.A.e.toFixed(2)) },
-          B: { n: Number(l.pool.B.n.toFixed(1)), e: Number(l.pool.B.e.toFixed(2)) },
+          A: {
+            n: Number(l.pool.A.n.toFixed(1)),
+            e: Number(l.pool.A.e.toFixed(2)),
+            pwr: Number((((l.pool.A.atkMult || 1) + (l.pool.A.defMult || 1)) * 0.5).toFixed(2)),
+          },
+          B: {
+            n: Number(l.pool.B.n.toFixed(1)),
+            e: Number(l.pool.B.e.toFixed(2)),
+            pwr: Number((((l.pool.B.atkMult || 1) + (l.pool.B.defMult || 1)) * 0.5).toFixed(2)),
+          },
         },
         marching: l.marching.map((m) => ({
           id: m.id,
@@ -1219,6 +1229,8 @@ export class Game {
           e: m.e,
           pos: Number(m.pos.toFixed(1)),
           frac: Number((m.pos / l.total).toFixed(4)),
+          spdMult: Number((m.spdMult || 1).toFixed(2)),
+          pwr: Number((((m.atkMult || 1) + (m.defMult || 1)) * 0.5).toFixed(2)),
           source: m.source,
         })),
         towers: l.towers.map((tw) => ({
