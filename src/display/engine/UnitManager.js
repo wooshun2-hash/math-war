@@ -226,8 +226,8 @@ export class UnitManager {
         const dir = team === 'A' ? 1 : -1;
         const pool = lane.pool[team];
 
-        // Visible regular & elite counts
-        let visReg = pool.n > 0.2 ? Math.max(1, Math.min(22, Math.round((pool.n / 3.8) * scaleCap))) : 0;
+        // Visible regular & elite counts (1:1 mapping for 1/2/3 spawns, capped by maxUnits)
+        let visReg = pool.n > 0.2 ? Math.max(1, Math.min(18, Math.round(pool.n * scaleCap))) : 0;
         let visElite = pool.e > 0.1 ? Math.max(1, Math.min(6, Math.round(pool.e * scaleCap))) : 0;
 
         // Detect casualties -> trigger Death_A animation!
@@ -307,7 +307,7 @@ export class UnitManager {
           }
           this.marchInterp.set(m.id, smoothPos);
 
-          const squadVis = Math.max(1, Math.min(3, Math.round(m.n / 6)));
+          const squadVis = Math.max(1, Math.min(3, Math.round(m.n)));
           for (let k = 0; k < squadVis; k++) {
             const u = this._acquire(team, m.e > 0 && k === 0);
             const dist = Math.max(4, Math.min(lane.total - 4, smoothPos - dir * k * 2.2));

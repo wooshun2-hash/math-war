@@ -3,9 +3,9 @@ import { LANE_IDS, LANES, TOWER_FRACTIONS, getLaneLength } from './map.js';
 import { ALL_TOPIC_IDS, normalizeTopics, generateProblem, checkAnswer } from './problems.js';
 
 export const TIER_REWARDS = {
-  easy: { soldiers: 5, elites: 0, exp: 10, gold: 10 },
-  mid: { soldiers: 12, elites: 0, exp: 25, gold: 25 },
-  hard: { soldiers: 25, elites: 1, exp: 60, gold: 60 },
+  easy: { soldiers: 1, elites: 0, exp: 10, gold: 10 },
+  mid: { soldiers: 2, elites: 0, exp: 25, gold: 25 },
+  hard: { soldiers: 3, elites: 0, exp: 60, gold: 60 },
 };
 
 export const POTION_COST = 150;
@@ -32,9 +32,9 @@ export const DEFAULT_CONFIG = {
   combatLossRate: 0.25,
   combatFrontCap: 20,
   frontMoveSpeed: 16,
-  baseDamageRate: 0.12,
+  baseDamageRate: 0.55,
   baseDamageCap: 200,
-  towerDamageRate: 0.22,
+  towerDamageRate: 0.95,
   towerDamageCap: 200,
   towerRange: 18,
   towerStopMargin: 6,
@@ -42,7 +42,7 @@ export const DEFAULT_CONFIG = {
   problemTimeoutSec: 90,
   wrongCooldownSec: 3,
   noiseBonusInterval: 10,
-  noiseBonusSoldiers: 5,
+  noiseBonusSoldiers: 2,
 };
 
 export class Game {
