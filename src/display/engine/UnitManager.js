@@ -161,6 +161,7 @@ export class UnitManager {
       B_elite: [],
     };
     this.dyingUnits = [];
+    this.boundUnits = new Map(); // slotKey -> unit (prevents cross-lane teleportation!)
     this.prevCounts = {}; // `${laneId}_${team}` -> visible count for death trigger
     this.marchInterp = new Map(); // marchId -> smooth 60fps distance along lane
     this.sparkTimer = 0;
@@ -179,13 +180,29 @@ export class UnitManager {
       if (!u.active && !u.dying) {
         u.active = true;
         u.root.visible = true;
+        u.justBound = true;
         return u;
       }
     }
     const u = createUnitInstance(this.knightGltf, this.sharedMats, team, isElite);
     u.active = true;
+    u.justBound = true;
     this.scene.add(u.root);
     arr.push(u);
+    return u;
+  }
+
+  _acquireForSlot(slotKey, team, isElite) {
+    const existing = this.boundUnits.get(slotKey);
+    if (existing && !existing.dying && existing.team === team && existing.isElite === isElite) {
+      existing.active = true;
+      existing.root.visible = true;
+      existing.justBound = false;
+      return existing;
+    }
+    const u = this._acquire(team, isElite);
+    u.slotKey = slotKey;
+    this.boundUnits.set(slotKey, u);
     return u;
   }
 
@@ -251,11 +268,12 @@ export class UnitManager {
         }
         this.prevCounts[key] = curTotal;
 
-        // Place frontline units in 3-rank formation with natural jitter
+        // Place frontline units in 3-rank formation with natural jitter (stable per-lane slot key!)
         const totalFrontUnits = visReg + visElite;
         for (let idx = 0; idx < totalFrontUnits; idx++) {
           const isElite = idx < visElite;
-          const u = this._acquire(team, isElite);
+          const slotKey = `f_${laneId}_${team}_${isElite ? 'e' : 'r'}_${idx}`;
+          const u = this._acquireForSlot(slotKey, team, isElite);
 
           const rank = Math.floor(idx / 3); // 0, 1, 2...
           const col = (idx % 3) - 1; // -1, 0, 1
@@ -272,10 +290,11 @@ export class UnitManager {
           const wz = s.z + s.tx * lat;
           const wy = getTerrainHeight(wx, wz);
 
-          if (u.root.position.lengthSq() < 1) {
-            u.root.position.set(wx, wy, wz);
+          u.targetPos.set(wx, wy, wz);
+          if (u.justBound || u.root.position.distanceToSquared(u.targetPos) > 400) {
+            u.root.position.copy(u.targetPos);
           } else {
-            u.root.position.lerp(u.targetPos.set(wx, wy, wz), Math.min(1, dt * 8));
+            u.root.position.lerp(u.targetPos, Math.min(1, dt * 8));
           }
           u.root.rotation.y = Math.atan2(s.tx * dir, s.tz * dir);
 
@@ -309,7 +328,8 @@ export class UnitManager {
 
           const squadVis = Math.max(1, Math.min(3, Math.round(m.n)));
           for (let k = 0; k < squadVis; k++) {
-            const u = this._acquire(team, m.e > 0 && k === 0);
+            const isElite = m.e > 0 && k === 0;
+            const u = this._acquireForSlot(`m_${m.id}_${k}`, team, isElite);
             const dist = Math.max(4, Math.min(lane.total - 4, smoothPos - dir * k * 2.2));
             const s = sampleLane(laneId, dist);
             const lat = ((k % 3) - 1) * 1.6;
@@ -338,9 +358,12 @@ export class UnitManager {
       }
     }
 
-    // Clean up finished marching squad interpolations
+    // Clean up finished marching squad interpolations & inactive slot bindings
     for (const id of this.marchInterp.keys()) {
       if (!seenMarchIds.has(id)) this.marchInterp.delete(id);
+    }
+    for (const [sKey, u] of this.boundUnits) {
+      if (!u.active || u.dying) this.boundUnits.delete(sKey);
     }
 
     // Hide unused pooled units & advance animation mixers at 30Hz (halves CPU skeletal skinning)
