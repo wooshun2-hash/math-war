@@ -13,11 +13,63 @@ const toastEl = document.getElementById('toast');
 let selectedTeam = 'A';
 let selectedLane = 'mid';
 let inputStr = '';
+let currentAnswerType = 'number'; // 'number' | 'fraction'
+let currentProblemId = null;
+let fracSlots = { whole: '', num: '', den: '' };
+let activeFracSlot = 'whole'; // 'whole' | 'num' | 'den'
 let profile = null;
 let ws = null;
 let playerState = null;
 let lastSnap = null;
 let seenEvents = new Set();
+
+const ansBoxEl = document.getElementById('ans-box');
+const fracInputWrapEl = document.getElementById('frac-input-wrap');
+const fracSlotEls = {
+  whole: document.getElementById('fi-whole'),
+  num: document.getElementById('fi-num'),
+  den: document.getElementById('fi-den'),
+};
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// Convert [[w;n/d]] and [[n/d]] markup to textbook vertical fraction HTML
+function renderMathHtml(text) {
+  const escaped = escapeHtml(text || '');
+  return escaped
+    .replace(
+      /\[\[(\d+);(\d+)\/(\d+)\]\]/g,
+      '<span class="mw-mixed"><span class="mw-mixed-whole">$1</span><span class="mw-frac"><span class="mw-frac-num">$2</span><span class="mw-frac-den">$3</span></span></span>'
+    )
+    .replace(
+      /\[\[(\d+)\/(\d+)\]\]/g,
+      '<span class="mw-frac"><span class="mw-frac-num">$1</span><span class="mw-frac-den">$2</span></span>'
+    );
+}
+
+function setActiveFracSlot(slot) {
+  activeFracSlot = slot;
+  for (const key of ['whole', 'num', 'den']) {
+    fracSlotEls[key]?.classList.toggle('is-active', key === slot);
+  }
+}
+
+function resetAnswerInputs() {
+  inputStr = '';
+  fracSlots = { whole: '', num: '', den: '' };
+  setActiveFracSlot('whole');
+  updateAnsBox();
+}
+
+for (const key of ['whole', 'num', 'den']) {
+  fracSlotEls[key]?.addEventListener('click', () => setActiveFracSlot(key));
+}
 
 function showToast(msg) {
   toastEl.textContent = msg;
@@ -36,16 +88,38 @@ function getOrCreatePid() {
   return `stu_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-// Prefill code from URL or localStorage
-const urlCode = new URLSearchParams(location.search).get('code');
+// Prefill code & team from URL or localStorage
+const urlParams = new URLSearchParams(location.search);
+const urlCode = urlParams.get('code');
+const urlTeam = urlParams.get('team');
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
   if (urlCode) inCode.value = urlCode;
   else if (saved.code) inCode.value = saved.code;
   if (saved.name) inName.value = saved.name;
-  if (saved.team === 'B') selectTeam('B');
-  // Auto-rejoin if same code & saved profile exists
-  if (saved.pid && saved.code && saved.name && (!urlCode || urlCode === saved.code)) {
+
+  if (urlTeam === 'A' || urlTeam === 'B') {
+    selectTeam(urlTeam);
+  } else if (saved.team === 'B') {
+    selectTeam('B');
+  }
+
+  // Fetch room team names immediately when code is in URL
+  if (urlCode && /^\d{6}$/.test(urlCode)) {
+    fetch(`/api/room?code=${encodeURIComponent(urlCode)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && data.exists) {
+          document.getElementById('pick-a').textContent = `🔵 ${data.teamA}`;
+          document.getElementById('pick-b').textContent = `🔴 ${data.teamB}`;
+        }
+      })
+      .catch(() => {});
+  }
+
+  // Auto-rejoin only if same code AND same team (if urlTeam specified)
+  const teamMatches = !urlTeam || saved.team === urlTeam;
+  if (saved.pid && saved.code && saved.name && (!urlCode || urlCode === saved.code) && teamMatches) {
     verifyAndConnect(saved);
   }
 } catch {
@@ -130,8 +204,7 @@ for (const btn of document.querySelectorAll('.tier-btn')) {
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type: 'tier', tier }));
     }
-    inputStr = '';
-    updateAnsBox();
+    resetAnswerInputs();
   });
 }
 
@@ -145,11 +218,35 @@ for (const card of document.querySelectorAll('.lane-card')) {
 
 // Touch keypad + physical keyboard support
 function handleKey(k) {
-  if (k === 'BS') {
-    inputStr = inputStr.slice(0, -1);
-  } else if (k === 'SUBMIT') {
+  if (k === 'SUBMIT') {
     submitCurrent();
     return;
+  }
+
+  if (currentAnswerType === 'fraction') {
+    if (k === 'BS') {
+      if (fracSlots[activeFracSlot].length > 0) {
+        fracSlots[activeFracSlot] = fracSlots[activeFracSlot].slice(0, -1);
+      } else if (activeFracSlot === 'den') {
+        setActiveFracSlot('num');
+      } else if (activeFracSlot === 'num') {
+        setActiveFracSlot('whole');
+      }
+    } else if (k === '/' || k === ' ') {
+      // Advance slot: whole -> num -> den -> whole
+      const nextSlot = activeFracSlot === 'whole' ? 'num' : activeFracSlot === 'num' ? 'den' : 'whole';
+      setActiveFracSlot(nextSlot);
+    } else if (/^[0-9]$/.test(k)) {
+      if (fracSlots[activeFracSlot].length < 4) {
+        fracSlots[activeFracSlot] += k;
+      }
+    }
+    updateAnsBox();
+    return;
+  }
+
+  if (k === 'BS') {
+    inputStr = inputStr.slice(0, -1);
   } else if (inputStr.length < 16) {
     inputStr += k;
   }
@@ -164,15 +261,59 @@ window.addEventListener('keydown', (e) => {
   if (playView.classList.contains('hidden')) return;
   if (e.key === 'Enter') handleKey('SUBMIT');
   else if (e.key === 'Backspace') handleKey('BS');
-  else if (/^[0-9./\- ]$/.test(e.key)) handleKey(e.key);
+  else if (currentAnswerType === 'fraction' && (e.key === 'Tab' || e.key === 'ArrowRight' || e.key === 'ArrowDown')) {
+    e.preventDefault();
+    handleKey('/');
+  } else if (currentAnswerType === 'fraction' && (e.key === 'ArrowLeft' || e.key === 'ArrowUp')) {
+    e.preventDefault();
+    const prevSlot = activeFracSlot === 'den' ? 'num' : activeFracSlot === 'num' ? 'whole' : 'den';
+    setActiveFracSlot(prevSlot);
+  } else if (/^[0-9./\- ]$/.test(e.key)) handleKey(e.key);
 });
 
 function updateAnsBox() {
-  document.getElementById('ans-box').textContent = inputStr || '\u00a0';
+  if (currentAnswerType === 'fraction') {
+    ansBoxEl.classList.add('hidden');
+    fracInputWrapEl.classList.remove('hidden');
+    for (const key of ['whole', 'num', 'den']) {
+      const el = fracSlotEls[key];
+      if (!el) continue;
+      const val = fracSlots[key];
+      el.textContent = val;
+      el.classList.toggle('empty', val.length === 0);
+    }
+  } else {
+    ansBoxEl.classList.remove('hidden');
+    fracInputWrapEl.classList.add('hidden');
+    ansBoxEl.textContent = inputStr || '\u00a0';
+  }
 }
 
 function submitCurrent() {
-  if (!inputStr.trim() || !ws || ws.readyState !== WebSocket.OPEN) return;
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+  if (currentAnswerType === 'fraction') {
+    const w = fracSlots.whole.trim();
+    const n = fracSlots.num.trim();
+    const d = fracSlots.den.trim();
+    const fb = document.getElementById('feedback');
+
+    if (!w && !n && !d) return;
+    if ((n && !d) || (!n && d)) {
+      fb.style.color = '#8a6d1b';
+      fb.textContent = '분자와 분모를 모두 입력하세요. (자연수 정답은 왼쪽 자연수 칸에만 입력!)';
+      return;
+    }
+    let payloadStr = '';
+    if (w && n && d) payloadStr = `${w} ${n}/${d}`;
+    else if (n && d) payloadStr = `${n}/${d}`;
+    else payloadStr = w;
+
+    ws.send(JSON.stringify({ type: 'answer', answer: payloadStr, lane: selectedLane }));
+    return;
+  }
+
+  if (!inputStr.trim()) return;
   ws.send(JSON.stringify({ type: 'answer', answer: inputStr.trim(), lane: selectedLane }));
 }
 
@@ -189,8 +330,7 @@ function handleAnswerResult(res) {
     return;
   }
   if (res.correct) {
-    inputStr = '';
-    updateAnsBox();
+    resetAnswerInputs();
     fb.style.color = '#1e7e34';
     const eliteTxt = res.elites > 0 ? ` + 정예 ${res.elites}` : '';
     fb.textContent = `✅ 정답! ${LANE_LABELS[res.lane]}에 병사 ${res.soldiers}${eliteTxt} 출격! (+${res.gold}G)`;
@@ -209,8 +349,17 @@ function renderPlayerState() {
   document.querySelectorAll('.tier-btn').forEach((b) => b.classList.toggle('active', b.dataset.tier === playerState.tier));
 
   if (playerState.problem) {
-    document.getElementById('prob-hint').textContent = playerState.problem.hint || '6학년 수학';
-    document.getElementById('prob-text').textContent = playerState.problem.text;
+    const prob = playerState.problem;
+    const isNewProblem = prob.id !== currentProblemId;
+    currentProblemId = prob.id;
+    currentAnswerType = prob.answerType === 'fraction' ? 'fraction' : 'number';
+    if (isNewProblem) {
+      resetAnswerInputs();
+    } else {
+      updateAnsBox();
+    }
+    document.getElementById('prob-hint').textContent = prob.hint || '초등 수학';
+    document.getElementById('prob-text').innerHTML = renderMathHtml(prob.text);
     const pct = Math.max(0, Math.min(100, (playerState.problemRemaining / playerState.problemTimeout) * 100));
     document.getElementById('prob-time-fill').style.width = `${pct}%`;
   }

@@ -65,8 +65,67 @@
     .time-fill { height: 100%; background: linear-gradient(90deg, #16a34a, #eab308, #dc2626); transition: width 0.25s linear; }
     .prob-hint { font-size: 12px; font-weight: 800; color: #7c5618; letter-spacing: 0.03em; margin-bottom: 6px; }
     .prob-text {
-      font-size: 23px; font-weight: 900; line-height: 1.4; color: var(--text-ink);
-      min-height: 66px; display: flex; align-items: center; justify-content: center;
+      font-size: 22px; font-weight: 900; line-height: 1.55; color: var(--text-ink);
+      min-height: 68px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+      gap: 4px 5px; word-break: keep-all;
+    }
+    /* Stacked vertical fractions in problem text */
+    .mw-mixed {
+      display: inline-flex; align-items: center; gap: 3px;
+      vertical-align: middle; margin: 0 2px;
+    }
+    .mw-mixed-whole {
+      font-size: 1.08em; font-weight: 900; line-height: 1;
+    }
+    .mw-frac {
+      display: inline-flex; flex-direction: column; align-items: center;
+      vertical-align: middle; line-height: 1.05; margin: 0 2px;
+      font-size: 0.84em; font-weight: 900;
+    }
+    .mw-frac-num {
+      padding: 0 5px 2px; border-bottom: 2.2px solid var(--text-ink);
+      min-width: 22px; text-align: center;
+    }
+    .mw-frac-den {
+      padding: 2px 5px 0; min-width: 22px; text-align: center;
+    }
+
+    /* Mixed-number / Fraction Answer Input */
+    .frac-input-wrap {
+      margin-top: 10px; padding: 10px 14px 8px; border-radius: 10px;
+      background: #fffdf7; border: 2px solid #96702d;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.1);
+    }
+    .frac-input-row {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+    }
+    .fi-stack {
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+    }
+    .fi-bar {
+      width: 92px; height: 3px; background: #2c1e0c; border-radius: 2px;
+    }
+    .fi-slot {
+      min-width: 78px; height: 42px; padding: 0 10px; border-radius: 7px;
+      border: 2px solid #c9b283; background: #faf3e0; color: #1c140a;
+      font-size: 22px; font-weight: 900; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      position: relative; transition: border-color 0.12s, background 0.12s, box-shadow 0.12s;
+    }
+    .fi-slot.fi-whole {
+      min-width: 76px; height: 62px; font-size: 26px;
+    }
+    .fi-slot.empty::after {
+      content: attr(data-placeholder);
+      font-size: 12px; font-weight: 700; color: #9c865c;
+    }
+    .fi-slot.is-active {
+      border-color: #c27803; background: #fff9e6;
+      box-shadow: 0 0 0 3px rgba(217, 155, 38, 0.32);
+    }
+    .frac-input-tip {
+      font-size: 11.5px; font-weight: 700; color: #7c5618;
     }
     .ans-display {
       margin-top: 10px; padding: 11px 16px; border-radius: 8px;
@@ -181,6 +240,17 @@
           <div id="prob-hint" class="prob-hint">6학년 수학</div>
           <div id="prob-text" class="prob-text">교사가 전투를 시작할 때까지 기다려주세요...</div>
           <div id="ans-box" class="ans-display">&nbsp;</div>
+          <div id="frac-input-wrap" class="frac-input-wrap hidden">
+            <div class="frac-input-row">
+              <button type="button" id="fi-whole" class="fi-slot fi-whole empty is-active" data-slot="whole" data-placeholder="자연수"></button>
+              <div class="fi-stack">
+                <button type="button" id="fi-num" class="fi-slot empty" data-slot="num" data-placeholder="분자"></button>
+                <div class="fi-bar"></div>
+                <button type="button" id="fi-den" class="fi-slot empty" data-slot="den" data-placeholder="분모"></button>
+              </div>
+            </div>
+            <div class="frac-input-tip">대분수·가분수·진분수 모두 가능 · 자연수 정답은 왼쪽 칸에만 입력!</div>
+          </div>
           <div id="feedback" class="feedback"></div>
         </div>
 

@@ -15,8 +15,9 @@
     "bots": "node test/bots.js"
   },
   "dependencies": {
-    "three": "^0.170.0",
-    "postprocessing": "^6.36.4"
+    "postprocessing": "^6.36.4",
+    "qrcode": "^1.5.4",
+    "three": "^0.170.0"
   },
   "devDependencies": {
     "@gltf-transform/cli": "^4.0.10",

@@ -1,6 +1,6 @@
 // Pure-JS Authoritative Game Engine (shared between Cloudflare DO & Node balance tests)
 import { LANE_IDS, LANES, TOWER_FRACTIONS, getLaneLength } from './map.js';
-import { generateProblem, checkAnswer } from './problems.js';
+import { ALL_TOPIC_IDS, normalizeTopics, generateProblem, checkAnswer } from './problems.js';
 
 export const TIER_REWARDS = {
   easy: { soldiers: 5, elites: 0, gold: 0.25 },
@@ -9,11 +9,7 @@ export const TIER_REWARDS = {
 };
 
 export const TIMELINE = [
-  { id: 'phase1', type: 'phase', phase: 1, duration: 600, spawnMult: 1.0, label: '1페이즈 · 전초전' },
-  { id: 'plan1', type: 'plan', phase: 1, duration: 90, spawnMult: 0, label: '1차 작전타임' },
-  { id: 'phase2', type: 'phase', phase: 2, duration: 600, spawnMult: 1.0, label: '2페이즈 · 총력전' },
-  { id: 'plan2', type: 'plan', phase: 2, duration: 90, spawnMult: 0, label: '2차 작전타임' },
-  { id: 'phase3', type: 'phase', phase: 3, duration: 600, spawnMult: 2.0, label: '3페이즈 · 결전 (병력 ×2)' },
+  { id: 'battle', type: 'phase', phase: 1, duration: 36000, spawnMult: 1.0, label: '전투 진행 중' },
 ];
 
 export const DEFAULT_CONFIG = {
@@ -21,6 +17,7 @@ export const DEFAULT_CONFIG = {
   timeScale: 1.0,
   baseMaxHp: 3000,
   teamNames: { A: '5반', B: '6반' },
+  topics: [...ALL_TOPIC_IDS],
   // Tunable combat constants (calibrated via test/sim.js & test/sweep.js)
   marchSpeed: 70,
   combatLossRate: 0.25,
@@ -46,6 +43,7 @@ export class Game {
     if (cfg.teamNames) {
       this.cfg.teamNames = { ...DEFAULT_CONFIG.teamNames, ...cfg.teamNames };
     }
+    this.cfg.topics = normalizeTopics(cfg.topics);
     this.reset();
   }
 
@@ -56,6 +54,8 @@ export class Game {
     this.stageRemaining = TIMELINE[0].duration;
     this.elapsed = 0; // total active game seconds
     this.manualPlanRemaining = 0;
+    this.planCallerTeam = null;
+    this.autoStartRemaining = 0;
 
     this.teams = {
       A: this._createTeamState('A'),
@@ -120,6 +120,9 @@ export class Game {
       noiseQuietTimer: 0,
       noiseBonuses: 0,
       lastNoiseAt: 0,
+      ready: false,
+      timeoutsLeft: 2,
+      ultCharges: 1,
     };
   }
 
@@ -149,10 +152,11 @@ export class Game {
   // ---- Controls ----
   start() {
     if (this.status !== 'lobby') return;
+    this.autoStartRemaining = 0;
     this.status = 'playing';
     this.stageIdx = 0;
     this.stageRemaining = TIMELINE[0].duration;
-    this._addLog('phase', '⚔️ 전투가 시작되었습니다! (1페이즈 · 전초전)');
+    this._addLog('phase', '⚔️ 전투가 시작되었습니다! 성채를 함락시켜 승리하세요!');
     this._pushEvent('phase_change', { stage: TIMELINE[0].id });
   }
 
@@ -171,11 +175,102 @@ export class Game {
     }
   }
 
+  requestTimeout(team) {
+    if (this.status !== 'playing') return { ok: false, reason: 'not_playing' };
+    const cleanTeam = team === 'B' ? 'B' : 'A';
+    const tm = this.teams[cleanTeam];
+    if (tm.timeoutsLeft <= 0) return { ok: false, reason: 'no_timeouts' };
+    tm.timeoutsLeft -= 1;
+    this.manualPlanRemaining = 60;
+    this.planCallerTeam = cleanTeam;
+    this.status = 'plan';
+    const tName = this.cfg.teamNames[cleanTeam];
+    this._addLog('plan', `⏱️ ${tName} 담임 선생님이 1분 작전타임을 요청했습니다! (남은 횟수 ${tm.timeoutsLeft}회)`, cleanTeam);
+    this._pushEvent('plan_start', { manual: true, team: cleanTeam });
+    return { ok: true, timeoutsLeft: tm.timeoutsLeft };
+  }
+
+  endTimeout() {
+    if (this.status !== 'plan') return;
+    this.manualPlanRemaining = 0;
+    this.planCallerTeam = null;
+    this.status = 'playing';
+    this._addLog('phase', '⚔️ 작전타임 종료! 전투를 재개합니다.');
+    this._pushEvent('plan_end', {});
+  }
+
+  countEnemiesInTerritory(team) {
+    const cleanTeam = team === 'B' ? 'B' : 'A';
+    const enemy = cleanTeam === 'A' ? 'B' : 'A';
+    let total = 0;
+    for (const id of LANE_IDS) {
+      const l = this.lanes[id];
+      const frontFrac = l.front / l.total;
+      const inMyHalf = cleanTeam === 'A' ? frontFrac <= 0.52 : frontFrac >= 0.48;
+      if (inMyHalf) {
+        total += l.pool[enemy].n + 8 * l.pool[enemy].e;
+      }
+      for (const m of l.marching) {
+        if (m.team !== enemy) continue;
+        const mFrac = m.pos / l.total;
+        if (cleanTeam === 'A' ? mFrac <= 0.52 : mFrac >= 0.48) {
+          total += m.n + 8 * m.e;
+        }
+      }
+    }
+    return Math.round(total);
+  }
+
+  useUltimate(team) {
+    if (this.status !== 'playing') return { ok: false, reason: 'not_playing' };
+    const cleanTeam = team === 'B' ? 'B' : 'A';
+    const tm = this.teams[cleanTeam];
+    if (tm.ultCharges <= 0) return { ok: false, reason: 'no_ult' };
+
+    const enemy = cleanTeam === 'A' ? 'B' : 'A';
+    let wipedPower = 0;
+
+    for (const id of LANE_IDS) {
+      const l = this.lanes[id];
+      const frontFrac = l.front / l.total;
+      const inMyHalf = cleanTeam === 'A' ? frontFrac <= 0.52 : frontFrac >= 0.48;
+      if (inMyHalf) {
+        wipedPower += l.pool[enemy].n + 8 * l.pool[enemy].e;
+        l.pool[enemy].n = 0;
+        l.pool[enemy].e = 0;
+      }
+      const kept = [];
+      for (const m of l.marching) {
+        if (m.team === enemy) {
+          const mFrac = m.pos / l.total;
+          if (cleanTeam === 'A' ? mFrac <= 0.52 : mFrac >= 0.48) {
+            wipedPower += m.n + 8 * m.e;
+            continue;
+          }
+        }
+        kept.push(m);
+      }
+      l.marching = kept;
+    }
+
+    const wiped = Math.round(wipedPower);
+    if (wiped <= 0) {
+      return { ok: false, reason: 'no_enemy_in_territory' };
+    }
+
+    tm.ultCharges -= 1;
+    const tName = this.cfg.teamNames[cleanTeam];
+    this._addLog('ult', `⚡ ${tName} 담임 궁극기 [진영 수호] 발동! 우리 진영 침입 적군 ${wiped}명 전멸!`, cleanTeam);
+    this._pushEvent('ult_purge', { team: cleanTeam, wiped });
+    return { ok: true, wiped, ultCharges: tm.ultCharges };
+  }
+
   callPlan() {
     if (this.status !== 'playing') return;
-    this.manualPlanRemaining = 90;
+    this.manualPlanRemaining = 60;
+    this.planCallerTeam = null;
     this.status = 'plan';
-    this._addLog('plan', '📣 교사가 작전타임을 호출했습니다! (90초)');
+    this._addLog('plan', '📣 작전타임이 시작되었습니다! (60초)');
     this._pushEvent('plan_start', { manual: true });
   }
 
@@ -184,14 +279,9 @@ export class Game {
       this.start();
       return;
     }
-    if (this.status === 'ended') return;
-    if (this.manualPlanRemaining > 0) {
-      this.manualPlanRemaining = 0;
-      this.status = 'playing';
-      this._addLog('phase', '⚔️ 수동 작전타임 종료! 전투를 재개합니다.');
-      return;
+    if (this.status === 'plan') {
+      this.endTimeout();
     }
-    this._advanceStage();
   }
 
   endMatch(reason = 'manual') {
@@ -272,7 +362,7 @@ export class Game {
   }
 
   _issueProblem(p, tier) {
-    const prob = generateProblem(tier, p.lastTemplateId, this.rng);
+    const prob = generateProblem(tier, p.lastTemplateId, this.rng, this.cfg.topics);
     p.problem = prob;
     p.lastTemplateId = prob.templateId;
     p.problemIssuedAt = this.elapsed;
@@ -399,12 +489,35 @@ export class Game {
     this._pushEvent('spawn', { team, lane: laneId, n: soldiers, e: elites, source });
   }
 
-  // ---- Noise Input ----
+  // ---- Noise & Lobby Ready Input ----
   reportNoise(team, level) {
     const tm = this.teams[team === 'B' ? 'B' : 'A'];
     tm.noiseActive = true;
     tm.noiseLevel = Math.max(0, Math.min(100, Number(level) || 0));
     tm.lastNoiseAt = this.elapsed;
+  }
+
+  setTeamReady(team, ready) {
+    if (this.status !== 'lobby') return;
+    const cleanTeam = team === 'B' ? 'B' : 'A';
+    const tm = this.teams[cleanTeam];
+    const next = Boolean(ready);
+    if (tm.ready === next) return;
+    tm.ready = next;
+    const tName = this.cfg.teamNames[cleanTeam];
+    this._addLog(
+      'system',
+      next ? `✅ ${tName} 담임 선생님이 준비 완료했습니다!` : `⏳ ${tName} 준비 완료가 취소되었습니다.`,
+      cleanTeam
+    );
+
+    if (this.teams.A.ready && this.teams.B.ready) {
+      this.autoStartRemaining = 5;
+      this._addLog('system', '⚔️ 양 반 모두 준비완료! 5초 뒤 전투가 자동 시작됩니다!');
+    } else if (this.autoStartRemaining > 0) {
+      this.autoStartRemaining = 0;
+      this._addLog('system', '⏸️ 준비 취소로 자동 시작 카운트다운이 중단되었습니다.');
+    }
   }
 
   // ---- Auto Upgrade System (No Voting) ----
@@ -572,26 +685,27 @@ export class Game {
 
   // ---- Main Simulation Tick (dt in real seconds, scaled by cfg.timeScale) ----
   tick(realDt) {
-    if (this.status === 'lobby' || this.status === 'paused' || this.status === 'ended') {
+    if (this.status === 'lobby') {
+      if (this.autoStartRemaining > 0 && this.teams.A.ready && this.teams.B.ready) {
+        this.autoStartRemaining = Math.max(0, this.autoStartRemaining - Math.min(0.5, realDt));
+        if (this.autoStartRemaining <= 0) {
+          this.start();
+        }
+      }
+      return;
+    }
+    if (this.status === 'paused' || this.status === 'ended') {
       return;
     }
 
     const dt = Math.min(0.5, realDt) * this.cfg.timeScale;
 
-    // Plan timeout (simulation paused during plan)
+    // Plan timeout (simulation paused during plan, real-time 60s countdown)
     if (this.status === 'plan') {
       if (this.manualPlanRemaining > 0) {
-        this.manualPlanRemaining -= dt;
+        this.manualPlanRemaining -= Math.min(0.5, realDt);
         if (this.manualPlanRemaining <= 0) {
-          this.manualPlanRemaining = 0;
-          this.status = 'playing';
-          this._addLog('phase', '⚔️ 작전타임 종료! 전투를 재개합니다.');
-          this._pushEvent('plan_end', {});
-        }
-      } else {
-        this.stageRemaining -= dt;
-        if (this.stageRemaining <= 0) {
-          this._advanceStage();
+          this.endTimeout();
         }
       }
       return;
@@ -913,8 +1027,10 @@ export class Game {
         ? {
             id: p.problem.id,
             tier: p.problem.tier,
+            topic: p.problem.topic,
             text: p.problem.text,
             hint: p.problem.hint,
+            answerType: p.problem.answerType || 'number',
           }
         : null,
     };
@@ -934,6 +1050,13 @@ export class Game {
         gold: Number(tm.gold.toFixed(2)),
         totalSolved: tm.totalSolved,
         players: this._countConnected(t),
+        roster: [...this.players.values()]
+          .filter((p) => p.team === t && p.connected)
+          .map((p) => ({ pid: p.pid, name: p.name })),
+        ready: Boolean(tm.ready),
+        timeoutsLeft: tm.timeoutsLeft,
+        ultCharges: tm.ultCharges,
+        enemiesInTerritory: this.countEnemiesInTerritory(t),
         noiseLevel: Math.round(tm.noiseLevel),
         noiseActive: tm.noiseActive,
         noiseQuietProgress: Number((tm.noiseQuietTimer / this.cfg.noiseBonusInterval).toFixed(2)),
@@ -980,15 +1103,26 @@ export class Game {
 
     return {
       status: this.status,
+      autoStartRemaining: this.status === 'lobby' && this.autoStartRemaining > 0 ? Math.ceil(this.autoStartRemaining) : 0,
+      planCallerTeam: this.planCallerTeam || null,
       stageIdx: this.stageIdx,
       stageId: stage.id,
-      stageLabel: this.manualPlanRemaining > 0 ? '작전타임 (교사 호출)' : stage.label,
-      stageRemaining: Math.max(0, Math.ceil(this.manualPlanRemaining > 0 ? this.manualPlanRemaining : this.stageRemaining)),
+      stageLabel:
+        this.status === 'plan'
+          ? this.planCallerTeam
+            ? `${this.cfg.teamNames[this.planCallerTeam]} 작전타임`
+            : '작전타임'
+          : stage.label,
+      stageRemaining:
+        this.status === 'plan'
+          ? Math.max(0, Math.ceil(this.manualPlanRemaining))
+          : Math.round(this.elapsed),
       elapsed: Math.round(this.elapsed),
       cfg: {
         noiseThreshold: this.cfg.noiseThreshold,
         timeScale: this.cfg.timeScale,
         baseMaxHp: this.cfg.baseMaxHp,
+        topics: this.cfg.topics,
       },
       teams: {
         A: buildTeamSnap('A'),

@@ -1,4 +1,5 @@
-// Display Screen Controller: WebSocket sync, MicMonitor, 3D BattleScene, HUD updates, & debug hook
+// Display Screen Controller: WebSocket sync, MicMonitor, 3D BattleScene, HUD updates, Waiting Room, & debug hook
+import QRCode from 'qrcode';
 import { BattleScene } from './engine/BattleScene.js';
 import { MicMonitor } from './mic.js';
 import { LANE_IDS, LANE_LABELS } from '../../shared/map.js';
@@ -20,15 +21,149 @@ const loadText = document.getElementById('load-text');
 const gateActions = document.getElementById('gate-actions');
 const webglErrorEl = document.getElementById('webgl-error');
 const qualityBadge = document.getElementById('quality-badge');
+const lobbyOverlay = document.getElementById('lobby-overlay');
+const lobbyLoadPill = document.getElementById('lobby-load-pill');
+const btnLobbyMic = document.getElementById('btn-lobby-mic');
+const btnLobbyReady = document.getElementById('btn-lobby-ready');
+const teacherDock = document.getElementById('teacher-dock');
+const btnTimeout = document.getElementById('btn-timeout');
+const btnUlt = document.getElementById('btn-ult');
+const btnEndTimeout = document.getElementById('btn-end-timeout');
+const ultBannerEl = document.getElementById('ult-banner');
+const displayToastEl = document.getElementById('display-toast');
 
 document.getElementById('room-code-pill').textContent = roomCode
-  ? `방 코드: ${roomCode} (${myTeam === 'A' ? '5반' : '6반'} 화면)`
+  ? `방 코드: ${roomCode} (${myTeam === 'A' ? 'A반' : 'B반'} 화면)`
   : '미리보기 모드';
 
 let battleScene = null;
 let ws = null;
 let mic = null;
+let micEnabled = false;
 let latestSnap = null;
+let myReadyState = false;
+const seenUltEvents = new Set();
+
+function showDisplayToast(text) {
+  if (!displayToastEl) return;
+  displayToastEl.textContent = text;
+  displayToastEl.classList.remove('hidden');
+  clearTimeout(showDisplayToast._t);
+  showDisplayToast._t = setTimeout(() => displayToastEl.classList.add('hidden'), 3000);
+}
+
+function showUltBanner(teamName, wiped) {
+  if (!ultBannerEl) return;
+  document.getElementById('ult-banner-title').textContent = `⚡ ${teamName} 궁극기 · 진영 수호!`;
+  document.getElementById('ult-banner-sub').textContent = `우리 진영에 침입한 적군 ${wiped}명을 전멸시켰습니다!`;
+  ultBannerEl.classList.remove('hidden');
+  clearTimeout(showUltBanner._t);
+  showUltBanner._t = setTimeout(() => ultBannerEl.classList.add('hidden'), 3400);
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function initLobbyQR() {
+  if (!roomCode) return;
+  const joinUrl = `${location.origin}/play.html?code=${encodeURIComponent(roomCode)}&team=${myTeam}`;
+  document.getElementById('lobby-room-code').textContent = roomCode;
+  document.getElementById('lobby-join-url').textContent = joinUrl;
+
+  const teamBadge = document.getElementById('lobby-team-badge');
+  teamBadge.className = `lobby-team-badge team-${myTeam.toLowerCase()}`;
+  teamBadge.textContent = myTeam === 'A' ? '블루 성채' : '레드 성채';
+
+  document.getElementById('lcc-tag-a').textContent = myTeam === 'A' ? '우리 반' : '상대 반';
+  document.getElementById('lcc-tag-b').textContent = myTeam === 'B' ? '우리 반' : '상대 반';
+
+  const qrCanvas = document.getElementById('lobby-qr');
+  if (qrCanvas) {
+    QRCode.toCanvas(qrCanvas, joinUrl, {
+      width: 196,
+      margin: 1,
+      color: { dark: '#0b1220', light: '#ffffff' },
+    }).catch((err) => console.error('QR render error:', err));
+  }
+}
+
+function updateLobbyUI(snap) {
+  if (!roomCode || demoMode) {
+    lobbyOverlay.classList.add('hidden');
+    return;
+  }
+
+  if (snap.status !== 'lobby') {
+    lobbyOverlay.classList.add('hidden');
+    return;
+  }
+
+  lobbyOverlay.classList.remove('hidden');
+  gateOverlay.classList.add('hidden');
+
+  const myTm = snap.teams[myTeam];
+  const oppTeam = myTeam === 'A' ? 'B' : 'A';
+  const oppTm = snap.teams[oppTeam];
+  myReadyState = Boolean(myTm.ready);
+
+  document.getElementById('lobby-team-title').textContent = `${myTm.name} 대기실`;
+  document.getElementById('lobby-qr-label').textContent = `${myTm.name} 학생 전용 입장 QR`;
+  document.getElementById('lobby-roster-title').textContent = `${myTm.name} 접속 학생`;
+  document.getElementById('room-code-pill').textContent = `방 코드: ${roomCode} (${myTm.name})`;
+
+  // Real-time roster for my class
+  const roster = myTm.roster || [];
+  document.getElementById('lobby-roster-count').textContent = `${roster.length}명 접속`;
+  const rosterEl = document.getElementById('lobby-roster-list');
+  if (roster.length === 0) {
+    rosterEl.innerHTML =
+      '<div class="lobby-roster-empty">학생들이 QR 또는 방 코드로 입장하면 닉네임이 실시간으로 표시됩니다.</div>';
+  } else {
+    const teamCls = myTeam === 'B' ? 'team-b' : 'team-a';
+    rosterEl.innerHTML = roster
+      .map(
+        (p) =>
+          `<span class="roster-chip ${teamCls}"><span class="roster-chip-dot"></span>${escapeHtml(p.name)}</span>`
+      )
+      .join('');
+  }
+
+  // Both classes' ready status
+  for (const t of ['A', 'B']) {
+    const lc = t.toLowerCase();
+    const tm = snap.teams[t];
+    document.getElementById(`lcc-name-${lc}`).textContent = tm.name;
+    document.getElementById(`lcc-count-${lc}`).textContent = `${tm.players}명 접속`;
+    const card = document.getElementById(`lobby-status-${lc}`);
+    const badge = document.getElementById(`lcc-ready-${lc}`);
+    card.classList.toggle('is-ready', Boolean(tm.ready));
+    badge.textContent = tm.ready ? '✅ 준비완료' : '⏳ 대기 중';
+  }
+
+  // Homeroom teacher ready toggle button
+  btnLobbyReady.classList.toggle('is-ready', myReadyState);
+  btnLobbyReady.textContent = myReadyState
+    ? `✅ ${myTm.name} 준비완료됨 (클릭 시 취소)`
+    : `✅ ${myTm.name} 준비완료`;
+
+  const hintEl = document.getElementById('lobby-ready-hint');
+  const countdown = snap.autoStartRemaining || 0;
+  hintEl.classList.toggle('countdown', countdown > 0);
+  if (countdown > 0) {
+    hintEl.textContent = `⚔️ 양 반 모두 준비완료! ${countdown}초 뒤 자동으로 전투가 시작됩니다!`;
+  } else if (myTm.ready && oppTm.ready) {
+    hintEl.textContent = '⚔️ 양 반 모두 준비완료! 곧 전투가 시작됩니다...';
+  } else if (myTm.ready) {
+    hintEl.textContent = `⏳ ${oppTm.name} 담임 선생님의 준비완료를 기다리는 중입니다...`;
+  } else {
+    hintEl.textContent = '학생 입장이 완료되면 담임 선생님이 준비완료 버튼을 눌러주세요.';
+  }
+}
 
 function formatClock(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -99,11 +234,54 @@ function updateHUD(snap) {
   const recent = (snap.logs || []).slice(-1);
   logEl.innerHTML = recent.map((l) => `<div class="herald-item">${l.text}</div>`).join('');
 
+  // Lobby Waiting Room Overlay
+  updateLobbyUI(snap);
+
+  // Homeroom Teacher Action Dock (Timeout & Crisis Ultimate)
+  if (teacherDock && roomCode && !demoMode) {
+    const showDock = snap.status === 'playing' || snap.status === 'paused';
+    teacherDock.classList.toggle('hidden', !showDock);
+    if (showDock) {
+      const tLeft = myTm.timeoutsLeft ?? 0;
+      const uLeft = myTm.ultCharges ?? 0;
+      const enemiesIn = myTm.enemiesInTerritory ?? 0;
+
+      btnTimeout.disabled = snap.status !== 'playing' || tLeft <= 0;
+      btnTimeout.innerHTML = `⏱️ 1분 타임아웃 <span class="dock-badge">${tLeft}/2</span>`;
+
+      btnUlt.disabled = snap.status !== 'playing' || uLeft <= 0;
+      btnUlt.classList.toggle('alert', snap.status === 'playing' && uLeft > 0 && enemiesIn > 0);
+      if (uLeft <= 0) {
+        btnUlt.innerHTML = `⚡ 궁극기 사용 완료 <span class="dock-badge">0/1</span>`;
+      } else if (enemiesIn > 0) {
+        btnUlt.innerHTML = `⚡ 궁극기 발동! (침입 ${enemiesIn}명 전멸) <span class="dock-badge">${uLeft}/1</span>`;
+      } else {
+        btnUlt.innerHTML = `⚡ 궁극기 · 진영 수호 <span class="dock-badge">${uLeft}/1</span>`;
+      }
+    }
+  }
+
+  // Trigger dramatic banner on ult_purge event
+  for (const ev of snap.events || []) {
+    if (ev.type === 'ult_purge' && !seenUltEvents.has(ev.id)) {
+      seenUltEvents.add(ev.id);
+      const casterName = snap.teams[ev.team]?.name || ev.team;
+      showUltBanner(casterName, ev.wiped || 0);
+    }
+  }
+
   // Plan Timeout Overlay
   const planOverlay = document.getElementById('plan-overlay');
   if (snap.status === 'plan') {
     planOverlay.classList.remove('hidden');
     document.getElementById('plan-countdown').textContent = formatClock(snap.stageRemaining);
+    const callerName = snap.planCallerTeam ? snap.teams[snap.planCallerTeam]?.name : null;
+    document.getElementById('plan-caller-note').textContent = callerName
+      ? `${callerName} 담임 선생님 요청 · 1분 작전타임`
+      : '작전타임 진행 중';
+    if (btnEndTimeout) {
+      btnEndTimeout.classList.toggle('hidden', Boolean(snap.planCallerTeam && snap.planCallerTeam !== myTeam));
+    }
     document.getElementById('plan-team-title').textContent = `${myTm.name} 전략 현황`;
     document.getElementById('plan-base-info').textContent =
       `성채: Lv${myTm.baseLevel} (체력 ${myTm.baseHp}/${myTm.baseMaxHp}) · 누적 정답 ${myTm.totalSolved}문제`;
@@ -165,6 +343,12 @@ function connectWebSocket() {
       if (msg.type === 'snapshot') {
         updateHUD(msg.data);
         battleScene?.applySnapshot(msg.data);
+      } else if (msg.type === 'action_denied') {
+        if (msg.action === 'ultimate' && msg.reason === 'no_enemy_in_territory') {
+          showDisplayToast('우리 진영에 침입한 적군이 아직 없습니다! 위기 상황에서 사용해 주세요.');
+        } else if (msg.action === 'timeout' && msg.reason === 'no_timeouts') {
+          showDisplayToast('1분 타임아웃 2회를 모두 사용했습니다.');
+        }
       }
     } catch {
       // ignore
@@ -193,12 +377,66 @@ async function enterBattle(withMic) {
   connectWebSocket();
 }
 
+async function toggleLobbyMic() {
+  if (micEnabled) {
+    if (mic && typeof mic.stop === 'function') mic.stop();
+    mic = null;
+    micEnabled = false;
+    btnLobbyMic.classList.remove('active');
+    btnLobbyMic.textContent = '🎤 정숙 마이크: OFF';
+    return;
+  }
+  try {
+    mic = new MicMonitor((level) => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'noise', level }));
+      }
+    });
+    await mic.start();
+    micEnabled = true;
+    btnLobbyMic.classList.add('active');
+    btnLobbyMic.textContent = '🎤 정숙 마이크: ON';
+  } catch (err) {
+    alert(`마이크 연결 실패: ${err.message}`);
+  }
+}
+
+btnLobbyMic.addEventListener('click', toggleLobbyMic);
+
+btnLobbyReady.addEventListener('click', () => {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: 'ready', ready: !myReadyState }));
+});
+
+btnTimeout?.addEventListener('click', () => {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: 'timeout' }));
+});
+
+btnEndTimeout?.addEventListener('click', () => {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: 'end_timeout' }));
+});
+
+btnUlt?.addEventListener('click', () => {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: 'ultimate' }));
+});
+
 document.getElementById('btn-enter-mic').addEventListener('click', () => enterBattle(true));
 document.getElementById('btn-enter-nomic').addEventListener('click', () => enterBattle(false));
 
 window.addEventListener('resize', () => battleScene?.resize());
 
-// Initialize 3D engine immediately while gate screen is displayed
+// If opened with a room code (per-class teacher link), show waiting room & connect WS immediately
+if (roomCode && !demoMode) {
+  initLobbyQR();
+  gateOverlay.classList.add('hidden');
+  lobbyOverlay.classList.remove('hidden');
+  connectWebSocket();
+}
+
+// Initialize 3D engine immediately while gate/waiting screen is displayed
 (async () => {
   try {
     battleScene = new BattleScene(canvas, worldOverlay, {
@@ -209,11 +447,16 @@ window.addEventListener('resize', () => battleScene?.resize());
     await battleScene.init((pct, label) => {
       loadBar.style.width = `${pct}%`;
       loadText.textContent = `${pct}% · ${label}`;
+      if (lobbyLoadPill) lobbyLoadPill.textContent = `3D 전장 로딩 ${pct}%`;
     });
 
     loadWrap.style.display = 'none';
     gateSubtitle.textContent = '전장 준비가 완료되었습니다. 입장 방식을 선택하세요.';
     gateActions.classList.remove('hidden');
+    if (lobbyLoadPill) {
+      lobbyLoadPill.textContent = '✅ 3D 전장 준비됨';
+      lobbyLoadPill.classList.add('loaded');
+    }
 
     // Expose debug/verification hook for Playwright automated visual tests
     window.__BATTLE_DEBUG__ = {

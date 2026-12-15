@@ -143,6 +143,28 @@ export class EffectsManager {
     this._emit(x, y - 0.8, z, (Math.random() - 0.5) * 1.5, 1.2, (Math.random() - 0.5) * 1.5, 0.55, 0.48, 0.38, 4.5, 0.7, 0.5);
   }
 
+  spawnUltShockwave(x, y, z, team) {
+    const n = Math.max(18, Math.round(52 * this.particleScale));
+    const isA = team === 'A';
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.2;
+      const spd = 7 + Math.random() * 11;
+      const gold = i % 3 === 0;
+      const r = gold ? 1.0 : isA ? 0.35 : 1.0;
+      const g = gold ? 0.86 : isA ? 0.72 : 0.32;
+      const b = gold ? 0.32 : isA ? 1.0 : 0.28;
+      this._emit(
+        x, y + 0.6, z,
+        Math.cos(a) * spd, 4.5 + Math.random() * 7.5, Math.sin(a) * spd,
+        r, g, b,
+        4.2 + Math.random() * 2.6,
+        0.75 + Math.random() * 0.45,
+        -9.5
+      );
+    }
+    this.spawnGroundScorch(x, y, z, 2.2);
+  }
+
   spawnTorchEmber(x, y, z) {
     this._emit(
       x + (Math.random() - 0.5) * 0.6,

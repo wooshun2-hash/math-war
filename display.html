@@ -39,7 +39,7 @@
 
         <div class="timer-card mw-panel">
           <div id="phase-label" class="phase-label">전투 대기 중</div>
-          <div id="timer-clock" class="timer-clock">10:00</div>
+          <div id="timer-clock" class="timer-clock">00:00</div>
           <div id="room-code-pill" class="room-pill">ROOM · ------</div>
         </div>
 
@@ -65,6 +65,24 @@
           </div>
         </div>
       </header>
+
+      <!-- Homeroom Teacher Action Dock (Clickable on Big Screen) -->
+      <div id="teacher-dock" class="teacher-dock hidden">
+        <button id="btn-timeout" class="mw-btn dock-btn dock-timeout" type="button">
+          ⏱️ 1분 타임아웃 <span id="timeout-count" class="dock-badge">2/2</span>
+        </button>
+        <button id="btn-ult" class="mw-btn dock-btn dock-ult" type="button">
+          ⚡ 궁극기 · 진영 수호 <span id="ult-count" class="dock-badge">1/1</span>
+        </button>
+      </div>
+
+      <!-- Ultimate Dramatic Banner & Toast -->
+      <div id="ult-banner" class="ult-banner hidden">
+        <div class="ult-banner-eyebrow">CLASSROOM ULTIMATE SKILL</div>
+        <div id="ult-banner-title" class="ult-banner-title mw-title">⚡ 진영 수호 발동!</div>
+        <div id="ult-banner-sub" class="ult-banner-sub">우리 진영 침입 적군 전멸!</div>
+      </div>
+      <div id="display-toast" class="display-toast hidden"></div>
 
       <!-- Bottom HUD: Sleek Unified Floating Command Bar -->
       <footer id="hud-bottom">
@@ -117,10 +135,11 @@
       <!-- Plan Timeout Tactical Overlay -->
       <div id="plan-overlay" class="modal-overlay hidden">
         <div class="plan-card mw-panel">
-          <div class="modal-eyebrow">TACTICAL BRIEFING</div>
-          <h1 class="mw-title">작전 타임</h1>
+          <div class="modal-eyebrow">TACTICAL TIMEOUT</div>
+          <h1 id="plan-title" class="mw-title">1분 작전 타임</h1>
+          <div id="plan-caller-note" class="plan-caller-note"></div>
           <div class="mw-divider">✦</div>
-          <div id="plan-countdown" class="plan-countdown">01:30</div>
+          <div id="plan-countdown" class="plan-countdown">01:00</div>
           <div class="plan-grid">
             <div class="plan-sec">
               <h3 id="plan-team-title">우리 반 전략 현황</h3>
@@ -132,6 +151,7 @@
               <div id="plan-lanes-list" class="plan-lanes"></div>
             </div>
           </div>
+          <button id="btn-end-timeout" class="mw-btn mw-btn-gold plan-end-btn hidden" type="button">작전타임 바로 종료</button>
         </div>
       </div>
 
@@ -152,6 +172,87 @@
               <h3 id="end-name-b">6반</h3>
               <div id="end-stat-b" class="end-stat"></div>
               <ol id="end-mvp-b" class="mvp-list"></ol>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Class Waiting Room Overlay (Shown in Lobby Phase) -->
+      <div id="lobby-overlay" class="modal-overlay hidden">
+        <div class="lobby-card mw-panel">
+          <div class="lobby-header">
+            <div>
+              <div class="modal-eyebrow">CLASSROOM WAITING ROOM</div>
+              <div class="lobby-title-row">
+                <h1 id="lobby-team-title" class="mw-title">5반 대기실</h1>
+                <span id="lobby-team-badge" class="lobby-team-badge team-a">블루 성채</span>
+              </div>
+            </div>
+            <div class="lobby-header-tools">
+              <span id="lobby-load-pill" class="lobby-status-pill">3D 전장 로딩 0%</span>
+              <button id="btn-lobby-mic" class="mw-btn lobby-mic-btn">🎤 정숙 마이크: OFF</button>
+            </div>
+          </div>
+
+          <div class="lobby-body">
+            <!-- Left: Class-specific QR & Room Code -->
+            <div class="lobby-qr-col">
+              <div class="lobby-section-label" id="lobby-qr-label">우리 반 학생 입장 QR</div>
+              <div class="lobby-qr-frame">
+                <canvas id="lobby-qr"></canvas>
+              </div>
+              <div class="lobby-code-box">
+                <div class="lobby-code-label">방 코드 (6자리)</div>
+                <div id="lobby-room-code" class="lobby-code-num">------</div>
+              </div>
+              <div id="lobby-join-url" class="lobby-join-url"></div>
+              <div class="lobby-qr-tip">QR을 스캔하면 방 코드와 우리 반이 자동 선택됩니다.</div>
+            </div>
+
+            <!-- Right: Live Roster & Ready Status -->
+            <div class="lobby-right-col">
+              <div class="lobby-roster-box">
+                <div class="lobby-roster-head">
+                  <span id="lobby-roster-title" class="lobby-section-label">우리 반 접속 학생</span>
+                  <span id="lobby-roster-count" class="lobby-count-badge">0명 접속</span>
+                </div>
+                <div id="lobby-roster-list" class="lobby-roster-list">
+                  <div class="lobby-roster-empty">학생들이 QR 또는 방 코드로 입장하면 닉네임이 실시간으로 표시됩니다.</div>
+                </div>
+              </div>
+
+              <div class="lobby-ready-section">
+                <div class="lobby-section-label">양 반 준비 현황</div>
+                <div class="lobby-ready-grid">
+                  <div id="lobby-status-a" class="lobby-class-card team-a">
+                    <div class="lcc-top">
+                      <span id="lcc-name-a" class="lcc-name">5반</span>
+                      <span id="lcc-tag-a" class="lcc-tag">우리 반</span>
+                    </div>
+                    <div class="lcc-bottom">
+                      <span id="lcc-count-a" class="lcc-count">0명 접속</span>
+                      <span id="lcc-ready-a" class="lcc-badge">⏳ 대기 중</span>
+                    </div>
+                  </div>
+                  <div id="lobby-status-b" class="lobby-class-card team-b">
+                    <div class="lcc-top">
+                      <span id="lcc-name-b" class="lcc-name">6반</span>
+                      <span id="lcc-tag-b" class="lcc-tag">상대 반</span>
+                    </div>
+                    <div class="lcc-bottom">
+                      <span id="lcc-count-b" class="lcc-count">0명 접속</span>
+                      <span id="lcc-ready-b" class="lcc-badge">⏳ 대기 중</span>
+                    </div>
+                  </div>
+                </div>
+
+                <button id="btn-lobby-ready" class="mw-btn mw-btn-gold lobby-ready-btn">
+                  ✅ 우리 반 준비완료
+                </button>
+                <div id="lobby-ready-hint" class="lobby-ready-hint">
+                  학생 입장이 완료되면 담임 선생님이 준비완료 버튼을 눌러주세요.
+                </div>
+              </div>
             </div>
           </div>
         </div>

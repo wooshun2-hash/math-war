@@ -147,6 +147,18 @@ export class BattleScene {
       this.buildings.syncSnapshot(snap);
       if (snap.events && snap.events.length) {
         this.buildings.handleEvents(snap.events);
+        for (const ev of snap.events) {
+          if (ev.type === 'ult_purge' && this.effects) {
+            const fracs = ev.team === 'A' ? [0.16, 0.32, 0.48] : [0.84, 0.68, 0.52];
+            for (const laneId of LANE_IDS) {
+              for (const frac of fracs) {
+                const pt = sampleLane(laneId, frac);
+                const y = getTerrainHeight(pt.x, pt.z);
+                this.effects.spawnUltShockwave(pt.x, y, pt.z, ev.team);
+              }
+            }
+          }
+        }
       }
     }
   }

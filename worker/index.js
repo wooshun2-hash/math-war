@@ -1,6 +1,7 @@
 // Cloudflare Worker + Durable Object (SQLite-backed MatchRoom)
 // Authoritative 100ms simulation tick, 200ms snapshot broadcast, 1s player state sync.
 import { Game } from '../shared/game.js';
+import { normalizeTopics } from '../shared/problems.js';
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -40,6 +41,7 @@ export default {
       const key = randomTeacherKey();
       const teamA = String(body.teamA || '5반').slice(0, 12);
       const teamB = String(body.teamB || '6반').slice(0, 12);
+      const topics = normalizeTopics(body.topics);
 
       for (let attempt = 0; attempt < 8; attempt++) {
         const code = randomCode6();
@@ -48,10 +50,10 @@ export default {
         const res = await stub.fetch('https://room/init', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ code, key, teamA, teamB }),
+          body: JSON.stringify({ code, key, teamA, teamB, topics }),
         });
         if (res.status === 200) {
-          return jsonResponse({ code, key, teamA, teamB }, 200);
+          return jsonResponse({ code, key, teamA, teamB, topics }, 200);
         }
         if (res.status !== 409) {
           return res;
@@ -118,24 +120,42 @@ export class MatchRoom {
         teacher_key TEXT NOT NULL,
         team_a TEXT NOT NULL,
         team_b TEXT NOT NULL,
+        topics_json TEXT,
         created_at INTEGER NOT NULL
       )
     `);
+    try {
+      this.sql.exec('ALTER TABLE room_meta ADD COLUMN topics_json TEXT');
+    } catch {
+      // column already exists
+    }
   }
 
   _loadMeta() {
-    const rows = this.sql.exec('SELECT code, teacher_key, team_a, team_b, created_at FROM room_meta WHERE id = 1').toArray();
+    const rows = this.sql.exec('SELECT code, teacher_key, team_a, team_b, topics_json, created_at FROM room_meta WHERE id = 1').toArray();
     if (rows.length > 0) {
       const r = rows[0];
+      let parsedTopics = null;
+      if (r.topics_json) {
+        try {
+          parsedTopics = JSON.parse(r.topics_json);
+        } catch {
+          parsedTopics = null;
+        }
+      }
       this.meta = {
         code: r.code,
         key: r.teacher_key,
         teamA: r.team_a,
         teamB: r.team_b,
+        topics: normalizeTopics(parsedTopics),
         createdAt: r.created_at,
       };
       if (!this.game) {
-        this.game = new Game({ teamNames: { A: this.meta.teamA, B: this.meta.teamB } });
+        this.game = new Game({
+          teamNames: { A: this.meta.teamA, B: this.meta.teamB },
+          topics: this.meta.topics,
+        });
       }
     }
   }
@@ -218,7 +238,10 @@ export class MatchRoom {
           break;
         }
       }
-      if (!stillHere) this.game.leavePlayer(info.pid);
+      if (!stillHere) {
+        this.game.leavePlayer(info.pid);
+        this._broadcastSnapshot();
+      }
     }
     try {
       ws.close();
@@ -238,12 +261,14 @@ export class MatchRoom {
       }
       const body = await request.json();
       const now = Date.now();
+      const topics = normalizeTopics(body.topics);
       this.sql.exec(
-        'INSERT INTO room_meta (id, code, teacher_key, team_a, team_b, created_at) VALUES (1, ?, ?, ?, ?, ?)',
+        'INSERT INTO room_meta (id, code, teacher_key, team_a, team_b, topics_json, created_at) VALUES (1, ?, ?, ?, ?, ?, ?)',
         body.code,
         body.key,
         body.teamA || '5반',
         body.teamB || '6반',
+        JSON.stringify(topics),
         now
       );
       this._loadMeta();
@@ -299,8 +324,12 @@ export class MatchRoom {
 
       this._ensureTickLoop();
 
-      // Send immediate initial state
-      server.send(JSON.stringify({ type: 'snapshot', data: this.game.getSnapshot([]) }));
+      // Send immediate initial state (and notify waiting rooms immediately on student join)
+      if (role === 'player') {
+        this._broadcastSnapshot();
+      } else {
+        server.send(JSON.stringify({ type: 'snapshot', data: this.game.getSnapshot([]) }));
+      }
       if (role === 'player') {
         const ps = this.game.getPlayerState(info.pid);
         if (ps) server.send(JSON.stringify({ type: 'player_state', data: ps }));
@@ -344,6 +373,28 @@ export class MatchRoom {
     if (info.role === 'display') {
       if (msg.type === 'noise' && typeof msg.level === 'number') {
         this.game.reportNoise(info.team, msg.level);
+      } else if (msg.type === 'ready' && typeof msg.ready === 'boolean') {
+        this.game.setTeamReady(info.team, msg.ready);
+        this._broadcastSnapshot();
+      } else if (msg.type === 'timeout') {
+        const res = this.game.requestTimeout(info.team);
+        if (!res.ok) {
+          ws.send(JSON.stringify({ type: 'action_denied', action: 'timeout', reason: res.reason }));
+        } else {
+          this._broadcastSnapshot();
+        }
+      } else if (msg.type === 'end_timeout') {
+        if (this.game.status === 'plan' && (!this.game.planCallerTeam || this.game.planCallerTeam === info.team)) {
+          this.game.endTimeout();
+          this._broadcastSnapshot();
+        }
+      } else if (msg.type === 'ultimate') {
+        const res = this.game.useUltimate(info.team);
+        if (!res.ok) {
+          ws.send(JSON.stringify({ type: 'action_denied', action: 'ultimate', reason: res.reason }));
+        } else {
+          this._broadcastSnapshot();
+        }
       }
       return;
     }

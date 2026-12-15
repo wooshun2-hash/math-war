@@ -1,4 +1,6 @@
 // Teacher Control Dashboard Logic
+import { MATH_TOPICS } from '../../shared/problems.js';
+
 const STORAGE_KEY = 'mathwar_teacher_room';
 
 let room = null; // { code, key, teamA, teamB }
@@ -9,6 +11,57 @@ const dash = document.getElementById('dash');
 const connStatus = document.getElementById('conn-status');
 const setupMsg = document.getElementById('setup-msg');
 const btnResumeSaved = document.getElementById('btn-resume-saved');
+const topicGrid = document.getElementById('topic-grid');
+const btnToggleTopics = document.getElementById('btn-toggle-topics');
+const activeTopicsBar = document.getElementById('active-topics-bar');
+
+const TOPIC_LABEL_MAP = Object.fromEntries(MATH_TOPICS.map((t) => [t.id, t.label]));
+
+// Render topic checkboxes (all checked by default)
+if (topicGrid) {
+  topicGrid.innerHTML = MATH_TOPICS.map(
+    (t) => `
+      <label class="topic-item checked" data-topic="${t.id}">
+        <input type="checkbox" value="${t.id}" checked />
+        <span>${t.label}</span>
+      </label>
+    `
+  ).join('');
+
+  const syncTopicStyles = () => {
+    const boxes = [...topicGrid.querySelectorAll('input[type="checkbox"]')];
+    let checkedCount = 0;
+    for (const cb of boxes) {
+      if (cb.checked) checkedCount++;
+      cb.closest('.topic-item')?.classList.toggle('checked', cb.checked);
+    }
+    if (btnToggleTopics) {
+      btnToggleTopics.textContent = checkedCount === boxes.length ? '전체 해제' : '전체 선택';
+    }
+  };
+
+  topicGrid.addEventListener('change', syncTopicStyles);
+  if (btnToggleTopics) {
+    btnToggleTopics.addEventListener('click', () => {
+      const boxes = [...topicGrid.querySelectorAll('input[type="checkbox"]')];
+      const allChecked = boxes.every((cb) => cb.checked);
+      for (const cb of boxes) cb.checked = !allChecked;
+      syncTopicStyles();
+    });
+  }
+}
+
+function getSelectedTopics() {
+  if (!topicGrid) return MATH_TOPICS.map((t) => t.id);
+  return [...topicGrid.querySelectorAll('input[type="checkbox"]:checked')].map((cb) => cb.value);
+}
+
+function renderActiveTopics(topics) {
+  if (!activeTopicsBar || !Array.isArray(topics)) return;
+  activeTopicsBar.innerHTML =
+    '<span style="font-size:11.5px;color:var(--text-muted);align-self:center;margin-right:2px;">출제 영역:</span>' +
+    topics.map((id) => `<span class="active-topic-chip">${TOPIC_LABEL_MAP[id] || id}</span>`).join('');
+}
 
 function formatClock(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -34,12 +87,17 @@ if (saved && saved.code && saved.key) {
 document.getElementById('btn-create').addEventListener('click', async () => {
   const teamA = document.getElementById('in-team-a').value.trim() || '5반';
   const teamB = document.getElementById('in-team-b').value.trim() || '6반';
+  const topics = getSelectedTopics();
+  if (topics.length === 0) {
+    setupMsg.textContent = '최소 1개 이상의 문제 출제 영역을 선택하세요.';
+    return;
+  }
   setupMsg.textContent = '방을 생성하는 중...';
   try {
     const res = await fetch('/api/create', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ teamA, teamB }),
+      body: JSON.stringify({ teamA, teamB, topics }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -63,9 +121,18 @@ function openRoom(data) {
 
   document.getElementById('room-code').textContent = room.code;
   const origin = location.origin;
-  document.getElementById('link-display-a').textContent = `${origin}/display.html?code=${room.code}&team=A`;
-  document.getElementById('link-display-b').textContent = `${origin}/display.html?code=${room.code}&team=B`;
-  document.getElementById('link-play').textContent = `${origin}/play.html?code=${room.code}`;
+  const urlA = `${origin}/display.html?code=${room.code}&team=A`;
+  const urlB = `${origin}/display.html?code=${room.code}&team=B`;
+  const urlPlay = `${origin}/play.html?code=${room.code}`;
+  document.getElementById('label-display-a').textContent = `${room.teamA || 'A반'} 교사 접속 링크`;
+  document.getElementById('label-display-b').textContent = `${room.teamB || 'B반'} 교사 접속 링크`;
+  document.getElementById('link-display-a').textContent = urlA;
+  document.getElementById('link-display-b').textContent = urlB;
+  document.getElementById('link-play').textContent = urlPlay;
+  document.getElementById('open-display-a').href = urlA;
+  document.getElementById('open-display-b').href = urlB;
+  document.getElementById('open-play').href = urlPlay;
+  if (room.topics) renderActiveTopics(room.topics);
 
   connectWs();
 }
@@ -99,8 +166,6 @@ function sendCtl(cmd, cfg) {
 document.getElementById('ctl-start').addEventListener('click', () => sendCtl('start'));
 document.getElementById('ctl-pause').addEventListener('click', () => sendCtl('pause'));
 document.getElementById('ctl-resume').addEventListener('click', () => sendCtl('resume'));
-document.getElementById('ctl-plan').addEventListener('click', () => sendCtl('plan'));
-document.getElementById('ctl-skip').addEventListener('click', () => sendCtl('skip'));
 document.getElementById('ctl-end').addEventListener('click', () => {
   if (confirm('정말 경기를 종료하시겠습니까?')) sendCtl('end');
 });
@@ -137,9 +202,15 @@ for (const btn of document.querySelectorAll('.copy-btn')) {
 }
 
 function renderSnap(snap) {
+  if (snap.cfg?.topics) renderActiveTopics(snap.cfg.topics);
   const clockEl = document.getElementById('kpi-clock');
-  if (clockEl) clockEl.textContent = formatClock(snap.stageRemaining);
-  document.getElementById('timeline-info').textContent = `${snap.stageLabel} (${snap.status.toUpperCase()})`;
+  if (snap.status === 'lobby' && snap.autoStartRemaining > 0) {
+    if (clockEl) clockEl.textContent = `00:0${snap.autoStartRemaining}`;
+    document.getElementById('timeline-info').textContent = `⚔️ 양 반 준비완료 · ${snap.autoStartRemaining}초 뒤 자동 시작!`;
+  } else {
+    if (clockEl) clockEl.textContent = formatClock(snap.stageRemaining);
+    document.getElementById('timeline-info').textContent = `${snap.stageLabel} (${snap.status.toUpperCase()})`;
+  }
 
   for (const t of ['A', 'B']) {
     const lc = t.toLowerCase();
@@ -156,11 +227,29 @@ function renderSnap(snap) {
     const kHp = document.getElementById(`kpi-hp-${lc}`);
     if (kHp) kHp.textContent = `${tm.baseHp} / ${tm.baseMaxHp}`;
     const kSub = document.getElementById(`kpi-sub-${lc}`);
-    if (kSub) kSub.textContent = `접속 ${tm.players}명 · 기지 Lv${tm.baseLevel}`;
+    if (kSub) {
+      const readyTxt = snap.status === 'lobby' ? (tm.ready ? ' · ✅ 준비완료' : ' · ⏳ 대기중') : ` · 기지 Lv${tm.baseLevel}`;
+      kSub.textContent = `접속 ${tm.players}명${readyTxt}`;
+    }
+
+    const readyEl = document.getElementById(`t-ready-${lc}`);
+    if (readyEl) {
+      if (snap.status === 'lobby') {
+        readyEl.classList.remove('hidden');
+        readyEl.classList.toggle('is-ready', Boolean(tm.ready));
+        readyEl.textContent = tm.ready ? '✅ 준비완료' : '⏳ 대기 중';
+      } else {
+        readyEl.classList.add('hidden');
+      }
+    }
 
     document.getElementById(`t-players-${lc}`).textContent = `접속 인원: ${tm.players}명`;
     document.getElementById(`t-hp-${lc}`).textContent = `성채: ${tm.baseHp} / ${tm.baseMaxHp}`;
     document.getElementById(`t-gold-${lc}`).textContent = `금화: ${tm.gold.toFixed(1)} G · 누적 정답 ${tm.totalSolved}개`;
+    const skillsEl = document.getElementById(`t-skills-${lc}`);
+    if (skillsEl) {
+      skillsEl.textContent = `타임아웃: ${tm.timeoutsLeft ?? 2}회 남음 · 궁극기: ${(tm.ultCharges ?? 1) > 0 ? '⚡ 준비됨' : '사용 완료'}`;
+    }
     document.getElementById(`t-noise-${lc}`).textContent = tm.noiseActive
       ? `소음: ${tm.noiseLevel} / 기준 ${snap.cfg.noiseThreshold} (보너스 ${tm.noiseBonuses}회)`
       : '소음: 마이크 미연결';
