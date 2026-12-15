@@ -315,6 +315,38 @@
       border-color: #e4b4ff;
     }
     .stu-buff-pill.hidden { display: none; }
+
+    /* Connection Status Banner */
+    .stu-conn-banner {
+      padding: 9px 14px; border-radius: 8px; text-align: center;
+      font-size: 13px; font-weight: 800; color: #fff5f5;
+      background: linear-gradient(90deg, rgba(165, 29, 29, 0.94), rgba(205, 58, 32, 0.94));
+      border: 1.5px solid #fca5a5;
+      box-shadow: 0 4px 14px rgba(185, 28, 28, 0.35);
+    }
+
+    /* Paused & End-of-Match Personal Report Card */
+    .stu-paused-box, .stu-end-box {
+      padding: 28px 20px; text-align: center; border-color: var(--gold);
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+    .stu-rank-pill {
+      padding: 6px 16px; border-radius: 999px; font-size: 14px; font-weight: 900;
+      background: linear-gradient(180deg, rgba(238, 196, 99, 0.25), rgba(168, 117, 28, 0.25));
+      border: 1.5px solid var(--gold-accent); color: #ffe8a3;
+    }
+    .report-grid {
+      width: 100%; display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px;
+      margin-top: 6px;
+    }
+    .report-card {
+      padding: 12px 10px; border-radius: 8px;
+      background: rgba(6, 9, 14, 0.65); border: 1px solid rgba(200, 155, 60, 0.32);
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    .report-label { font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
+    .report-val { font-family: var(--font-num); font-size: 21px; font-weight: 900; color: #fff8e2; }
+    .report-sub { font-size: 11px; color: #b8c5dc; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -360,6 +392,11 @@
         </div>
       </div>
 
+      <!-- Connection Lost Banner -->
+      <div id="stu-conn-banner" class="stu-conn-banner hidden">
+        ⚠️ 서버 연결이 끊겼습니다. 자동으로 다시 연결하는 중입니다...
+      </div>
+
       <!-- Student Waiting Room Panel (Before Battle Starts) -->
       <div id="stu-lobby" class="stu-lobby-box mw-panel">
         <div class="eyebrow">WAITING FOR BATTLE</div>
@@ -367,6 +404,44 @@
         <div id="stu-lobby-badge" class="stu-lobby-badge">입장 완료!</div>
         <div id="stu-lobby-countdown" class="stu-lobby-countdown hidden">5</div>
         <p id="stu-lobby-msg" class="stu-lobby-msg">선생님이 전투를 시작하면 자동으로 문제가 나타납니다.<br/>잠시만 기다려 주세요!</p>
+      </div>
+
+      <!-- Paused Panel -->
+      <div id="stu-paused" class="stu-paused-box mw-panel hidden">
+        <div class="eyebrow">BATTLE PAUSED</div>
+        <h2 class="mw-title" style="font-size:26px;">⏸️ 경기 일시정지</h2>
+        <div class="mw-divider">✦</div>
+        <p class="stu-lobby-msg">선생님이 잠시 경기를 멈추었습니다.<br/>경기가 재개되면 자동으로 문제 화면으로 돌아갑니다.</p>
+      </div>
+
+      <!-- End-of-Match Personal Report Card -->
+      <div id="stu-ended" class="stu-end-box mw-panel hidden">
+        <div class="eyebrow">BATTLE REPORT</div>
+        <h2 id="stu-end-title" class="mw-title" style="font-size:26px;">🏁 경기 종료</h2>
+        <p id="stu-end-reason" class="stu-lobby-msg" style="margin:0;">수고했습니다!</p>
+        <div id="stu-end-rank" class="stu-rank-pill">우리 반 순위 집계 중...</div>
+        <div class="report-grid">
+          <div class="report-card">
+            <span class="report-label">정답 수</span>
+            <span id="rep-solved" class="report-val">0문제</span>
+            <span id="rep-attempts" class="report-sub">오답 0 · 포기 0</span>
+          </div>
+          <div class="report-card">
+            <span class="report-label">정답률</span>
+            <span id="rep-acc" class="report-val">-</span>
+            <span class="report-sub">정답 / 전체 시도</span>
+          </div>
+          <div class="report-card">
+            <span class="report-label">최대 연속 정답</span>
+            <span id="rep-streak" class="report-val">0연속</span>
+            <span class="report-sub">5연속마다 황금기사!</span>
+          </div>
+          <div class="report-card">
+            <span class="report-label">출격시킨 병력</span>
+            <span id="rep-soldiers" class="report-val">0명</span>
+            <span id="rep-gold" class="report-sub">누적 0G 획득</span>
+          </div>
+        </div>
       </div>
 
       <!-- Plan Timeout Panel -->

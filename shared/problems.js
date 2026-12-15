@@ -1,6 +1,15 @@
 // Korean Elementary Math Curriculum Problem Bank (Grades 3~6, Semesters 1~2, 37 Units x 6 Templates = 222 Generators)
 // Supports unit-level filtering, textbook vertical fraction markup ([[n/d]], [[w;n/d]]), and mixed-number input.
 import { UNIT_GENS_EXTRA } from './problems_extra.js';
+import {
+  CURRICULUM_EN,
+  MATH_TOPICS_EN,
+  ALL_TOPIC_IDS_EN,
+  DEFAULT_TOPIC_IDS_EN,
+  POOLS_EN,
+} from './problems_en.js';
+
+export { CURRICULUM_EN, MATH_TOPICS_EN, ALL_TOPIC_IDS_EN, DEFAULT_TOPIC_IDS_EN };
 
 export const CURRICULUM = [
   {
@@ -946,15 +955,20 @@ export const POOLS = {
   ]),
 };
 
-export function normalizeTopics(topics) {
-  if (!Array.isArray(topics) || topics.length === 0) return [...DEFAULT_TOPIC_IDS];
-  const valid = topics.filter((t) => ALL_TOPIC_IDS.includes(t));
-  return valid.length > 0 ? [...new Set(valid)] : [...DEFAULT_TOPIC_IDS];
+export function normalizeTopics(topics, lang = 'ko') {
+  const isEn = lang === 'en';
+  const allIds = isEn ? ALL_TOPIC_IDS_EN : ALL_TOPIC_IDS;
+  const defaults = isEn ? DEFAULT_TOPIC_IDS_EN : DEFAULT_TOPIC_IDS;
+  if (!Array.isArray(topics) || topics.length === 0) return [...defaults];
+  const valid = topics.filter((t) => allIds.includes(t));
+  return valid.length > 0 ? [...new Set(valid)] : [...defaults];
 }
 
-export function generateProblem(tier = 'easy', lastTemplateId = null, rng = Math.random, allowedTopics = null) {
-  const fullPool = POOLS[tier] || POOLS.easy;
-  const activeTopics = normalizeTopics(allowedTopics);
+export function generateProblem(tier = 'easy', lastTemplateId = null, rng = Math.random, allowedTopics = null, lang = 'ko') {
+  const isEn = lang === 'en';
+  const pools = isEn ? POOLS_EN : POOLS;
+  const fullPool = pools[tier] || pools.easy;
+  const activeTopics = normalizeTopics(allowedTopics, lang);
   const topicPool = fullPool.filter((t) => activeTopics.includes(t.topic));
   const pool = topicPool.length > 0 ? topicPool : fullPool;
 

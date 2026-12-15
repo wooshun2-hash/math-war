@@ -1,9 +1,58 @@
-// Display Screen Controller: WebSocket sync, MicMonitor, 3D BattleScene, HUD updates, Waiting Room, AI Sim, & debug hook
+// Display Screen Controller: WebSocket sync, MicMonitor, 3D BattleScene, HUD updates, Waiting Room, AI Sim, & debug hook (KO / EN)
 import QRCode from 'qrcode';
 import { BattleScene } from './engine/BattleScene.js';
 import { MicMonitor } from './mic.js';
 import { LANE_IDS, LANE_LABELS } from '../../shared/map.js';
 import { Game, statUpgradeCost } from '../../shared/game.js';
+import { LANG, IS_EN, L, withLangPrefix } from '../../shared/i18n.js';
+
+const LANE_LABELS_EN = { top: 'Top Lane', mid: 'Mid Lane', bot: 'Bot Lane' };
+const laneLabel = (id) => (IS_EN ? LANE_LABELS_EN[id] || id : LANE_LABELS[id] || id);
+
+function applyDisplayStaticI18n() {
+  if (!IS_EN) return;
+  document.documentElement.lang = 'en';
+  document.title = 'Math War · 3D Classroom Display';
+  const setText = (sel, txt) => {
+    const el = document.querySelector(sel);
+    if (el) el.textContent = txt;
+  };
+  setText('#btn-fullscreen', '⛶ Fullscreen');
+  setText('#btn-lobby-fs', '⛶ Fullscreen');
+  setText('#btn-lobby-mic', '🎤 Quiet Mic: OFF');
+  setText('#phase-label', 'Waiting for Battle');
+  setText('#sim-dock .sim-title', '🤖 AI Simulation');
+  const matchup = document.getElementById('sim-matchup');
+  if (matchup) {
+    matchup.innerHTML = `
+      <option value="1.0" selected>Even Skill (1 : 1)</option>
+      <option value="1.25">Blue Lead (1.25 : 1)</option>
+      <option value="0.8">Red Lead (1 : 1.25)</option>
+      <option value="1.4">Blue Dominant (1.4 : 1)</option>
+    `;
+  }
+  setText('#sim-restart', '🔄 Restart');
+  setText('.seg-noise .seg-label', '🎤 Quiet Bonus');
+  setText('#noise-sub', 'Mic OFF');
+  setText('.seg-log .seg-label', 'Herald News');
+  setText('#plan-title', '1-Min Tactical Timeout');
+  const planH3s = document.querySelectorAll('.plan-sec h3');
+  if (planH3s[1]) planH3s[1].textContent = 'Lane Defense Towers';
+  setText('#btn-end-timeout', 'End Timeout Now');
+  setText('#btn-end-restart', '🔄 New Match');
+  setText('#btn-end-close', '✕ Close');
+  setText('.lobby-code-label', 'Room Code (6 digits)');
+  setText('.lobby-qr-tip', 'Scanning QR auto-fills the room code & team.');
+  const readySecLbl = document.querySelector('.lobby-ready-section .lobby-section-label');
+  if (readySecLbl) readySecLbl.textContent = 'Class Ready Status';
+  setText('.gate-card h1', 'Math War');
+  setText('#gate-subtitle', 'Loading 3D battlefield assets...');
+  setText('#btn-enter-mic', 'Start with Mic (Quiet Bonus ON)');
+  setText('#btn-enter-nomic', 'Enter without Mic');
+  setText('#gate-note', '※ Mic only measures volume level (0–100). Audio is never recorded or sent.');
+}
+
+applyDisplayStaticI18n();
 
 const params = new URLSearchParams(location.search);
 const roomCode = params.get('code') || '';
@@ -38,10 +87,10 @@ const displayToastEl = document.getElementById('display-toast');
 const eventCutinEl = document.getElementById('event-cutin');
 
 document.getElementById('room-code-pill').textContent = simMode
-  ? '🤖 AI 봇 실시간 시뮬레이션'
+  ? L('🤖 AI 봇 실시간 시뮬레이션', '🤖 Live AI Bot Simulation')
   : roomCode
-  ? `방 코드: ${roomCode} (${myTeam === 'A' ? 'A반' : 'B반'} 화면)`
-  : '미리보기 모드';
+  ? L(`방 코드: ${roomCode} (${myTeam === 'A' ? 'A반' : 'B반'} 화면)`, `Room: ${roomCode} (Team ${myTeam})`)
+  : L('미리보기 모드', 'Preview Mode');
 
 let battleScene = null;
 let ws = null;
@@ -50,6 +99,7 @@ let micEnabled = false;
 let latestSnap = null;
 let myReadyState = false;
 let endOverlayDismissed = false;
+let prevSnapStatus = null;
 const seenUltEvents = new Set();
 
 function showDisplayToast(text) {
@@ -62,8 +112,14 @@ function showDisplayToast(text) {
 
 function showUltBanner(teamName, wiped) {
   if (!ultBannerEl) return;
-  document.getElementById('ult-banner-title').textContent = `⚡ ${teamName} 궁극기 · 진영 수호!`;
-  document.getElementById('ult-banner-sub').textContent = `우리 진영에 침입한 적군 ${wiped}명을 전멸시켰습니다!`;
+  document.getElementById('ult-banner-title').textContent = L(
+    `⚡ ${teamName} 궁극기 · 진영 수호!`,
+    `⚡ ${teamName} Ultimate · Territory Purge!`
+  );
+  document.getElementById('ult-banner-sub').textContent = L(
+    `우리 진영에 침입한 적군 ${wiped}명을 전멸시켰습니다!`,
+    `Wiped out ${wiped} invading enemies in our territory!`
+  );
   ultBannerEl.classList.remove('hidden');
   clearTimeout(showUltBanner._t);
   showUltBanner._t = setTimeout(() => ultBannerEl.classList.add('hidden'), 3400);
@@ -98,23 +154,24 @@ let renderedQrUrl = '';
 
 function initLobbyQR(intra = isIntraMode) {
   if (!roomCode) return;
+  const playPath = withLangPrefix('/play.html', LANG);
   const joinUrl = intra
-    ? `${location.origin}/play.html?code=${encodeURIComponent(roomCode)}`
-    : `${location.origin}/play.html?code=${encodeURIComponent(roomCode)}&team=${myTeam}`;
+    ? `${location.origin}${playPath}?code=${encodeURIComponent(roomCode)}`
+    : `${location.origin}${playPath}?code=${encodeURIComponent(roomCode)}&team=${myTeam}`;
   document.getElementById('lobby-room-code').textContent = roomCode;
   document.getElementById('lobby-join-url').textContent = joinUrl;
 
   const teamBadge = document.getElementById('lobby-team-badge');
   if (intra) {
     teamBadge.className = 'lobby-team-badge team-a';
-    teamBadge.textContent = '한 반 대결';
+    teamBadge.textContent = L('한 반 대결', 'Single Class');
   } else {
     teamBadge.className = `lobby-team-badge team-${myTeam.toLowerCase()}`;
-    teamBadge.textContent = myTeam === 'A' ? '블루 성채' : '레드 성채';
+    teamBadge.textContent = myTeam === 'A' ? L('블루 성채', 'Blue Citadel') : L('레드 성채', 'Red Citadel');
   }
 
-  document.getElementById('lcc-tag-a').textContent = myTeam === 'A' ? '우리 반' : '상대 반';
-  document.getElementById('lcc-tag-b').textContent = myTeam === 'B' ? '우리 반' : '상대 반';
+  document.getElementById('lcc-tag-a').textContent = myTeam === 'A' ? L('우리 반', 'Our Class') : L('상대 반', 'Opponent');
+  document.getElementById('lcc-tag-b').textContent = myTeam === 'B' ? L('우리 반', 'Our Class') : L('상대 반', 'Opponent');
 
   const qrCanvas = document.getElementById('lobby-qr');
   if (qrCanvas && renderedQrUrl !== joinUrl) {
@@ -150,30 +207,30 @@ function updateLobbyUI(snap) {
     const tmA = snap.teams.A;
     const tmB = snap.teams.B;
     const totalPlayers = (tmA.roster?.length || 0) + (tmB.roster?.length || 0);
-    document.getElementById('lobby-team-title').textContent = `${tmA.name} vs ${tmB.name} 대기실`;
-    document.getElementById('lobby-qr-label').textContent = '학생 공통 입장 QR (팀 선택 입장)';
-    document.getElementById('lobby-roster-title').textContent = '양 팀 접속 학생 현황';
-    document.getElementById('lobby-roster-count').textContent = `총 ${totalPlayers}명 접속`;
-    document.getElementById('room-code-pill').textContent = `방 코드: ${roomCode} (한 반 대결)`;
+    document.getElementById('lobby-team-title').textContent = L(`${tmA.name} vs ${tmB.name} 대기실`, `${tmA.name} vs ${tmB.name} Lobby`);
+    document.getElementById('lobby-qr-label').textContent = L('학생 공통 입장 QR (팀 선택 입장)', 'Shared Student QR (Pick Team)');
+    document.getElementById('lobby-roster-title').textContent = L('양 팀 접속 학생 현황', 'Connected Students');
+    document.getElementById('lobby-roster-count').textContent = L(`총 ${totalPlayers}명 접속`, `${totalPlayers} online`);
+    document.getElementById('room-code-pill').textContent = L(`방 코드: ${roomCode} (한 반 대결)`, `Room: ${roomCode} (Single Class)`);
 
     const renderChips = (roster, cls) =>
       roster.length
         ? roster
             .map(
               (p) =>
-                `<span class="roster-chip ${cls}"><span class="roster-chip-dot"></span>${escapeHtml(p.name)}<button type="button" class="roster-kick-btn" data-pid="${escapeHtml(p.pid)}" title="내보내기">✕</button></span>`
+                `<span class="roster-chip ${cls}"><span class="roster-chip-dot"></span>${escapeHtml(p.name)}<button type="button" class="roster-kick-btn" data-pid="${escapeHtml(p.pid)}" title="${L('내보내기', 'Kick')}">✕</button></span>`
             )
             .join('')
-        : '<span style="font-size:12px;color:var(--text-muted);">입장 대기 중...</span>';
+        : `<span style="font-size:12px;color:var(--text-muted);">${L('입장 대기 중...', 'Waiting for students...')}</span>`;
 
     document.getElementById('lobby-roster-list').innerHTML = `
       <div class="intra-roster-split">
         <div class="intra-roster-col team-a">
-          <div class="intra-roster-head"><span>🔵 ${escapeHtml(tmA.name)}</span><span>${tmA.roster?.length || 0}명</span></div>
+          <div class="intra-roster-head"><span>🔵 ${escapeHtml(tmA.name)}</span><span>${tmA.roster?.length || 0}${L('명', '')}</span></div>
           <div class="intra-roster-chips">${renderChips(tmA.roster || [], 'team-a')}</div>
         </div>
         <div class="intra-roster-col team-b">
-          <div class="intra-roster-head"><span>🔴 ${escapeHtml(tmB.name)}</span><span>${tmB.roster?.length || 0}명</span></div>
+          <div class="intra-roster-head"><span>🔴 ${escapeHtml(tmB.name)}</span><span>${tmB.roster?.length || 0}${L('명', '')}</span></div>
           <div class="intra-roster-chips">${renderChips(tmB.roster || [], 'team-b')}</div>
         </div>
       </div>
@@ -181,10 +238,13 @@ function updateLobbyUI(snap) {
 
     document.querySelector('.lobby-ready-grid')?.classList.add('hidden');
     btnLobbyReady.classList.remove('is-ready');
-    btnLobbyReady.textContent = '⚔️ 전투 바로 시작!';
+    btnLobbyReady.textContent = L('⚔️ 전투 바로 시작!', '⚔️ Start Battle Now!');
     const hintEl = document.getElementById('lobby-ready-hint');
     hintEl.classList.remove('countdown');
-    hintEl.textContent = '학생들이 블루팀/레드팀으로 입장한 뒤 전투 바로 시작 버튼을 눌러주세요. (한 반 대결에서는 담임 궁극기 비활성)';
+    hintEl.textContent = L(
+      '학생들이 블루팀/레드팀으로 입장한 뒤 전투 바로 시작 버튼을 눌러주세요. (한 반 대결에서는 담임 궁극기 비활성)',
+      'Once students join Blue/Red teams, click Start Battle! (Teacher Ultimate disabled in single-class mode)'
+    );
     return;
   }
 
@@ -195,24 +255,26 @@ function updateLobbyUI(snap) {
   const oppTm = snap.teams[oppTeam];
   myReadyState = Boolean(myTm.ready);
 
-  document.getElementById('lobby-team-title').textContent = `${myTm.name} 대기실`;
-  document.getElementById('lobby-qr-label').textContent = `${myTm.name} 학생 전용 입장 QR`;
-  document.getElementById('lobby-roster-title').textContent = `${myTm.name} 접속 학생`;
-  document.getElementById('room-code-pill').textContent = `방 코드: ${roomCode} (${myTm.name})`;
+  document.getElementById('lobby-team-title').textContent = L(`${myTm.name} 대기실`, `${myTm.name} Lobby`);
+  document.getElementById('lobby-qr-label').textContent = L(`${myTm.name} 학생 전용 입장 QR`, `${myTm.name} Student QR`);
+  document.getElementById('lobby-roster-title').textContent = L(`${myTm.name} 접속 학생`, `${myTm.name} Students`);
+  document.getElementById('room-code-pill').textContent = L(`방 코드: ${roomCode} (${myTm.name})`, `Room: ${roomCode} (${myTm.name})`);
 
   // Real-time roster for my class
   const roster = myTm.roster || [];
-  document.getElementById('lobby-roster-count').textContent = `${roster.length}명 접속`;
+  document.getElementById('lobby-roster-count').textContent = L(`${roster.length}명 접속`, `${roster.length} online`);
   const rosterEl = document.getElementById('lobby-roster-list');
   if (roster.length === 0) {
-    rosterEl.innerHTML =
-      '<div class="lobby-roster-empty">학생들이 QR 또는 방 코드로 입장하면 닉네임이 실시간으로 표시됩니다.</div>';
+    rosterEl.innerHTML = `<div class="lobby-roster-empty">${L(
+      '학생들이 QR 또는 방 코드로 입장하면 닉네임이 실시간으로 표시됩니다.',
+      'Student names will appear here in real time once they scan the QR or enter the room code.'
+    )}</div>`;
   } else {
     const teamCls = myTeam === 'B' ? 'team-b' : 'team-a';
     rosterEl.innerHTML = roster
       .map(
         (p) =>
-          `<span class="roster-chip ${teamCls}"><span class="roster-chip-dot"></span>${escapeHtml(p.name)}<button type="button" class="roster-kick-btn" data-pid="${escapeHtml(p.pid)}" title="내보내기">✕</button></span>`
+          `<span class="roster-chip ${teamCls}"><span class="roster-chip-dot"></span>${escapeHtml(p.name)}<button type="button" class="roster-kick-btn" data-pid="${escapeHtml(p.pid)}" title="${L('내보내기', 'Kick')}">✕</button></span>`
       )
       .join('');
   }
@@ -222,30 +284,36 @@ function updateLobbyUI(snap) {
     const lc = t.toLowerCase();
     const tm = snap.teams[t];
     document.getElementById(`lcc-name-${lc}`).textContent = tm.name;
-    document.getElementById(`lcc-count-${lc}`).textContent = `${tm.players}명 접속`;
+    document.getElementById(`lcc-count-${lc}`).textContent = L(`${tm.players}명 접속`, `${tm.players} online`);
     const card = document.getElementById(`lobby-status-${lc}`);
     const badge = document.getElementById(`lcc-ready-${lc}`);
     card.classList.toggle('is-ready', Boolean(tm.ready));
-    badge.textContent = tm.ready ? '✅ 준비완료' : '⏳ 대기 중';
+    badge.textContent = tm.ready ? L('✅ 준비완료', '✅ Ready') : L('⏳ 대기 중', '⏳ Waiting');
   }
 
   // Homeroom teacher ready toggle button
   btnLobbyReady.classList.toggle('is-ready', myReadyState);
   btnLobbyReady.textContent = myReadyState
-    ? `✅ ${myTm.name} 준비완료됨 (클릭 시 취소)`
-    : `✅ ${myTm.name} 준비완료`;
+    ? L(`✅ ${myTm.name} 준비완료됨 (클릭 시 취소)`, `✅ ${myTm.name} Ready (Click to cancel)`)
+    : L(`✅ ${myTm.name} 준비완료`, `✅ ${myTm.name} Ready`);
 
   const hintEl = document.getElementById('lobby-ready-hint');
   const countdown = snap.autoStartRemaining || 0;
   hintEl.classList.toggle('countdown', countdown > 0);
   if (countdown > 0) {
-    hintEl.textContent = `⚔️ 양 반 모두 준비완료! ${countdown}초 뒤 자동으로 전투가 시작됩니다!`;
+    hintEl.textContent = L(
+      `⚔️ 양 반 모두 준비완료! ${countdown}초 뒤 자동으로 전투가 시작됩니다!`,
+      `⚔️ Both classes ready! Battle starts in ${countdown}s!`
+    );
   } else if (myTm.ready && oppTm.ready) {
-    hintEl.textContent = '⚔️ 양 반 모두 준비완료! 곧 전투가 시작됩니다...';
+    hintEl.textContent = L('⚔️ 양 반 모두 준비완료! 곧 전투가 시작됩니다...', '⚔️ Both classes ready! Starting...');
   } else if (myTm.ready) {
-    hintEl.textContent = `⏳ ${oppTm.name} 담임 선생님의 준비완료를 기다리는 중입니다...`;
+    hintEl.textContent = L(`⏳ ${oppTm.name} 담임 선생님의 준비완료를 기다리는 중입니다...`, `⏳ Waiting for ${oppTm.name} to be ready...`);
   } else {
-    hintEl.textContent = '학생 입장이 완료되면 담임 선생님이 준비완료 버튼을 눌러주세요.';
+    hintEl.textContent = L(
+      '학생 입장이 완료되면 담임 선생님이 준비완료 버튼을 눌러주세요.',
+      'Click Ready once your students have joined.'
+    );
   }
 }
 
@@ -265,8 +333,8 @@ function updateHUD(snap) {
     const lc = t.toLowerCase();
     const tm = snap.teams[t];
     document.getElementById(`name-${lc}`).textContent = tm.name;
-    document.getElementById(`lv-${lc}`).textContent = `군단 Lv${tm.armyLevel ?? 0}`;
-    document.getElementById(`players-${lc}`).textContent = `${tm.players}명 참전`;
+    document.getElementById(`lv-${lc}`).textContent = L(`군단 Lv${tm.armyLevel ?? 0}`, `Army Lv${tm.armyLevel ?? 0}`);
+    document.getElementById(`players-${lc}`).textContent = L(`${tm.players}명 참전`, `${tm.players} fighting`);
     const pct = Math.max(0, Math.min(100, (tm.baseHp / Math.max(1, tm.baseMaxHp)) * 100));
     document.getElementById(`hp-fill-${lc}`).style.width = `${pct}%`;
     document.getElementById(`hp-text-${lc}`).textContent = `${tm.baseHp} / ${tm.baseMaxHp}`;
@@ -277,13 +345,17 @@ function updateHUD(snap) {
       const chips = [];
       if (tm.buffType && tm.buffRemaining > 0) {
         if (tm.buffType === 'baron') {
-          chips.push(`<span class="status-chip buff-baron">👑 바론 버프 공1.6x · ${tm.buffRemaining}s</span>`);
+          chips.push(
+            `<span class="status-chip buff-baron">${L(`👑 바론 버프 공1.6x · ${tm.buffRemaining}s`, `👑 Baron 1.6x ATK · ${tm.buffRemaining}s`)}</span>`
+          );
         } else {
-          chips.push(`<span class="status-chip buff-dragon">🔥 드래곤 광폭화 공1.45x · ${tm.buffRemaining}s</span>`);
+          chips.push(
+            `<span class="status-chip buff-dragon">${L(`🔥 드래곤 광폭화 공1.45x · ${tm.buffRemaining}s`, `🔥 Dragon 1.45x ATK · ${tm.buffRemaining}s`)}</span>`
+          );
         }
       }
       if (tm.underdog && snap.status === 'playing') {
-        chips.push(`<span class="status-chip bounty">🔥 역전 현상금 EXP·G +35%</span>`);
+        chips.push(`<span class="status-chip bounty">${L('🔥 역전 현상금 EXP·G +35%', '🔥 Comeback +35% XP/G')}</span>`);
       }
       const html = chips.join('');
       if (stripEl._lastHtml !== html) {
@@ -309,8 +381,8 @@ function updateHUD(snap) {
         const isBaron = obj.type === 'baron';
         objLiveCard.classList.toggle('baron', isBaron);
         document.getElementById('obj-live-badge').textContent = isBaron
-          ? '👑 바론 내셔 쟁탈전'
-          : '🐉 화염 드래곤 쟁탈전';
+          ? L('👑 바론 내셔 쟁탈전', '👑 Baron Nashor Contest')
+          : L('🐉 화염 드래곤 쟁탈전', '🐉 Infernal Dragon Contest');
         document.getElementById('obj-live-timer').textContent = formatClock(obj.remaining);
         document.getElementById('obj-score-a').textContent = obj.scoreA;
         document.getElementById('obj-score-b').textContent = obj.scoreB;
@@ -319,16 +391,22 @@ function updateHUD(snap) {
         document.getElementById('obj-bar-a').style.width = `${pctA}%`;
         document.getElementById('obj-bar-b').style.width = `${100 - pctA}%`;
         document.getElementById('obj-live-sub').textContent = isBaron
-          ? '정답 점수 (하1 · 중2 · 상3) · 승리 시 45초 공1.6배 + 정예 기사 2기!'
-          : '정답 점수 (하1 · 중2 · 상3) · 승리 시 40초 광폭화 + 거대 정예 기사!';
+          ? L(
+              '정답 점수 (하1 · 중2 · 상3) · 승리 시 45초 공1.6배 + 정예 기사 2기!',
+              'Points: Easy 1 · Med 2 · Hard 3 · Winner gets 45s 1.6x ATK + 2 Elites!'
+            )
+          : L(
+              '정답 점수 (하1 · 중2 · 상3) · 승리 시 40초 광폭화 + 거대 정예 기사!',
+              'Points: Easy 1 · Med 2 · Hard 3 · Winner gets 40s Fury + Giant Elite!'
+            );
       } else if (obj.nextSpawnIn > 0 && snap.stageRemaining > 90) {
         objLiveCard.classList.add('hidden');
         objNextPill.classList.remove('hidden');
         const nextIsBaron = (obj.round + 1) % 2 === 0;
         document.getElementById('obj-next-icon').textContent = nextIsBaron ? '👑' : '🐉';
         document.getElementById('obj-next-text').textContent = nextIsBaron
-          ? `바론 내셔 출현까지 ${formatClock(obj.nextSpawnIn)}`
-          : `화염 드래곤 출현까지 ${formatClock(obj.nextSpawnIn)}`;
+          ? L(`바론 내셔 출현까지 ${formatClock(obj.nextSpawnIn)}`, `Baron Nashor in ${formatClock(obj.nextSpawnIn)}`)
+          : L(`화염 드래곤 출현까지 ${formatClock(obj.nextSpawnIn)}`, `Infernal Dragon in ${formatClock(obj.nextSpawnIn)}`);
       } else {
         objHud.classList.add('hidden');
       }
@@ -338,11 +416,11 @@ function updateHUD(snap) {
   // Center Timer & Phase
   const statusLabel =
     snap.status === 'lobby'
-      ? '전투 대기 중'
+      ? L('전투 대기 중', 'Waiting for Battle')
       : snap.status === 'paused'
-      ? '⏸️ 일시정지'
+      ? L('⏸️ 일시정지', '⏸️ Paused')
       : snap.status === 'ended'
-      ? '🏁 경기 종료'
+      ? L('🏁 경기 종료', '🏁 Match Over')
       : snap.stageLabel;
   document.getElementById('phase-label').textContent = statusLabel;
   document.getElementById('timer-clock').textContent = formatClock(snap.stageRemaining);
@@ -356,12 +434,15 @@ function updateHUD(snap) {
     document.getElementById('noise-val').textContent = `${myTm.noiseLevel}`;
     const quiet = myTm.noiseLevel <= thresh;
     document.getElementById('noise-sub').textContent = quiet
-      ? `정숙 충전 ${Math.round(myTm.noiseQuietProgress * 100)}% · 누적 ${myTm.noiseBonuses}회`
-      : `기준(${thresh}) 초과 · 조용히 하면 지원군!`;
+      ? L(
+          `정숙 충전 ${Math.round(myTm.noiseQuietProgress * 100)}% · 누적 ${myTm.noiseBonuses}회`,
+          `Quiet ${Math.round(myTm.noiseQuietProgress * 100)}% · ${myTm.noiseBonuses} bonuses`
+        )
+      : L(`기준(${thresh}) 초과 · 조용히 하면 지원군!`, `Above ${thresh} · Stay quiet for bonus knights!`);
   } else {
     document.getElementById('noise-fill').style.width = '0%';
     document.getElementById('noise-val').textContent = 'OFF';
-    document.getElementById('noise-sub').textContent = '마이크 미사용';
+    document.getElementById('noise-sub').textContent = L('마이크 미사용', 'Mic OFF');
   }
 
   // Bottom: Team EXP & Auto-upgrade
@@ -370,7 +451,10 @@ function updateHUD(snap) {
     const expA = snap.teams.A.exp ?? 0;
     const expB = snap.teams.B.exp ?? 0;
     document.getElementById('gold-val').textContent = `${expA} / ${expB} EXP`;
-    document.getElementById('upgrade-target').textContent = `${snap.teams.A.name} vs ${snap.teams.B.name} 경험치`;
+    document.getElementById('upgrade-target').textContent = L(
+      `${snap.teams.A.name} vs ${snap.teams.B.name} 경험치`,
+      `${snap.teams.A.name} vs ${snap.teams.B.name} EXP`
+    );
     const ratio = Math.min(100, (expA / Math.max(1, expA + expB)) * 100);
     document.getElementById('upg-fill').style.width = `${expA + expB > 0 ? ratio : 50}%`;
   } else {
@@ -381,7 +465,7 @@ function updateHUD(snap) {
       document.getElementById('upgrade-target').textContent = `${u.label} (${teamExp}/${u.cost} EXP)`;
       document.getElementById('upg-fill').style.width = `${pct}%`;
     } else {
-      document.getElementById('upgrade-target').textContent = '모든 업그레이드 완료!';
+      document.getElementById('upgrade-target').textContent = L('모든 업그레이드 완료!', 'All upgrades maxed!');
       document.getElementById('upg-fill').style.width = '100%';
     }
   }
@@ -404,11 +488,11 @@ function updateHUD(snap) {
       const enemiesIn = myTm.enemiesInTerritory ?? 0;
 
       if (btnPauseToggle) {
-        btnPauseToggle.textContent = snap.status === 'paused' ? '▶️ 전투 재개' : '⏸️ 일시정지';
+        btnPauseToggle.textContent = snap.status === 'paused' ? L('▶️ 전투 재개', '▶️ Resume') : L('⏸️ 일시정지', '⏸️ Pause');
       }
 
       btnTimeout.disabled = snap.status !== 'playing' || tLeft <= 0;
-      btnTimeout.innerHTML = `⏱️ 1분 타임아웃 <span class="dock-badge">${tLeft}/2</span>`;
+      btnTimeout.innerHTML = `${L('⏱️ 1분 타임아웃', '⏱️ 1m Timeout')} <span class="dock-badge">${tLeft}/2</span>`;
 
       if (snap.mode === 'intra') {
         btnUlt.classList.add('hidden');
@@ -417,11 +501,11 @@ function updateHUD(snap) {
         btnUlt.disabled = snap.status !== 'playing' || uLeft <= 0;
         btnUlt.classList.toggle('alert', snap.status === 'playing' && uLeft > 0 && enemiesIn > 0);
         if (uLeft <= 0) {
-          btnUlt.innerHTML = `⚡ 궁극기 사용 완료 <span class="dock-badge">0/1</span>`;
+          btnUlt.innerHTML = `${L('⚡ 궁극기 사용 완료', '⚡ Ultimate Used')} <span class="dock-badge">0/1</span>`;
         } else if (enemiesIn > 0) {
-          btnUlt.innerHTML = `⚡ 궁극기 발동! (침입 ${enemiesIn}명 전멸) <span class="dock-badge">${uLeft}/1</span>`;
+          btnUlt.innerHTML = `${L(`⚡ 궁극기 발동! (침입 ${enemiesIn}명 전멸)`, `⚡ Cast Purge! (Wipe ${enemiesIn})`)} <span class="dock-badge">${uLeft}/1</span>`;
         } else {
-          btnUlt.innerHTML = `⚡ 궁극기 · 진영 수호 <span class="dock-badge">${uLeft}/1</span>`;
+          btnUlt.innerHTML = `${L('⚡ 궁극기 · 진영 수호', '⚡ Ultimate · Purge')} <span class="dock-badge">${uLeft}/1</span>`;
         }
       }
     }
@@ -440,10 +524,10 @@ function updateHUD(snap) {
       showEventCutin({
         icon: isBaron ? '👑' : '🐉',
         eyebrow: isBaron ? 'BARON NASHOR APPEARED' : 'INFERNAL DRAGON APPEARED',
-        title: `${ev.label} 출현! 60초 쟁탈전 시작!`,
+        title: L(`${ev.label} 출현! 60초 쟁탈전 시작!`, `${ev.label} Appeared! 60s Contest!`),
         sub: isBaron
-          ? '더 많은 점수를 얻은 반에게 공 1.6배 + 거대 정예 기사 2기!'
-          : '더 많은 점수를 얻은 반에게 광폭화(공 1.45배) + 거대 정예 기사!',
+          ? L('더 많은 점수를 얻은 반에게 공 1.6배 + 거대 정예 기사 2기!', 'Higher score wins 1.6x ATK + 2 Giant Elite Knights!')
+          : L('더 많은 점수를 얻은 반에게 광폭화(공 1.45배) + 거대 정예 기사!', 'Higher score wins Fury (1.45x ATK) + Giant Elite Knight!'),
         theme: isBaron ? 'baron' : 'dragon',
         duration: 4200,
       });
@@ -454,10 +538,10 @@ function updateHUD(snap) {
       showEventCutin({
         icon: isBaron ? '👑' : '🔥',
         eyebrow: isBaron ? 'BARON SLAIN' : 'DRAGON SLAIN',
-        title: `${wName}, ${ev.label} 처치! (${ev.scoreA} : ${ev.scoreB})`,
+        title: L(`${wName}, ${ev.label} 처치! (${ev.scoreA} : ${ev.scoreB})`, `${wName} Slayed ${ev.label}! (${ev.scoreA} : ${ev.scoreB})`),
         sub: isBaron
-          ? '45초 바론 버프(공1.6x · 이속1.25x) + 거대 정예 기사 2기 출격!'
-          : '40초 드래곤 광폭화(공1.45x) + 거대 정예 기사 출격!',
+          ? L('45초 바론 버프(공1.6x · 이속1.25x) + 거대 정예 기사 2기 출격!', '45s Baron Buff (1.6x ATK · 1.25x SPD) + 2 Giant Elites!')
+          : L('40초 드래곤 광폭화(공1.45x) + 거대 정예 기사 출격!', '40s Dragon Fury (1.45x ATK) + Giant Elite Knight!'),
         theme: isBaron ? 'baron' : 'dragon',
         duration: 4400,
       });
@@ -467,8 +551,11 @@ function updateHUD(snap) {
       showEventCutin({
         icon: '✨',
         eyebrow: `${ev.streak} STREAK LEGENDARY SUMMON`,
-        title: `${tName} [${ev.name}] 황금 정예 기사 소환!`,
-        sub: `${ev.streak}연속 정답 달성! ${LANE_LABELS[ev.lane] || '중앙'} 공격로로 거대 기사 출격!`,
+        title: L(`${tName} [${ev.name}] 황금 정예 기사 소환!`, `${tName} [${ev.name}] Summoned a Golden Elite!`),
+        sub: L(
+          `${ev.streak}연속 정답 달성! ${laneLabel(ev.lane)} 공격로로 거대 기사 출격!`,
+          `${ev.streak}-streak achieved! Giant Knight deployed to ${laneLabel(ev.lane)}!`
+        ),
         theme: 'gold',
         duration: 3200,
       });
@@ -482,17 +569,22 @@ function updateHUD(snap) {
     document.getElementById('plan-countdown').textContent = formatClock(snap.stageRemaining);
     const callerName = snap.planCallerTeam ? snap.teams[snap.planCallerTeam]?.name : null;
     document.getElementById('plan-caller-note').textContent = callerName
-      ? `${callerName} 담임 선생님 요청 · 1분 작전타임`
-      : '작전타임 진행 중';
+      ? L(`${callerName} 담임 선생님 요청 · 1분 작전타임`, `Requested by ${callerName} · 1-Min Timeout`)
+      : L('작전타임 진행 중', 'Tactical Timeout in Progress');
     if (btnEndTimeout) {
       btnEndTimeout.classList.toggle('hidden', Boolean(snap.planCallerTeam && snap.planCallerTeam !== myTeam));
     }
-    document.getElementById('plan-team-title').textContent = `${myTm.name} 전략 현황`;
-    document.getElementById('plan-base-info').textContent =
-      `군단 Lv${myTm.armyLevel ?? 0} (전 병력 공·방 +${(myTm.armyLevel ?? 0) * 12}%) · 성채 ${myTm.baseHp}/${myTm.baseMaxHp} · 정답 ${myTm.totalSolved}문제`;
+    document.getElementById('plan-team-title').textContent = L(`${myTm.name} 전략 현황`, `${myTm.name} Tactical Status`);
+    document.getElementById('plan-base-info').textContent = L(
+      `군단 Lv${myTm.armyLevel ?? 0} (전 병력 공·방 +${(myTm.armyLevel ?? 0) * 12}%) · 성채 ${myTm.baseHp}/${myTm.baseMaxHp} · 정답 ${myTm.totalSolved}문제`,
+      `Army Lv${myTm.armyLevel ?? 0} (ATK/DEF +${(myTm.armyLevel ?? 0) * 12}%) · Citadel ${myTm.baseHp}/${myTm.baseMaxHp} · Solved ${myTm.totalSolved}`
+    );
     document.getElementById('plan-upgrade-info').textContent = myTm.nextUpgrade
-      ? `다음 전체 강화: ${myTm.nextUpgrade.label} (${teamExp} / ${myTm.nextUpgrade.cost} EXP)`
-      : '최대 강화 달성!';
+      ? L(
+          `다음 전체 강화: ${myTm.nextUpgrade.label} (${teamExp} / ${myTm.nextUpgrade.cost} EXP)`,
+          `Next Army Upgrade: ${myTm.nextUpgrade.label} (${teamExp} / ${myTm.nextUpgrade.cost} EXP)`
+        )
+      : L('최대 강화 달성!', 'Max upgrade reached!');
 
     const slots = myTeam === 'A' ? [0, 1] : [3, 2];
     document.getElementById('plan-lanes-list').innerHTML = LANE_IDS.map((id) => {
@@ -500,11 +592,11 @@ function updateHUD(snap) {
       const twTxt = slots
         .map((s) => {
           const tw = l.towers[s];
-          return tw.level > 0 ? `${tw.level}차 (${Math.round((tw.hp / tw.maxHp) * 100)}%)` : '파괴됨';
+          return tw.level > 0 ? L(`${tw.level}차 (${Math.round((tw.hp / tw.maxHp) * 100)}%)`, `T${tw.level} (${Math.round((tw.hp / tw.maxHp) * 100)}%)`) : L('파괴됨', 'Destroyed');
         })
         .join(' / ');
       const pct = Math.round((myTeam === 'A' ? l.frontFrac : 1 - l.frontFrac) * 100);
-      return `<div><strong>${LANE_LABELS[id]}</strong> · 전선 ${pct}% · 포탑: ${twTxt}</div>`;
+      return `<div><strong>${laneLabel(id)}</strong> · ${L('전선', 'Front')} ${pct}% · ${L('포탑', 'Towers')}: ${twTxt}</div>`;
     }).join('');
   } else {
     planOverlay.classList.add('hidden');
@@ -518,8 +610,11 @@ function updateHUD(snap) {
     }
     const r = snap.result;
     document.getElementById('end-banner').textContent =
-      r.winner === 'draw' ? '🤝 무승부!' : `🏆 ${snap.teams[r.winner].name} 승리!`;
-    document.getElementById('end-reason').textContent = `승리 사유: ${r.winReason} · 경기 시간 ${formatClock(r.durationSec)}`;
+      r.winner === 'draw' ? L('🤝 무승부!', '🤝 Draw!') : L(`🏆 ${snap.teams[r.winner].name} 승리!`, `🏆 ${snap.teams[r.winner].name} Wins!`);
+    document.getElementById('end-reason').textContent = L(
+      `승리 사유: ${r.winReason} · 경기 시간 ${formatClock(r.durationSec)}`,
+      `Reason: ${r.winReason} · Duration ${formatClock(r.durationSec)}`
+    );
 
     for (const t of ['A', 'B']) {
       const lc = t.toLowerCase();
@@ -527,17 +622,28 @@ function updateHUD(snap) {
       const ratio = t === 'A' ? r.ratioA : r.ratioB;
       const terr = t === 'A' ? r.territoryA : r.territoryB;
       const solved = t === 'A' ? r.solvedA : r.solvedB;
-      document.getElementById(`end-stat-${lc}`).textContent = `성채 ${ratio}% · 점령 ${terr}% · 정답 ${solved}문제`;
+      document.getElementById(`end-stat-${lc}`).textContent = L(
+        `성채 ${ratio}% · 점령 ${terr}% · 정답 ${solved}문제`,
+        `Citadel ${ratio}% · Territory ${terr}% · Solved ${solved}`
+      );
       const mvps = r.mvp?.[t] || [];
       document.getElementById(`end-mvp-${lc}`).innerHTML = mvps.length
-        ? mvps.map((m) => `<li><strong>${m.name}</strong> — ${m.solved}문제 · 병력 ${m.soldiers} · ${m.gold}G</li>`).join('')
-        : '<li>참여 기록 없음</li>';
+        ? mvps
+            .map(
+              (m) =>
+                `<li><strong>${escapeHtml(m.name)}</strong> — ${L(`${m.solved}문제 · 병력 ${m.soldiers} · ${m.gold}G`, `${m.solved} solved · ${m.soldiers} knights · ${m.gold}G`)}</li>`
+            )
+            .join('')
+        : `<li>${L('참여 기록 없음', 'No records')}</li>`;
     }
   } else {
+    if (prevSnapStatus === 'ended') {
+      seenUltEvents.clear();
+    }
     endOverlayDismissed = false;
-  seenUltEvents.clear();
     endOverlay.classList.add('hidden');
   }
+  prevSnapStatus = snap.status;
 }
 
 let wsReconnectTimer = null;
@@ -565,9 +671,9 @@ function connectWebSocket() {
         battleScene?.applySnapshot(msg.data);
       } else if (msg.type === 'action_denied') {
         if (msg.action === 'ultimate' && msg.reason === 'no_enemy_in_territory') {
-          showDisplayToast('우리 진영에 침입한 적군이 아직 없습니다! 위기 상황에서 사용해 주세요.');
+          showDisplayToast(L('우리 진영에 침입한 적군이 아직 없습니다! 위기 상황에서 사용해 주세요.', 'No enemies inside your territory yet! Save it for an emergency.'));
         } else if (msg.action === 'timeout' && msg.reason === 'no_timeouts') {
-          showDisplayToast('1분 타임아웃 2회를 모두 사용했습니다.');
+          showDisplayToast(L('1분 타임아웃 2회를 모두 사용했습니다.', 'All 2 timeouts have been used.'));
         }
       }
     } catch {
@@ -597,7 +703,7 @@ async function enterBattle(withMic) {
       });
       await mic.start();
     } catch (err) {
-      alert(`마이크 연결 실패: ${err.message}\n마이크 없이 입장합니다.`);
+      alert(L(`마이크 연결 실패: ${err.message}\n마이크 없이 입장합니다.`, `Mic error: ${err.message}\nEntering without mic.`));
     }
   }
   gateOverlay.classList.add('hidden');
@@ -610,7 +716,7 @@ async function toggleLobbyMic() {
     mic = null;
     micEnabled = false;
     btnLobbyMic.classList.remove('active');
-    btnLobbyMic.textContent = '🎤 정숙 마이크: OFF';
+    btnLobbyMic.textContent = L('🎤 정숙 마이크: OFF', '🎤 Quiet Mic: OFF');
     return;
   }
   try {
@@ -622,9 +728,9 @@ async function toggleLobbyMic() {
     await mic.start();
     micEnabled = true;
     btnLobbyMic.classList.add('active');
-    btnLobbyMic.textContent = '🎤 정숙 마이크: ON';
+    btnLobbyMic.textContent = L('🎤 정숙 마이크: ON', '🎤 Quiet Mic: ON');
   } catch (err) {
-    alert(`마이크 연결 실패: ${err.message}`);
+    alert(L(`마이크 연결 실패: ${err.message}`, `Mic connection failed: ${err.message}`));
   }
 }
 
@@ -693,7 +799,7 @@ function toggleFullscreen() {
 
 function syncFullscreenButtons() {
   const isFs = Boolean(document.fullscreenElement);
-  const label = isFs ? '⛶ 창모드' : '⛶ 전체화면';
+  const label = isFs ? L('⛶ 창모드', '⛶ Exit Full') : L('⛶ 전체화면', '⛶ Fullscreen');
   const b1 = document.getElementById('btn-fullscreen');
   const b2 = document.getElementById('btn-lobby-fs');
   if (b1) b1.textContent = label;
@@ -722,14 +828,18 @@ function startLocalSim() {
   const skillA = ratioVal >= 1 ? ratioVal : 1.0;
   const skillB = ratioVal < 1 ? 1 / ratioVal : 1.0;
 
-  simGame = new Game({ teamNames: { A: '5반(AI)', B: '6반(AI)' }, timeScale: simSpeed });
+  simGame = new Game({
+    lang: LANG,
+    teamNames: IS_EN ? { A: 'Blue (AI)', B: 'Red (AI)' } : { A: '5반(AI)', B: '6반(AI)' },
+    timeScale: simSpeed,
+  });
   simGame.start();
   simBots = [];
   for (const team of ['A', 'B']) {
     const sk = team === 'A' ? skillA : skillB;
     for (let i = 0; i < perTeam; i++) {
       const pid = `sim_${team}_${i}`;
-      simGame.joinPlayer(pid, team, `${team === 'A' ? '5반' : '6반'}봇${i + 1}`);
+      simGame.joinPlayer(pid, team, IS_EN ? `${team === 'A' ? 'Blue' : 'Red'}Bot${i + 1}` : `${team === 'A' ? '5반' : '6반'}봇${i + 1}`);
       const r = i / perTeam;
       const tier = r < 0.4 ? 'easy' : r < 0.8 ? 'mid' : 'hard';
       simGame.setPlayerTier(pid, tier);
@@ -783,7 +893,12 @@ function startLocalSim() {
         return ps.length ? (ps.reduce((a, p) => a + p.atkLevel + p.spdLevel + p.defLevel, 0) / (ps.length * 3)).toFixed(1) : '0.0';
       };
       const stEl = document.getElementById('sim-stats');
-      if (stEl) stEl.textContent = `정답 ${sA} vs ${sB} (차 ${Math.abs(sA - sB)}) · 평균강화 Lv${avgLv('A')}/Lv${avgLv('B')}`;
+      if (stEl) {
+        stEl.textContent = L(
+          `정답 ${sA} vs ${sB} (차 ${Math.abs(sA - sB)}) · 평균강화 Lv${avgLv('A')}/Lv${avgLv('B')}`,
+          `Solved ${sA} vs ${sB} (Δ${Math.abs(sA - sB)}) · Avg Lv${avgLv('A')}/Lv${avgLv('B')}`
+        );
+      }
     }
   }, 100);
 }
@@ -823,14 +938,14 @@ if (simMode) {
     await battleScene.init((pct, label) => {
       loadBar.style.width = `${pct}%`;
       loadText.textContent = `${pct}% · ${label}`;
-      if (lobbyLoadPill) lobbyLoadPill.textContent = `3D 전장 로딩 ${pct}%`;
+      if (lobbyLoadPill) lobbyLoadPill.textContent = L(`3D 전장 로딩 ${pct}%`, `3D Loading ${pct}%`);
     });
 
     loadWrap.style.display = 'none';
-    gateSubtitle.textContent = '전장 준비가 완료되었습니다. 입장 방식을 선택하세요.';
+    gateSubtitle.textContent = L('전장 준비가 완료되었습니다. 입장 방식을 선택하세요.', 'Battlefield ready! Choose how to enter.');
     gateActions.classList.remove('hidden');
     if (lobbyLoadPill) {
-      lobbyLoadPill.textContent = '✅ 3D 전장 준비됨';
+      lobbyLoadPill.textContent = L('✅ 3D 전장 준비됨', '✅ 3D Ready');
       lobbyLoadPill.classList.add('loaded');
     }
 
@@ -862,7 +977,7 @@ if (simMode) {
     if (qualityBadge) {
       qualityBadge.style.pointerEvents = 'auto';
       qualityBadge.style.cursor = 'pointer';
-      qualityBadge.title = '클릭하여 화질/프레임 모드 전환 (HIGH / MEDIUM / LOW)';
+      qualityBadge.title = L('클릭하여 화질/프레임 모드 전환 (HIGH / MEDIUM / LOW)', 'Click to cycle graphics quality (HIGH / MEDIUM / LOW)');
       qualityBadge.addEventListener('click', () => {
         const next = battleScene.quality === 'high' ? 'medium' : battleScene.quality === 'medium' ? 'low' : 'high';
         battleScene.manualQuality = true;
@@ -880,7 +995,10 @@ if (simMode) {
     webglErrorEl.classList.remove('hidden');
     webglErrorEl.textContent =
       err.message === 'WEBGL2_UNSUPPORTED'
-        ? '이 브라우저/기기에서 WebGL2를 사용할 수 없습니다. Chrome/Edge 최신 버전에서 하드웨어 가속을 켜고 다시 시도해주세요.'
-        : `3D 전장 로딩 오류: ${err.message}`;
+        ? L(
+            '이 브라우저/기기에서 WebGL2를 사용할 수 없습니다. Chrome/Edge 최신 버전에서 하드웨어 가속을 켜고 다시 시도해주세요.',
+            'WebGL2 is not supported on this browser/device. Please use the latest Chrome or Edge with hardware acceleration enabled.'
+          )
+        : L(`3D 전장 로딩 오류: ${err.message}`, `3D loading error: ${err.message}`);
   }
 })();

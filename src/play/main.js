@@ -1,7 +1,93 @@
-// Student Play Client: persistent pid rejoin, touch keypad, lane selection, upgrade toasts
+// Student Play Client: persistent pid rejoin, touch keypad, lane selection, upgrade toasts (KO / EN)
 import { LANE_IDS, LANE_LABELS } from '../../shared/map.js';
+import { IS_EN, L } from '../../shared/i18n.js';
+
+const LANE_LABELS_EN = { top: 'Top Lane', mid: 'Mid Lane', bot: 'Bot Lane' };
+const laneLabel = (id) => (IS_EN ? LANE_LABELS_EN[id] || id : LANE_LABELS[id] || id);
 
 const STORAGE_KEY = 'mathwar_student_profile';
+
+function applyPlayStaticI18n() {
+  if (!IS_EN) return;
+  document.documentElement.lang = 'en';
+  document.title = 'Math War · Student Battle';
+
+  const setText = (sel, txt) => {
+    const el = document.querySelector(sel);
+    if (el) el.textContent = txt;
+  };
+  setText('#join-view h1', 'Join the Battle');
+  setText('#field-code label', 'Room Code (6 digits)');
+  const codeIn = document.getElementById('in-code');
+  if (codeIn) codeIn.placeholder = 'e.g. 123456';
+  const teamLbl = document.querySelector('#field-team label');
+  if (teamLbl) {
+    teamLbl.innerHTML = 'Choose Your Team <span id="team-lookup-status" style="color:var(--text-muted);font-weight:500;">(Auto-fills after 6-digit code)</span>';
+  }
+  setText('#pick-a', '🔵 Blue Team');
+  setText('#pick-b', '🔴 Red Team');
+  const nameLbl = document.querySelectorAll('#join-view .field label')[2];
+  if (nameLbl) nameLbl.textContent = 'Your Name';
+  const nameIn = document.getElementById('in-name');
+  if (nameIn) nameIn.placeholder = 'Enter your name';
+  setText('#btn-join', 'Join Battle');
+
+  setText('#stu-conn-banner', '⚠️ Connection lost. Reconnecting automatically...');
+  setText('#stu-paused h2', '⏸️ Match Paused');
+  const pauseP = document.querySelector('#stu-paused p');
+  if (pauseP) pauseP.innerHTML = 'The teacher paused the match.<br/>Your problem will resume automatically.';
+
+  const repLabels = document.querySelectorAll('#stu-ended .report-label');
+  const enRepLabels = ['Solved', 'Accuracy', 'Best Streak', 'Knights Deployed'];
+  repLabels.forEach((el, i) => {
+    if (enRepLabels[i]) el.textContent = enRepLabels[i];
+  });
+  const repSubs = document.querySelectorAll('#stu-ended .report-sub');
+  if (repSubs[1]) repSubs[1].textContent = 'Correct / Attempts';
+  if (repSubs[2]) repSubs[2].textContent = 'Golden Knight every 5!';
+
+  const planH2 = document.querySelector('#stu-plan h2');
+  if (planH2) planH2.innerHTML = 'Tactical Timeout (<span id="stu-plan-sec">01:00</span>)';
+
+  const heroSpan = document.querySelector('.stu-hero-gauge > span');
+  if (heroSpan) heroSpan.textContent = '✨ Golden Knight';
+
+  const tierBtns = document.querySelectorAll('.tier-btn');
+  if (tierBtns[0]) tierBtns[0].innerHTML = 'Easy<small>1 Knight · 10G · 10XP</small>';
+  if (tierBtns[1]) tierBtns[1].innerHTML = 'Med<small>2 Knights · 25G · 25XP</small>';
+  if (tierBtns[2]) tierBtns[2].innerHTML = 'Hard<small>3 Knights · 60G · 60XP</small>';
+
+  setText('#btn-giveup', '🏳️ Skip');
+  const fiW = document.getElementById('fi-whole');
+  const fiN = document.getElementById('fi-num');
+  const fiD = document.getElementById('fi-den');
+  if (fiW) fiW.dataset.placeholder = 'Whole';
+  if (fiN) fiN.dataset.placeholder = 'Num';
+  if (fiD) fiD.dataset.placeholder = 'Den';
+  setText('.frac-input-tip', 'Mixed, improper, or proper fractions accepted. Whole numbers go in the left box!');
+
+  const laneTitles = document.querySelectorAll('.lane-title');
+  if (laneTitles[0]) laneTitles[0].textContent = 'Top Lane';
+  if (laneTitles[1]) laneTitles[1].textContent = 'Mid Lane';
+  if (laneTitles[2]) laneTitles[2].textContent = 'Bot Lane';
+
+  const spBtn = document.querySelector('.kbtn[data-k=" "]');
+  if (spBtn) spBtn.textContent = 'Space';
+  const subBtn = document.querySelector('.kbtn[data-k="SUBMIT"]');
+  if (subBtn) subBtn.textContent = 'Deploy Knights';
+
+  const shopHeadSpan = document.querySelector('.shop-head > span');
+  if (shopHeadSpan) shopHeadSpan.textContent = '🪙 Knight Upgrade Shop (Applies to your knights)';
+  const shopTitles = document.querySelectorAll('.shop-title');
+  if (shopTitles[0]) shopTitles[0].textContent = '⚔️ Attack';
+  if (shopTitles[1]) shopTitles[1].textContent = '⚡ Speed';
+  if (shopTitles[2]) shopTitles[2].textContent = '🛡️ Defense';
+  if (shopTitles[3]) shopTitles[3].textContent = '🧪 Heal Potion';
+  const potionLv = document.querySelector('#btn-potion .shop-lv');
+  if (potionLv) potionLv.textContent = 'HP +60';
+}
+
+applyPlayStaticI18n();
 
 const joinView = document.getElementById('join-view');
 const playView = document.getElementById('play-view');
@@ -106,11 +192,14 @@ function applyLockedBanner(teamName) {
   if (!isClassLocked || !lockedBannerEl) return;
   lockedBannerEl.classList.remove('hidden');
   lockedBannerEl.classList.toggle('team-b', urlTeam === 'B');
-  lockedTitleEl.textContent = `${urlTeam === 'A' ? '🔵' : '🔴'} ${teamName} 전용 입장`;
-  lockedSubEl.textContent = `방 코드 ${urlCode} · 이름만 입력하고 바로 입장하세요!`;
+  lockedTitleEl.textContent = `${urlTeam === 'A' ? '🔵' : '🔴'} ${L(`${teamName} 전용 입장`, `${teamName} Direct Join`)}`;
+  lockedSubEl.textContent = L(
+    `방 코드 ${urlCode} · 이름만 입력하고 바로 입장하세요!`,
+    `Room ${urlCode} · Just enter your name to join!`
+  );
   fieldCodeEl?.classList.add('hidden');
   fieldTeamEl?.classList.add('hidden');
-  if (btnJoinEl) btnJoinEl.textContent = `${teamName}으로 입장하기`;
+  if (btnJoinEl) btnJoinEl.textContent = L(`${teamName}으로 입장하기`, `Join ${teamName}`);
 }
 
 let lastLookedUpCode = '';
@@ -120,15 +209,15 @@ function lookupRoomTeamNames(rawCode) {
   if (!/^\d{6}$/.test(code)) {
     lastLookedUpCode = '';
     if (!isClassLocked) {
-      document.getElementById('pick-a').textContent = '🔵 블루팀';
-      document.getElementById('pick-b').textContent = '🔴 레드팀';
+      document.getElementById('pick-a').textContent = L('🔵 블루팀', '🔵 Blue Team');
+      document.getElementById('pick-b').textContent = L('🔴 레드팀', '🔴 Red Team');
     }
-    if (statusEl) statusEl.textContent = '(방 코드 6자리 입력 시 자동 표시)';
+    if (statusEl) statusEl.textContent = L('(방 코드 6자리 입력 시 자동 표시)', '(Auto-fills after 6-digit code)');
     return;
   }
   if (code === lastLookedUpCode) return;
   lastLookedUpCode = code;
-  if (statusEl) statusEl.textContent = '(방 정보 확인 중...)';
+  if (statusEl) statusEl.textContent = L('(방 정보 확인 중...)', '(Checking room...)');
   fetch(`/api/room?code=${encodeURIComponent(code)}`)
     .then((r) => (r.ok ? r.json() : null))
     .then((data) => {
@@ -141,9 +230,9 @@ function lookupRoomTeamNames(rawCode) {
           applyLockedBanner(urlTeam === 'A' ? data.teamA : data.teamB);
         }
       } else {
-        document.getElementById('pick-a').textContent = '🔵 블루팀';
-        document.getElementById('pick-b').textContent = '🔴 레드팀';
-        if (statusEl) statusEl.textContent = '(방을 찾을 수 없음)';
+        document.getElementById('pick-a').textContent = L('🔵 블루팀', '🔵 Blue Team');
+        document.getElementById('pick-b').textContent = L('🔴 레드팀', '🔴 Red Team');
+        if (statusEl) statusEl.textContent = L('(방을 찾을 수 없음)', '(Room not found)');
       }
     })
     .catch(() => {});
@@ -167,7 +256,7 @@ try {
   }
 
   if (isClassLocked) {
-    applyLockedBanner(urlTeam === 'A' ? '블루팀' : '레드팀');
+    applyLockedBanner(urlTeam === 'A' ? L('블루팀', 'Blue Team') : L('레드팀', 'Red Team'));
   }
 
   // Fetch room team names immediately if a 6-digit code is prefilled
@@ -204,14 +293,14 @@ document.getElementById('btn-join').addEventListener('click', async () => {
   const code = inCode.value.trim();
   const name = inName.value.trim();
   if (!/^\d{6}$/.test(code)) {
-    joinErr.textContent = '6자리 숫자 방 코드를 입력하세요.';
+    joinErr.textContent = L('6자리 숫자 방 코드를 입력하세요.', 'Enter a 6-digit room code.');
     return;
   }
   if (!name) {
-    joinErr.textContent = '이름을 입력하세요.';
+    joinErr.textContent = L('이름을 입력하세요.', 'Please enter your name.');
     return;
   }
-  joinErr.textContent = '방 확인 중...';
+  joinErr.textContent = L('방 확인 중...', 'Checking room...');
   const prof = { pid: getOrCreatePid(), code, team: selectedTeam, name };
   await verifyAndConnect(prof);
 });
@@ -221,7 +310,7 @@ async function verifyAndConnect(prof) {
     const res = await fetch(`/api/room?code=${encodeURIComponent(prof.code)}`);
     const data = await res.json();
     if (!res.ok || !data.exists) {
-      joinErr.textContent = '존재하지 않는 방 코드입니다.';
+      joinErr.textContent = L('존재하지 않는 방 코드입니다.', 'Room code not found.');
       return;
     }
     profile = prof;
@@ -235,8 +324,13 @@ async function verifyAndConnect(prof) {
     playView.classList.remove('hidden');
     connectWs();
   } catch (err) {
-    joinErr.textContent = `접속 오류: ${err.message}`;
+    joinErr.textContent = L(`접속 오류: ${err.message}`, `Connection error: ${err.message}`);
   }
+}
+
+const connBannerEl = document.getElementById('stu-conn-banner');
+function setConnBanner(disconnected) {
+  connBannerEl?.classList.toggle('hidden', !disconnected);
 }
 
 let wsReconnectTimer = null;
@@ -256,6 +350,11 @@ function connectWs() {
   const curWs = new WebSocket(url);
   ws = curWs;
 
+  curWs.addEventListener('open', () => {
+    if (ws !== curWs) return;
+    setConnBanner(false);
+  });
+
   curWs.addEventListener('message', (ev) => {
     if (ws !== curWs) return;
     let msg;
@@ -267,6 +366,7 @@ function connectWs() {
     if (msg.type === 'kicked') {
       wasKicked = true;
       profile = null;
+      setConnBanner(false);
       localStorage.removeItem(STORAGE_KEY);
       sessionStorage.removeItem('mathwar_active_code');
       playView.classList.add('hidden');
@@ -292,10 +392,15 @@ function connectWs() {
   curWs.addEventListener('close', () => {
     if (curWs._intentionalClose || ws !== curWs) return;
     if (!wasKicked && profile) {
+      setConnBanner(true);
       wsReconnectTimer = setTimeout(connectWs, 1500);
     }
   });
 }
+
+window.addEventListener('offline', () => {
+  if (!wasKicked && profile) setConnBanner(true);
+});
 
 window.addEventListener('online', () => {
   if (!wasKicked && profile && (!ws || ws.readyState !== WebSocket.OPEN)) {
@@ -407,7 +512,10 @@ function submitCurrent() {
     if (!w && !n && !d) return;
     if ((n && !d) || (!n && d)) {
       fb.style.color = '#8a6d1b';
-      fb.textContent = '분자와 분모를 모두 입력하세요. (자연수 정답은 왼쪽 자연수 칸에만 입력!)';
+      fb.textContent = L(
+        '분자와 분모를 모두 입력하세요. (자연수 정답은 왼쪽 자연수 칸에만 입력!)',
+        'Enter both numerator and denominator (or just Whole for integers!).'
+      );
       return;
     }
     let payloadStr = '';
@@ -445,28 +553,33 @@ function handleGiveUpResult(res) {
   const fb = document.getElementById('feedback');
   if (!res.ok) {
     fb.style.color = '#8a6d1b';
-    fb.textContent = '전투 진행 중에만 문제를 넘길 수 있습니다.';
+    fb.textContent = L('전투 진행 중에만 문제를 넘길 수 있습니다.', 'You can only skip during battle.');
     return;
   }
   resetAnswerInputs();
   fb.style.color = '#c92a2a';
-  fb.textContent = `🏳️ 문제 포기! 성채 체력 -${res.hpPenalty || 2} · 새 문제를 받았습니다.`;
+  fb.textContent = L(
+    `🏳️ 문제 포기! 성채 체력 -${res.hpPenalty || 2} · 새 문제를 받았습니다.`,
+    `🏳️ Skipped! Citadel HP -${res.hpPenalty || 2} · New problem ready.`
+  );
 }
 
 function handleShopResult(action, res) {
   if (!res) return;
   if (!res.ok) {
-    if (res.reason === 'no_gold') showToast(`🪙 골드가 부족합니다! (${res.cost}G 필요)`);
-    else if (res.reason === 'full_hp') showToast('🏰 성채 체력이 이미 가득 찼습니다!');
-    else if (res.reason === 'max_level') showToast('✨ 이미 최대 레벨입니다!');
-    else if (res.reason === 'not_playing') showToast('전투 진행 중에만 사용할 수 있습니다.');
+    if (res.reason === 'no_gold') showToast(L(`🪙 골드가 부족합니다! (${res.cost}G 필요)`, `🪙 Not enough gold! (Need ${res.cost}G)`));
+    else if (res.reason === 'full_hp') showToast(L('🏰 성채 체력이 이미 가득 찼습니다!', '🏰 Citadel HP is already full!'));
+    else if (res.reason === 'max_level') showToast(L('✨ 이미 최대 레벨입니다!', '✨ Already at MAX level!'));
+    else if (res.reason === 'not_playing') showToast(L('전투 진행 중에만 사용할 수 있습니다.', 'Available only during battle.'));
     return;
   }
   if (action === 'potion') {
-    showToast(`🧪 성채 회복 포션 사용! 우리 성채 체력 +${res.healed} HP!`);
+    showToast(L(`🧪 성채 회복 포션 사용! 우리 성채 체력 +${res.healed} HP!`, `🧪 Citadel Healed! +${res.healed} HP!`));
   } else if (action === 'stat') {
-    const names = { atk: '⚔️ 공격력', spd: '⚡ 공격속도', def: '🛡️ 방어력' };
-    showToast(`${names[res.stat] || res.stat} Lv.${res.level} 강화 완료!`);
+    const names = IS_EN
+      ? { atk: '⚔️ Attack', spd: '⚡ Speed', def: '🛡️ Defense' }
+      : { atk: '⚔️ 공격력', spd: '⚡ 공격속도', def: '🛡️ 방어력' };
+    showToast(L(`${names[res.stat] || res.stat} Lv.${res.level} 강화 완료!`, `${names[res.stat] || res.stat} upgraded to Lv.${res.level}!`));
   }
 }
 
@@ -475,33 +588,39 @@ function handleAnswerResult(res) {
   if (!res.ok) {
     if (res.reason === 'cooldown') {
       fb.style.color = '#c92a2a';
-      fb.textContent = `⏳ 쿨다운 중... (${res.remaining}초)`;
+      fb.textContent = L(`⏳ 쿨다운 중... (${res.remaining}초)`, `⏳ Cooldown... (${res.remaining}s)`);
     } else if (res.reason === 'not_playing') {
       fb.style.color = '#8a6d1b';
-      fb.textContent = '전투 진행 중에만 출격할 수 있습니다.';
+      fb.textContent = L('전투 진행 중에만 출격할 수 있습니다.', 'You can only deploy during battle.');
     }
     return;
   }
   if (res.correct) {
     resetAnswerInputs();
     fb.style.color = '#1e7e34';
-    const eliteTxt = res.elites > 0 ? ` + ✨황금정예 ${res.elites}` : '';
-    const objTxt = res.objPts > 0 ? ` · 쟁탈전 +${res.objPts}점!` : '';
-    fb.textContent = `✅ 정답! ${LANE_LABELS[res.lane]} 병사 ${res.soldiers}${eliteTxt} 출격! (+${res.gold}G · +${res.exp} EXP${objTxt})`;
+    const eliteTxt = res.elites > 0 ? L(` + ✨황금정예 ${res.elites}`, ` + ✨${res.elites} Golden Elite`) : '';
+    const objTxt = res.objPts > 0 ? L(` · 쟁탈전 +${res.objPts}점!`, ` · Contest +${res.objPts}pts!`) : '';
+    fb.textContent = L(
+      `✅ 정답! ${laneLabel(res.lane)} 병사 ${res.soldiers}${eliteTxt} 출격! (+${res.gold}G · +${res.exp} EXP${objTxt})`,
+      `✅ Correct! Deployed ${res.soldiers}${eliteTxt} to ${laneLabel(res.lane)}! (+${res.gold}G · +${res.exp} XP${objTxt})`
+    );
     if (res.heroTriggered) {
-      showToast(`✨ 5연속 정답! 황금 정예 기사 출격!!`);
+      showToast(L('✨ 5연속 정답! 황금 정예 기사 출격!!', '✨ 5-Streak! Golden Elite Knight Deployed!!'));
     }
   } else {
     fb.style.color = '#c92a2a';
-    fb.textContent = `❌ 오답! 성채 체력 -${res.hpPenalty || 2} · ${res.cooldown}초 뒤 다시 도전하세요.`;
+    fb.textContent = L(
+      `❌ 오답! 성채 체력 -${res.hpPenalty || 2} · ${res.cooldown}초 뒤 다시 도전하세요.`,
+      `❌ Wrong! Citadel HP -${res.hpPenalty || 2} · Try again in ${res.cooldown}s.`
+    );
   }
 }
 
 function renderPlayerState() {
   if (!playerState) return;
   const myGold = playerState.gold ?? 0;
-  document.getElementById('st-streak').textContent = `🔥 ${playerState.streak}연속`;
-  document.getElementById('st-solved').textContent = `✅ ${playerState.solved}문제`;
+  document.getElementById('st-streak').textContent = L(`🔥 ${playerState.streak}연속`, `🔥 ${playerState.streak} streak`);
+  document.getElementById('st-solved').textContent = L(`✅ ${playerState.solved}문제`, `✅ ${playerState.solved} solved`);
   document.getElementById('st-gold').textContent = `🪙 ${myGold}G`;
 
   // 5-Streak Golden Knight gauge
@@ -509,9 +628,9 @@ function renderPlayerState() {
   const dots = document.querySelectorAll('#hero-dots .hero-dot');
   dots.forEach((d, idx) => d.classList.toggle('on', idx < mod));
   const hgTxt = document.getElementById('hero-gauge-txt');
-  if (hgTxt) hgTxt.textContent = mod === 4 ? '4/5 다음 정답 시 소환!' : `${mod}/5`;
+  if (hgTxt) hgTxt.textContent = mod === 4 ? L('4/5 다음 정답 시 소환!', '4/5 Next = Summon!') : `${mod}/5`;
   const shopGoldEl = document.getElementById('shop-gold-label');
-  if (shopGoldEl) shopGoldEl.textContent = `보유 ${myGold}G`;
+  if (shopGoldEl) shopGoldEl.textContent = L(`보유 ${myGold}G`, `Gold: ${myGold}G`);
 
   // Update personal gold shop buttons
   const maxLv = playerState.maxStatLevel ?? 10;
@@ -547,10 +666,71 @@ function renderPlayerState() {
     } else {
       updateAnsBox();
     }
-    document.getElementById('prob-hint').textContent = prob.hint || '초등 수학';
+    document.getElementById('prob-hint').textContent = prob.hint || L('초등 수학', 'Elementary Math');
     document.getElementById('prob-text').innerHTML = renderMathHtml(prob.text);
     const pct = Math.max(0, Math.min(100, (playerState.problemRemaining / playerState.problemTimeout) * 100));
     document.getElementById('prob-time-fill').style.width = `${pct}%`;
+  }
+
+  if (lastSnap?.status === 'ended') {
+    renderEndReport(lastSnap);
+  }
+}
+
+function renderEndReport(snap) {
+  const r = snap?.result;
+  if (!r) return;
+  const titleEl = document.getElementById('stu-end-title');
+  const reasonEl = document.getElementById('stu-end-reason');
+  const rankEl = document.getElementById('stu-end-rank');
+  if (titleEl) {
+    titleEl.textContent =
+      r.winner === 'draw'
+        ? L('🤝 경기 종료 · 무승부!', '🤝 Match Over · Draw!')
+        : L(`🏆 ${snap.teams[r.winner].name} 승리!`, `🏆 ${snap.teams[r.winner].name} Wins!`);
+  }
+  const durMin = String(Math.floor((r.durationSec || 0) / 60)).padStart(2, '0');
+  const durSec = String((r.durationSec || 0) % 60).padStart(2, '0');
+  if (reasonEl) {
+    reasonEl.textContent = L(
+      `승리 사유: ${r.winReason} · 경기 시간 ${durMin}:${durSec}`,
+      `Result: ${r.winReason} · Duration ${durMin}:${durSec}`
+    );
+  }
+
+  const ps = playerState;
+  if (!ps) return;
+  const solved = ps.solved || 0;
+  const wrong = ps.wrong || 0;
+  const giveups = ps.giveups || 0;
+  const attempts = solved + wrong;
+  const accTxt = attempts > 0 ? `${Math.round((solved / attempts) * 100)}%` : '-';
+  const soldiers = ps.soldiersSpawned || 0;
+  const goldEarned = ps.goldEarned || 0;
+  const maxStreak = ps.maxStreak || 0;
+
+  const setText = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  };
+  setText('rep-solved', L(`${solved}문제`, `${solved}`));
+  setText('rep-attempts', L(`오답 ${wrong} · 포기 ${giveups}`, `Wrong ${wrong} · Skip ${giveups}`));
+  setText('rep-acc', accTxt);
+  setText('rep-streak', L(`🔥 ${maxStreak}연속`, `🔥 ${maxStreak}`));
+  setText('rep-soldiers', L(`⚔️ ${soldiers}명`, `⚔️ ${soldiers}`));
+  setText('rep-gold', L(`누적 ${goldEarned}G 획득`, `${goldEarned}G earned`));
+
+  if (rankEl) {
+    if (ps.rankInTeam && ps.teamTotalPlayers) {
+      const medal = ps.rankInTeam === 1 ? '🥇 ' : ps.rankInTeam === 2 ? '🥈 ' : ps.rankInTeam === 3 ? '🥉 ' : '🏅 ';
+      const teamName = snap.teams?.[profile?.team]?.name || L('우리 반', 'Our Team');
+      rankEl.textContent = L(
+        `${medal}${teamName} ${ps.rankInTeam}위 / ${ps.teamTotalPlayers}명`,
+        `${medal}${teamName} Rank #${ps.rankInTeam} / ${ps.teamTotalPlayers}`
+      );
+    } else {
+      rankEl.textContent = L('🏅 수고했습니다!', '🏅 Great job!');
+    }
   }
 }
 
@@ -563,7 +743,7 @@ function renderSnapshot(snap) {
     const pctA = Math.round(l.frontFrac * 100);
     document.getElementById(`lbar-${id}`).style.width = `${pctA}%`;
     const myPct = profile.team === 'A' ? pctA : 100 - pctA;
-    document.getElementById(`lpct-${id}`).textContent = `우리 진격 ${myPct}%`;
+    document.getElementById(`lpct-${id}`).textContent = L(`우리 진격 ${myPct}%`, `Push ${myPct}%`);
   }
 
   // Live Objective Bar & Team Buff/Bounty Pill for student
@@ -575,11 +755,14 @@ function renderSnapshot(snap) {
       const isBaron = obj.type === 'baron';
       objBar.classList.toggle('baron', isBaron);
       document.getElementById('stu-obj-title').textContent = isBaron
-        ? '👑 바론 내셔 쟁탈전! (정답 시 점수 획득)'
-        : '🐉 화염 드래곤 쟁탈전! (정답 시 점수 획득)';
+        ? L('👑 바론 내셔 쟁탈전! (정답 시 점수 획득)', '👑 Baron Nashor Contest! (Solve to score)')
+        : L('🐉 화염 드래곤 쟁탈전! (정답 시 점수 획득)', '🐉 Infernal Dragon Contest! (Solve to score)');
       const myScore = profile.team === 'A' ? obj.scoreA : obj.scoreB;
       const oppScore = profile.team === 'A' ? obj.scoreB : obj.scoreA;
-      document.getElementById('stu-obj-score').textContent = `우리 ${myScore} vs ${oppScore} · ${obj.remaining}s`;
+      document.getElementById('stu-obj-score').textContent = L(
+        `우리 ${myScore} vs ${oppScore} · ${obj.remaining}s`,
+        `Us ${myScore} vs ${oppScore} · ${obj.remaining}s`
+      );
       const tot = obj.scoreA + obj.scoreB;
       const pctA = tot > 0 ? Math.max(8, Math.min(92, (obj.scoreA / tot) * 100)) : 50;
       document.getElementById('stu-obj-a').style.width = `${pctA}%`;
@@ -597,13 +780,13 @@ function renderSnapshot(snap) {
       buffPill.classList.remove('hidden');
       if (myTmSnap.buffType === 'baron') {
         buffPill.classList.add('baron');
-        buffPill.textContent = `👑 바론 버프 공1.6x (${myTmSnap.buffRemaining}s)`;
+        buffPill.textContent = L(`👑 바론 버프 공1.6x (${myTmSnap.buffRemaining}s)`, `👑 Baron 1.6x ATK (${myTmSnap.buffRemaining}s)`);
       } else {
-        buffPill.textContent = `🔥 드래곤 광폭화 공1.45x (${myTmSnap.buffRemaining}s)`;
+        buffPill.textContent = L(`🔥 드래곤 광폭화 공1.45x (${myTmSnap.buffRemaining}s)`, `🔥 Dragon 1.45x ATK (${myTmSnap.buffRemaining}s)`);
       }
     } else if (myTmSnap.underdog && snap.status === 'playing') {
       buffPill.classList.remove('hidden');
-      buffPill.textContent = '🔥 역전 보너스 EXP·G +35%';
+      buffPill.textContent = L('🔥 역전 보너스 EXP·G +35%', '🔥 Comeback Bonus +35% XP/G');
     } else {
       buffPill.classList.add('hidden');
     }
@@ -614,30 +797,49 @@ function renderSnapshot(snap) {
     if (seenEvents.has(ev.id)) continue;
     seenEvents.add(ev.id);
     if (ev.type === 'obj_start') {
-      showToast(ev.objType === 'baron' ? '👑 바론 내셔 출현! 60초 쟁탈전 시작!' : '🐉 화염 드래곤 출현! 60초 쟁탈전 시작!');
+      showToast(
+        ev.objType === 'baron'
+          ? L('👑 바론 내셔 출현! 60초 쟁탈전 시작!', '👑 Baron Nashor appeared! 60s contest!')
+          : L('🐉 화염 드래곤 출현! 60초 쟁탈전 시작!', '🐉 Infernal Dragon appeared! 60s contest!')
+      );
     } else if (ev.type === 'obj_win') {
       const wName = snap.teams?.[ev.team]?.name || ev.team;
-      showToast(ev.team === profile.team ? `🏆 우리 반 ${ev.label} 처치! 버프 발동!` : `⚠️ ${wName}이(가) ${ev.label}을(를) 처치했습니다!`);
+      showToast(
+        ev.team === profile.team
+          ? L(`🏆 우리 반 ${ev.label} 처치! 버프 발동!`, `🏆 Our team slayed ${ev.label}! Buff active!`)
+          : L(`⚠️ ${wName}이(가) ${ev.label}을(를) 처치했습니다!`, `⚠️ ${wName} slayed ${ev.label}!`)
+      );
     } else if (ev.team === profile.team) {
       if (ev.type === 'army_upgrade') {
-        showToast(`⚔️ ${ev.label} 달성! (전 병력 공·방 +${ev.pct || ev.level * 12}%)`);
+        showToast(
+          L(
+            `⚔️ ${ev.label} 달성! (전 병력 공·방 +${ev.pct || ev.level * 12}%)`,
+            `⚔️ ${ev.label}! (All units ATK/DEF +${ev.pct || ev.level * 12}%)`
+          )
+        );
       } else if (ev.type === 'tower_build' || ev.type === 'tower_upgrade' || ev.type === 'base_upgrade') {
-        showToast(`🏰 자동 업그레이드 완료: ${ev.label}!`);
+        showToast(L(`🏰 자동 업그레이드 완료: ${ev.label}!`, `🏰 Auto-upgrade: ${ev.label}!`));
       } else if (ev.type === 'noise_bonus') {
-        showToast(`🤫 정숙 보너스! 지원군 +${ev.n} 출격!`);
+        showToast(L(`🤫 정숙 보너스! 지원군 +${ev.n} 출격!`, `🤫 Quiet Bonus! +${ev.n} knights deployed!`));
       }
     }
   }
 
-  // Lobby / Plan / Ended / Battle screen switching
+  // Lobby / Paused / Plan / Ended / Battle screen switching
   const lobbyEl = document.getElementById('stu-lobby');
+  const pausedEl = document.getElementById('stu-paused');
+  const endedEl = document.getElementById('stu-ended');
   const planEl = document.getElementById('stu-plan');
   const battleEl = document.getElementById('stu-battle');
 
+  const showOnly = (activeEl) => {
+    for (const el of [lobbyEl, pausedEl, endedEl, planEl, battleEl]) {
+      el?.classList.toggle('hidden', el !== activeEl);
+    }
+  };
+
   if (snap.status === 'lobby') {
-    lobbyEl?.classList.remove('hidden');
-    planEl.classList.add('hidden');
-    battleEl.classList.add('hidden');
+    showOnly(lobbyEl);
 
     const myTm = snap.teams[profile.team];
     const badgeEl = document.getElementById('stu-lobby-badge');
@@ -647,59 +849,65 @@ function renderSnapshot(snap) {
 
     if (badgeEl) {
       badgeEl.className = `stu-lobby-badge ${profile.team === 'B' ? 'team-b' : ''}`;
-      badgeEl.textContent = `${myTm.name} · ${profile.name} 입장 완료 (${myTm.players}명 대기 중)`;
+      badgeEl.textContent = L(
+        `${myTm.name} · ${profile.name} 입장 완료 (${myTm.players}명 대기 중)`,
+        `${myTm.name} · ${profile.name} Joined (${myTm.players} waiting)`
+      );
     }
     const cd = snap.autoStartRemaining || 0;
     if (cd > 0) {
-      if (titleEl) titleEl.textContent = '⚔️ 곧 전투가 시작됩니다!';
+      if (titleEl) titleEl.textContent = L('⚔️ 곧 전투가 시작됩니다!', '⚔️ Battle Starting Soon!');
       if (cdEl) {
         cdEl.classList.remove('hidden');
         cdEl.textContent = `${cd}`;
       }
-      if (msgEl) msgEl.textContent = '양 반 모두 준비완료! 카운트다운이 끝나면 문제가 시작됩니다!';
+      if (msgEl) {
+        msgEl.textContent = L(
+          '양 반 모두 준비완료! 카운트다운이 끝나면 문제가 시작됩니다!',
+          'Both classes ready! Problems appear when the countdown hits 0!'
+        );
+      }
     } else {
-      if (titleEl) titleEl.textContent = '전투 시작 대기 중...';
+      if (titleEl) titleEl.textContent = L('전투 시작 대기 중...', 'Waiting for Battle...');
       if (cdEl) cdEl.classList.add('hidden');
-      if (msgEl) msgEl.innerHTML = '선생님이 전투를 시작하면 자동으로 문제가 나타납니다.<br/>잠시만 기다려 주세요!';
+      if (msgEl) {
+        msgEl.innerHTML = L(
+          '선생님이 전투를 시작하면 자동으로 문제가 나타납니다.<br/>잠시만 기다려 주세요!',
+          'Problems will appear automatically when your teacher starts.<br/>Hang tight!'
+        );
+      }
     }
+  } else if (snap.status === 'paused') {
+    showOnly(pausedEl);
   } else if (snap.status === 'ended' && snap.result) {
-    lobbyEl?.classList.remove('hidden');
-    planEl.classList.add('hidden');
-    battleEl.classList.add('hidden');
-
-    const r = snap.result;
-    const titleEl = document.getElementById('stu-lobby-title');
-    const cdEl = document.getElementById('stu-lobby-countdown');
-    const msgEl = document.getElementById('stu-lobby-msg');
-    if (cdEl) cdEl.classList.add('hidden');
-    if (titleEl) {
-      titleEl.textContent = r.winner === 'draw' ? '🤝 경기 종료 · 무승부!' : `🏆 ${snap.teams[r.winner].name} 승리!`;
-    }
-    if (msgEl) {
-      msgEl.textContent = `승리 사유: ${r.winReason} · 수고했습니다!`;
-    }
+    showOnly(endedEl);
+    renderEndReport(snap);
   } else if (snap.status === 'plan') {
-    lobbyEl?.classList.add('hidden');
-    planEl.classList.remove('hidden');
-    battleEl.classList.add('hidden');
+    showOnly(planEl);
     const sec = snap.stageRemaining;
     document.getElementById('stu-plan-sec').textContent =
       `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
     const tm = snap.teams[profile.team];
-    document.getElementById('stu-plan-base').textContent = `우리 반 군단 Lv${tm.armyLevel ?? 0} (공·방 +${(tm.armyLevel ?? 0) * 12}%) · 성채 ${tm.baseHp}/${tm.baseMaxHp}`;
+    document.getElementById('stu-plan-base').textContent = L(
+      `우리 반 군단 Lv${tm.armyLevel ?? 0} (공·방 +${(tm.armyLevel ?? 0) * 12}%) · 성채 ${tm.baseHp}/${tm.baseMaxHp}`,
+      `Army Lv${tm.armyLevel ?? 0} (ATK/DEF +${(tm.armyLevel ?? 0) * 12}%) · Citadel ${tm.baseHp}/${tm.baseMaxHp}`
+    );
     const teamExp = tm.exp ?? 0;
     document.getElementById('stu-plan-upg').textContent = tm.nextUpgrade
-      ? `다음 전체 강화: ${tm.nextUpgrade.label} (${teamExp} / ${tm.nextUpgrade.cost} EXP)`
-      : '최대 강화 달성!';
+      ? L(
+          `다음 전체 강화: ${tm.nextUpgrade.label} (${teamExp} / ${tm.nextUpgrade.cost} EXP)`,
+          `Next Army Upgrade: ${tm.nextUpgrade.label} (${teamExp} / ${tm.nextUpgrade.cost} XP)`
+        )
+      : L('최대 강화 달성!', 'Max upgrade reached!');
     const slots = profile.team === 'A' ? [0, 1] : [3, 2];
     document.getElementById('stu-plan-lanes').innerHTML = LANE_IDS.map((id) => {
       const l = snap.lanes[id];
-      const txt = slots.map((s) => (l.towers[s].level > 0 ? `${l.towers[s].level}차` : '파괴됨')).join(' / ');
-      return `<div>• ${LANE_LABELS[id]}: 포탑 [${txt}]</div>`;
+      const txt = slots
+        .map((s) => (l.towers[s].level > 0 ? L(`${l.towers[s].level}차`, `T${l.towers[s].level}`) : L('파괴됨', 'Destroyed')))
+        .join(' / ');
+      return `<div>• ${laneLabel(id)}: ${L('포탑', 'Towers')} [${txt}]</div>`;
     }).join('');
   } else {
-    lobbyEl?.classList.add('hidden');
-    planEl.classList.add('hidden');
-    battleEl.classList.remove('hidden');
+    showOnly(battleEl);
   }
 }

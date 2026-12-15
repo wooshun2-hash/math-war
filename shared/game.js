@@ -27,6 +27,7 @@ export const TIMELINE = [
 ];
 
 export const DEFAULT_CONFIG = {
+  lang: 'ko', // 'ko' | 'en'
   noiseThreshold: 45,
   timeScale: 1.0,
   baseMaxHp: 4500,
@@ -55,12 +56,23 @@ export class Game {
   constructor(cfg = {}, rng = Math.random) {
     this.rng = rng;
     this.cfg = { ...DEFAULT_CONFIG, ...cfg };
-    if (cfg.teamNames) {
-      this.cfg.teamNames = { ...DEFAULT_CONFIG.teamNames, ...cfg.teamNames };
-    }
+    this.cfg.lang = cfg.lang === 'en' ? 'en' : 'ko';
     this.cfg.mode = cfg.mode === 'intra' ? 'intra' : 'vs';
-    this.cfg.topics = normalizeTopics(cfg.topics);
+    const defaultNames =
+      this.cfg.lang === 'en'
+        ? this.cfg.mode === 'intra'
+          ? { A: 'Blue Team', B: 'Red Team' }
+          : { A: 'Class A', B: 'Class B' }
+        : this.cfg.mode === 'intra'
+          ? { A: '블루팀', B: '레드팀' }
+          : { ...DEFAULT_CONFIG.teamNames };
+    this.cfg.teamNames = cfg.teamNames ? { ...defaultNames, ...cfg.teamNames } : defaultNames;
+    this.cfg.topics = normalizeTopics(cfg.topics, this.cfg.lang);
     this.reset();
+  }
+
+  _t(ko, en) {
+    return this.cfg.lang === 'en' ? en : ko;
   }
 
   reset() {
@@ -78,7 +90,7 @@ export class Game {
       active: false,
       round: 0,
       type: 'dragon', // 'dragon' | 'baron'
-      label: '화염 드래곤',
+      label: this._t('화염 드래곤', 'Infernal Dragon'),
       remaining: 0,
       duration: 60,
       scoreA: 0,
@@ -129,12 +141,19 @@ export class Game {
     }
 
     this.players = new Map(); // pid -> player state
+    this.topicStats = {}; // topicId -> { correct, wrong, giveup }
     this.logs = []; // recent herald logs
     this.events = []; // transient 3D visual events drained each broadcast
     this.eventSeq = (this.eventSeq || 0) + 100; // monotonic across restarts so clients never ignore new events
     this.marchSeq = (this.marchSeq || 0) + 100;
     this.result = null;
-    this._addLog('system', '전장이 준비되었습니다. 교사가 전투를 시작하면 행군이 시작됩니다.');
+    this._addLog(
+      'system',
+      this._t(
+        '전장이 준비되었습니다. 교사가 전투를 시작하면 행군이 시작됩니다.',
+        'Battlefield ready. Knights will march once the teacher starts the match.'
+      )
+    );
   }
 
   _createTeamState(team) {
@@ -193,7 +212,7 @@ export class Game {
     this.status = 'playing';
     this.stageIdx = 0;
     this.stageRemaining = TIMELINE[0].duration;
-    this._addLog('phase', '⚔️ 전투가 시작되었습니다! 성채를 함락시켜 승리하세요!');
+    this._addLog('phase', this._t('⚔️ 전투가 시작되었습니다! 성채를 함락시켜 승리하세요!', '⚔️ Battle started! Destroy the enemy citadel to win!'));
     this._pushEvent('phase_change', { stage: TIMELINE[0].id });
   }
 
@@ -201,14 +220,14 @@ export class Game {
     if (this.status === 'playing' || this.status === 'plan') {
       this.prevStatusBeforePause = this.status;
       this.status = 'paused';
-      this._addLog('system', '⏸️ 경기가 일시정지되었습니다.');
+      this._addLog('system', this._t('⏸️ 경기가 일시정지되었습니다.', '⏸️ Match paused.'));
     }
   }
 
   resume() {
     if (this.status === 'paused') {
       this.status = this.prevStatusBeforePause || 'playing';
-      this._addLog('system', '▶️ 경기가 재개되었습니다.');
+      this._addLog('system', this._t('▶️ 경기가 재개되었습니다.', '▶️ Match resumed.'));
     }
   }
 
@@ -222,7 +241,14 @@ export class Game {
     this.planCallerTeam = cleanTeam;
     this.status = 'plan';
     const tName = this.cfg.teamNames[cleanTeam];
-    this._addLog('plan', `⏱️ ${tName} 담임 선생님이 1분 작전타임을 요청했습니다! (남은 횟수 ${tm.timeoutsLeft}회)`, cleanTeam);
+    this._addLog(
+      'plan',
+      this._t(
+        `⏱️ ${tName} 담임 선생님이 1분 작전타임을 요청했습니다! (남은 횟수 ${tm.timeoutsLeft}회)`,
+        `⏱️ ${tName} called a 1-min tactical timeout! (${tm.timeoutsLeft} left)`
+      ),
+      cleanTeam
+    );
     this._pushEvent('plan_start', { manual: true, team: cleanTeam });
     return { ok: true, timeoutsLeft: tm.timeoutsLeft };
   }
@@ -232,7 +258,7 @@ export class Game {
     this.manualPlanRemaining = 0;
     this.planCallerTeam = null;
     this.status = 'playing';
-    this._addLog('phase', '⚔️ 작전타임 종료! 전투를 재개합니다.');
+    this._addLog('phase', this._t('⚔️ 작전타임 종료! 전투를 재개합니다.', '⚔️ Timeout ended! Back to battle!'));
     this._pushEvent('plan_end', {});
   }
 
@@ -298,7 +324,14 @@ export class Game {
 
     tm.ultCharges -= 1;
     const tName = this.cfg.teamNames[cleanTeam];
-    this._addLog('ult', `⚡ ${tName} 담임 궁극기 [진영 수호] 발동! 우리 진영 침입 적군 ${wiped}명 전멸!`, cleanTeam);
+    this._addLog(
+      'ult',
+      this._t(
+        `⚡ ${tName} 담임 궁극기 [진영 수호] 발동! 우리 진영 침입 적군 ${wiped}명 전멸!`,
+        `⚡ ${tName} activated [Territory Purge]! Wiped ${wiped} invading enemies!`
+      ),
+      cleanTeam
+    );
     this._pushEvent('ult_purge', { team: cleanTeam, wiped });
     return { ok: true, wiped, ultCharges: tm.ultCharges };
   }
@@ -308,7 +341,7 @@ export class Game {
     this.manualPlanRemaining = 60;
     this.planCallerTeam = null;
     this.status = 'plan';
-    this._addLog('plan', '📣 작전타임이 시작되었습니다! (60초)');
+    this._addLog('plan', this._t('📣 작전타임이 시작되었습니다! (60초)', '📣 Tactical timeout started! (60s)'));
     this._pushEvent('plan_start', { manual: true });
   }
 
@@ -341,7 +374,13 @@ export class Game {
         this._issueProblem(np, kp.tier);
       }
     }
-    this._addLog('system', '🔄 새 경기가 준비되었습니다! 대기실에서 준비완료 후 시작하세요.');
+    this._addLog(
+      'system',
+      this._t(
+        '🔄 새 경기가 준비되었습니다! 대기실에서 준비완료 후 시작하세요.',
+        '🔄 New match ready! Click Ready in the lobby to begin.'
+      )
+    );
   }
 
   updateConfig(partial = {}) {
@@ -362,7 +401,10 @@ export class Game {
         tm.baseHp = Math.min(tm.baseMaxHp, Math.round(tm.baseMaxHp * ratio));
       }
       if (oldMax !== newMax) {
-        this._addLog('system', `⚙️ 성채 기본 체력이 ${newMax}로 조정되었습니다.`);
+        this._addLog(
+          'system',
+          this._t(`⚙️ 성채 기본 체력이 ${newMax}로 조정되었습니다.`, `⚙️ Citadel base HP set to ${newMax}.`)
+        );
       }
     }
   }
@@ -383,6 +425,7 @@ export class Game {
         maxStreak: 0,
         solved: 0,
         wrong: 0,
+        giveups: 0,
         gold: 0,
         goldEarned: 0,
         atkLevel: 0,
@@ -392,6 +435,9 @@ export class Game {
         lastTemplateId: null,
         problem: null,
         problemIssuedAt: 0,
+        problemsByTier: { easy: null, mid: null, hard: null },
+        problemIssuedByTier: { easy: 0, mid: 0, hard: 0 },
+        topicStats: {},
         cooldownUntil: 0,
       };
       this.players.set(pid, p);
@@ -423,16 +469,45 @@ export class Game {
     if (!TIER_REWARDS[tier]) return null;
     if (p.tier !== tier) {
       p.tier = tier;
-      this._issueProblem(p, tier);
+      const cached = p.problemsByTier?.[tier];
+      const issuedAt = p.problemIssuedByTier?.[tier] ?? 0;
+      const isFresh = cached && (this.elapsed - issuedAt < this.cfg.problemTimeoutSec);
+      if (isFresh) {
+        p.problem = cached;
+        p.problemIssuedAt = issuedAt;
+      } else {
+        this._issueProblem(p, tier);
+      }
     }
     return this.getPlayerState(pid);
   }
 
   _issueProblem(p, tier) {
-    const prob = generateProblem(tier, p.lastTemplateId, this.rng, this.cfg.topics);
-    p.problem = prob;
+    const prob = generateProblem(tier, p.lastTemplateId, this.rng, this.cfg.topics, this.cfg.lang);
+    if (!p.problemsByTier) p.problemsByTier = { easy: null, mid: null, hard: null };
+    if (!p.problemIssuedByTier) p.problemIssuedByTier = { easy: 0, mid: 0, hard: 0 };
+    p.problemsByTier[tier] = prob;
+    p.problemIssuedByTier[tier] = this.elapsed;
+    if (p.tier === tier || !p.problem) {
+      p.problem = prob;
+      p.problemIssuedAt = this.elapsed;
+    }
     p.lastTemplateId = prob.templateId;
-    p.problemIssuedAt = this.elapsed;
+  }
+
+  _recordTopicStat(p, topicId, field) {
+    if (!topicId) return;
+    if (!this.topicStats[topicId]) {
+      this.topicStats[topicId] = { correct: 0, wrong: 0, giveup: 0 };
+    }
+    this.topicStats[topicId][field] += 1;
+    if (p) {
+      if (!p.topicStats) p.topicStats = {};
+      if (!p.topicStats[topicId]) {
+        p.topicStats[topicId] = { correct: 0, wrong: 0, giveup: 0 };
+      }
+      p.topicStats[topicId][field] += 1;
+    }
   }
 
   submitAnswer(pid, rawAnswer, laneId = 'mid') {
@@ -452,10 +527,12 @@ export class Game {
 
     const chosenLane = LANE_IDS.includes(laneId) ? laneId : 'mid';
     const isCorrect = checkAnswer(rawAnswer, p.problem.answer);
+    const topicId = p.problem.topic;
 
     if (!isCorrect) {
       p.wrong += 1;
       p.streak = 0;
+      this._recordTopicStat(p, topicId, 'wrong');
       const cd = Math.max(1.0, this.cfg.wrongCooldownSec - p.spdLevel * 0.2);
       p.cooldownUntil = this.elapsed + cd;
       const tm = this.teams[p.team];
@@ -475,6 +552,7 @@ export class Game {
     // Correct!
     p.solved += 1;
     p.streak += 1;
+    this._recordTopicStat(p, topicId, 'correct');
     if (p.streak > p.maxStreak) p.maxStreak = p.streak;
 
     const reward = TIER_REWARDS[p.tier] || TIER_REWARDS.easy;
@@ -522,7 +600,14 @@ export class Game {
 
     if (heroTriggered) {
       const tName = this.cfg.teamNames[p.team];
-      this._addLog('hero', `✨ ${tName} [${p.name}] ${p.streak}연속 정답! 황금 정예 기사 출격!`, p.team);
+      this._addLog(
+        'hero',
+        this._t(
+          `✨ ${tName} [${p.name}] ${p.streak}연속 정답! 황금 정예 기사 출격!`,
+          `✨ ${tName} [${p.name}] ${p.streak}-streak! Golden Elite Knight deployed!`
+        ),
+        p.team
+      );
       this._pushEvent('hero_summon', {
         team: p.team,
         name: p.name,
@@ -560,6 +645,10 @@ export class Game {
       return { ok: false, reason: 'not_playing', state: this.getPlayerState(pid) };
     }
     p.streak = 0;
+    p.giveups = (p.giveups || 0) + 1;
+    if (p.problem?.topic) {
+      this._recordTopicStat(p, p.problem.topic, 'giveup');
+    }
     p.cooldownUntil = Math.max(p.cooldownUntil, this.elapsed + 1.5);
     const tm = this.teams[p.team];
     tm.baseHp = Math.max(0, tm.baseHp - 2);
@@ -586,7 +675,14 @@ export class Game {
     tm.baseHp = Math.min(tm.baseMaxHp, tm.baseHp + POTION_HEAL);
     const healed = Math.round(tm.baseHp - before);
     const tName = this.cfg.teamNames[p.team];
-    this._addLog('upgrade', `🧪 ${tName} ${p.name} 학생이 성채 회복 포션 사용! (+${healed} HP)`, p.team);
+    this._addLog(
+      'upgrade',
+      this._t(
+        `🧪 ${tName} ${p.name} 학생이 성채 회복 포션 사용! (+${healed} HP)`,
+        `🧪 ${tName} ${p.name} used Citadel Heal Potion! (+${healed} HP)`
+      ),
+      p.team
+    );
     this._pushEvent('potion_heal', { team: p.team, healed, name: p.name });
     return { ok: true, healed, state: this.getPlayerState(pid) };
   }
@@ -697,16 +793,24 @@ export class Game {
     const tName = this.cfg.teamNames[cleanTeam];
     this._addLog(
       'system',
-      next ? `✅ ${tName} 담임 선생님이 준비 완료했습니다!` : `⏳ ${tName} 준비 완료가 취소되었습니다.`,
+      next
+        ? this._t(`✅ ${tName} 담임 선생님이 준비 완료했습니다!`, `✅ ${tName} is ready!`)
+        : this._t(`⏳ ${tName} 준비 완료가 취소되었습니다.`, `⏳ ${tName} canceled ready.`),
       cleanTeam
     );
 
     if (this.teams.A.ready && this.teams.B.ready) {
       this.autoStartRemaining = 5;
-      this._addLog('system', '⚔️ 양 반 모두 준비완료! 5초 뒤 전투가 자동 시작됩니다!');
+      this._addLog(
+        'system',
+        this._t('⚔️ 양 반 모두 준비완료! 5초 뒤 전투가 자동 시작됩니다!', '⚔️ Both classes ready! Battle starts in 5s!')
+      );
     } else if (this.autoStartRemaining > 0) {
       this.autoStartRemaining = 0;
-      this._addLog('system', '⏸️ 준비 취소로 자동 시작 카운트다운이 중단되었습니다.');
+      this._addLog(
+        'system',
+        this._t('⏸️ 준비 취소로 자동 시작 카운트다운이 중단되었습니다.', '⏸️ Auto-start countdown canceled.')
+      );
     }
   }
 
@@ -767,7 +871,7 @@ export class Game {
         const isBaron = obj.round % 2 === 0;
         obj.active = true;
         obj.type = isBaron ? 'baron' : 'dragon';
-        obj.label = isBaron ? '바론 내셔' : '화염 드래곤';
+        obj.label = isBaron ? this._t('바론 내셔', 'Baron Nashor') : this._t('화염 드래곤', 'Infernal Dragon');
         obj.duration = 60;
         obj.remaining = 60;
         obj.scoreA = 0;
@@ -776,8 +880,14 @@ export class Game {
         this._addLog(
           'objective',
           isBaron
-            ? `👑 [바론 내셔 출현!] 60초 동안 더 많은 점수를 얻은 반에게 바론 버프 + 정예 기사 2기!`
-            : `🐉 [화염 드래곤 출현!] 60초 동안 더 많은 점수를 얻은 반에게 광폭화 + 정예 기사 출격!`
+            ? this._t(
+                '👑 [바론 내셔 출현!] 60초 동안 더 많은 점수를 얻은 반에게 바론 버프 + 정예 기사 2기!',
+                '👑 [Baron Nashor!] Score higher in 60s for Baron Buff + 2 Elite Knights!'
+              )
+            : this._t(
+                '🐉 [화염 드래곤 출현!] 60초 동안 더 많은 점수를 얻은 반에게 광폭화 + 정예 기사 출격!',
+                '🐉 [Infernal Dragon!] Score higher in 60s for Fury Buff + Elite Knight!'
+              )
         );
         this._pushEvent('obj_start', {
           round: obj.round,
@@ -817,8 +927,14 @@ export class Game {
         this._addLog(
           'objective',
           isBaron
-            ? `👑 ${wName} 바론 내셔 처치! (${obj.scoreA}:${obj.scoreB}) 공 1.6배 · 이속 1.25배 + 거대 정예 기사 2기 출격!`
-            : `🔥 ${wName} 화염 드래곤 처치! (${obj.scoreA}:${obj.scoreB}) 40초 광폭화(공 1.45배) + 거대 정예 기사 출격!`,
+            ? this._t(
+                `👑 ${wName} 바론 내셔 처치! (${obj.scoreA}:${obj.scoreB}) 공 1.6배 · 이속 1.25배 + 거대 정예 기사 2기 출격!`,
+                `👑 ${wName} slayed Baron Nashor! (${obj.scoreA}:${obj.scoreB}) 1.6x ATK · 1.25x SPD + 2 Elite Knights!`
+              )
+            : this._t(
+                `🔥 ${wName} 화염 드래곤 처치! (${obj.scoreA}:${obj.scoreB}) 40초 광폭화(공 1.45배) + 거대 정예 기사 출격!`,
+                `🔥 ${wName} slayed Infernal Dragon! (${obj.scoreA}:${obj.scoreB}) 40s Fury (1.45x ATK) + Elite Knight!`
+              ),
           winner
         );
         this._pushEvent('obj_win', {
@@ -831,7 +947,13 @@ export class Game {
           elites: eliteCount,
         });
       } else {
-        this._addLog('objective', `⚖️ ${obj.label} 쟁탈전 무승부! (${obj.scoreA}:${obj.scoreB}) 오브젝트가 사라졌습니다.`);
+        this._addLog(
+          'objective',
+          this._t(
+            `⚖️ ${obj.label} 쟁탈전 무승부! (${obj.scoreA}:${obj.scoreB}) 오브젝트가 사라졌습니다.`,
+            `⚖️ ${obj.label} contest tied! (${obj.scoreA}:${obj.scoreB}) Objective vanished.`
+          )
+        );
         this._pushEvent('obj_draw', { objType: obj.type, label: obj.label });
       }
     }
@@ -845,7 +967,7 @@ export class Game {
       kind: 'army_upgrade',
       targetLevel: nextLv,
       cost,
-      label: `병력 전체 강화 Lv${nextLv}`,
+      label: this._t(`병력 전체 강화 Lv${nextLv}`, `Army Upgrade Lv${nextLv}`),
     };
   }
 
@@ -861,7 +983,14 @@ export class Game {
       tm.baseLevel = Math.min(3, Math.floor(tm.armyLevel / 3));
       const tName = this.cfg.teamNames[team];
       const pct = tm.armyLevel * 12;
-      this._addLog('upgrade', `⚔️ ${tName} 병력 전체 강화 Lv${tm.armyLevel} 달성! (전 병력 공·방 +${pct}%)`, team);
+      this._addLog(
+        'upgrade',
+        this._t(
+          `⚔️ ${tName} 병력 전체 강화 Lv${tm.armyLevel} 달성! (전 병력 공·방 +${pct}%)`,
+          `⚔️ ${tName} reached Army Lv${tm.armyLevel}! (All units ATK/DEF +${pct}%)`
+        ),
+        team
+      );
       this._pushEvent('army_upgrade', {
         team,
         level: tm.armyLevel,
@@ -872,6 +1001,9 @@ export class Game {
   }
 
   _laneKo(laneId) {
+    if (this.cfg.lang === 'en') {
+      return laneId === 'top' ? 'Top' : laneId === 'mid' ? 'Mid' : 'Bot';
+    }
     return laneId === 'top' ? '상단' : laneId === 'mid' ? '중앙' : '하단';
   }
 
@@ -928,7 +1060,14 @@ export class Game {
           tm.noiseBonuses += 1;
           const laneId = this._mostThreatenedLane(team);
           this._spawnMarching(team, laneId, this.cfg.noiseBonusSoldiers, 0, 'noise');
-          this._addLog('noise', `🤫 ${this.cfg.teamNames[team]} 정숙 보너스! ${this._laneKo(laneId)}으로 지원군 +${this.cfg.noiseBonusSoldiers}`, team);
+          this._addLog(
+            'noise',
+            this._t(
+              `🤫 ${this.cfg.teamNames[team]} 정숙 보너스! ${this._laneKo(laneId)}으로 지원군 +${this.cfg.noiseBonusSoldiers}`,
+              `🤫 ${this.cfg.teamNames[team]} Quiet Bonus! +${this.cfg.noiseBonusSoldiers} knights to ${this._laneKo(laneId)}`
+            ),
+            team
+          );
           this._pushEvent('noise_bonus', { team, lane: laneId, n: this.cfg.noiseBonusSoldiers });
         }
       } else {
@@ -1138,15 +1277,22 @@ export class Game {
   }
 
   _destroyTower(lane, tw, decayed = false) {
-    const tierLabel = tw.slot === 0 || tw.slot === 3 ? '2차 포탑' : '1차 포탑';
+    const isInner = tw.slot === 0 || tw.slot === 3;
+    const tierLabel = isInner ? this._t('2차 포탑', 'Inner Tower') : this._t('1차 포탑', 'Outer Tower');
     tw.hp = 0;
     tw.level = 0;
     tw.destroyed = true;
     tw.shooting = false;
     const ownerName = this.cfg.teamNames[tw.team];
     const msg = decayed
-      ? `🏚️ ${ownerName} ${this._laneKo(lane.id)} ${tierLabel}이 노후화되어 붕괴했습니다!`
-      : `💥 ${ownerName} ${this._laneKo(lane.id)} ${tierLabel}이 파괴되었습니다!`;
+      ? this._t(
+          `🏚️ ${ownerName} ${this._laneKo(lane.id)} ${tierLabel}이 노후화되어 붕괴했습니다!`,
+          `🏚️ ${ownerName}'s ${this._laneKo(lane.id)} ${tierLabel} crumbled from decay!`
+        )
+      : this._t(
+          `💥 ${ownerName} ${this._laneKo(lane.id)} ${tierLabel}이 파괴되었습니다!`,
+          `💥 ${ownerName}'s ${this._laneKo(lane.id)} ${tierLabel} was destroyed!`
+        );
     this._addLog('destroy', msg, tw.team);
     this._pushEvent('tower_destroy', { team: tw.team, lane: lane.id, slot: tw.slot });
   }
@@ -1160,7 +1306,7 @@ export class Game {
     const next = TIMELINE[this.stageIdx];
     this.stageRemaining = next.duration;
     this.status = next.type === 'plan' ? 'plan' : 'playing';
-    this._addLog(next.type === 'plan' ? 'plan' : 'phase', `🎺 ${next.label} 시작!`);
+    this._addLog(next.type === 'plan' ? 'plan' : 'phase', `🎺 ${next.label}`);
     this._pushEvent(next.type === 'plan' ? 'plan_start' : 'phase_change', {
       stage: next.id,
       label: next.label,
@@ -1181,23 +1327,23 @@ export class Game {
     const territoryB = 1 - territoryA;
 
     let winner = 'draw';
-    let winReason = '무승부';
+    let winReason = this._t('무승부', 'Draw');
 
     if (this.teams.A.baseHp <= 0 && this.teams.B.baseHp > 0) {
       winner = 'B';
-      winReason = '성채 함락';
+      winReason = this._t('성채 함락', 'Citadel Destroyed');
     } else if (this.teams.B.baseHp <= 0 && this.teams.A.baseHp > 0) {
       winner = 'A';
-      winReason = '성채 함락';
+      winReason = this._t('성채 함락', 'Citadel Destroyed');
     } else if (Math.abs(ratioA - ratioB) >= 0.03) {
       winner = ratioA > ratioB ? 'A' : 'B';
-      winReason = '성채 체력 우세';
+      winReason = this._t('성채 체력 우세', 'Citadel HP Lead');
     } else if (Math.abs(territoryA - territoryB) >= 0.005) {
       winner = territoryA > territoryB ? 'A' : 'B';
-      winReason = '점령 영역 우세';
+      winReason = this._t('점령 영역 우세', 'Territory Lead');
     } else if (this.teams.A.totalSolved !== this.teams.B.totalSolved) {
       winner = this.teams.A.totalSolved > this.teams.B.totalSolved ? 'A' : 'B';
-      winReason = '정답 수 우세';
+      winReason = this._t('정답 수 우세', 'Problems Solved Lead');
     }
 
     const rankTeam = (team) =>
@@ -1232,8 +1378,11 @@ export class Game {
 
     const msg =
       winner === 'draw'
-        ? '🏁 경기 종료! 무승부입니다!'
-        : `🏆 경기 종료! ${this.cfg.teamNames[winner]} 승리! (${winReason})`;
+        ? this._t('🏁 경기 종료! 무승부입니다!', '🏁 Match Over! It is a Draw!')
+        : this._t(
+            `🏆 경기 종료! ${this.cfg.teamNames[winner]} 승리! (${winReason})`,
+            `🏆 Match Over! ${this.cfg.teamNames[winner]} Wins! (${winReason})`
+          );
     this._addLog('end', msg, winner === 'draw' ? null : winner);
     this._pushEvent('match_end', { winner, winReason });
   }
@@ -1245,13 +1394,31 @@ export class Game {
     const problemElapsed = this.elapsed - p.problemIssuedAt;
     const problemRemaining = Math.max(0, this.cfg.problemTimeoutSec - problemElapsed);
     const cooldownRemaining = Math.max(0, p.cooldownUntil - this.elapsed);
+
+    let rankInTeam = null;
+    let teamTotalPlayers = null;
+    if (this.status === 'ended') {
+      const teammates = [...this.players.values()]
+        .filter((m) => m.team === p.team)
+        .sort((a, b) => b.soldiersSpawned - a.soldiersSpawned || b.solved - a.solved);
+      teamTotalPlayers = teammates.length;
+      const idx = teammates.findIndex((m) => m.pid === p.pid);
+      rankInTeam = idx >= 0 ? idx + 1 : null;
+    }
+
     return {
       pid: p.pid,
       team: p.team,
       name: p.name,
       tier: p.tier,
       streak: p.streak,
+      maxStreak: p.maxStreak || 0,
       solved: p.solved,
+      wrong: p.wrong || 0,
+      giveups: p.giveups || 0,
+      soldiersSpawned: Math.round(p.soldiersSpawned || 0),
+      rankInTeam,
+      teamTotalPlayers,
       gold: Math.round(p.gold),
       goldEarned: Math.round(p.goldEarned),
       atkLevel: p.atkLevel,
@@ -1277,6 +1444,54 @@ export class Game {
               answerType: p.problem.answerType || 'number',
             }
           : null,
+    };
+  }
+
+  getTeacherReport() {
+    const players = [...this.players.values()]
+      .sort((a, b) => {
+        if (a.team !== b.team) return a.team === 'A' ? -1 : 1;
+        return b.soldiersSpawned - a.soldiersSpawned || b.solved - a.solved || a.name.localeCompare(b.name, 'ko');
+      })
+      .map((p) => {
+        const attempts = (p.solved || 0) + (p.wrong || 0);
+        const accuracy = attempts > 0 ? Math.round((p.solved / attempts) * 100) : null;
+        return {
+          pid: p.pid,
+          team: p.team,
+          name: p.name,
+          connected: Boolean(p.connected),
+          tier: p.tier,
+          solved: p.solved || 0,
+          wrong: p.wrong || 0,
+          giveups: p.giveups || 0,
+          accuracy,
+          streak: p.streak || 0,
+          maxStreak: p.maxStreak || 0,
+          soldiersSpawned: Math.round(p.soldiersSpawned || 0),
+          gold: Math.round(p.gold || 0),
+          goldEarned: Math.round(p.goldEarned || 0),
+          atkLevel: p.atkLevel || 0,
+          spdLevel: p.spdLevel || 0,
+          defLevel: p.defLevel || 0,
+        };
+      });
+
+    const topicStats = {};
+    for (const [tid, st] of Object.entries(this.topicStats || {})) {
+      topicStats[tid] = {
+        correct: st.correct || 0,
+        wrong: st.wrong || 0,
+        giveup: st.giveup || 0,
+      };
+    }
+
+    return {
+      status: this.status,
+      elapsed: Math.round(this.elapsed),
+      teamNames: { ...this.cfg.teamNames },
+      players,
+      topicStats,
     };
   }
 
@@ -1364,6 +1579,7 @@ export class Game {
 
     return {
       status: this.status,
+      lang: this.cfg.lang,
       mode: this.cfg.mode,
       autoStartRemaining: this.status === 'lobby' && this.autoStartRemaining > 0 ? Math.ceil(this.autoStartRemaining) : 0,
       planCallerTeam: this.planCallerTeam || null,
@@ -1372,9 +1588,9 @@ export class Game {
       stageLabel:
         this.status === 'plan'
           ? this.planCallerTeam
-            ? `${this.cfg.teamNames[this.planCallerTeam]} 작전타임`
-            : '작전타임'
-          : stage.label,
+            ? this._t(`${this.cfg.teamNames[this.planCallerTeam]} 작전타임`, `${this.cfg.teamNames[this.planCallerTeam]} Timeout`)
+            : this._t('작전타임', 'Tactical Timeout')
+          : this._t(stage.label, 'Battle in Progress (30m)'),
       stageRemaining:
         this.status === 'plan'
           ? Math.max(0, Math.ceil(this.manualPlanRemaining))

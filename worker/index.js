@@ -39,12 +39,13 @@ export default {
         body = {};
       }
       const key = randomTeacherKey();
+      const lang = body.lang === 'en' ? 'en' : 'ko';
       const mode = body.mode === 'intra' ? 'intra' : 'vs';
-      const defaultA = mode === 'intra' ? '블루팀' : '5반';
-      const defaultB = mode === 'intra' ? '레드팀' : '6반';
+      const defaultA = lang === 'en' ? (mode === 'intra' ? 'Blue Team' : 'Class A') : (mode === 'intra' ? '블루팀' : '5반');
+      const defaultB = lang === 'en' ? (mode === 'intra' ? 'Red Team' : 'Class B') : (mode === 'intra' ? '레드팀' : '6반');
       const teamA = String(body.teamA || defaultA).slice(0, 12);
       const teamB = String(body.teamB || defaultB).slice(0, 12);
-      const topics = normalizeTopics(body.topics);
+      const topics = normalizeTopics(body.topics, lang);
 
       for (let attempt = 0; attempt < 8; attempt++) {
         const code = randomCode6();
@@ -53,16 +54,16 @@ export default {
         const res = await stub.fetch('https://room/init', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ code, key, mode, teamA, teamB, topics }),
+          body: JSON.stringify({ code, key, lang, mode, teamA, teamB, topics }),
         });
         if (res.status === 200) {
-          return jsonResponse({ code, key, mode, teamA, teamB, topics }, 200);
+          return jsonResponse({ code, key, lang, mode, teamA, teamB, topics }, 200);
         }
         if (res.status !== 409) {
           return res;
         }
       }
-      return jsonResponse({ error: '방 코드 생성에 실패했습니다. 다시 시도하세요.' }, 503);
+      return jsonResponse({ error: lang === 'en' ? 'Failed to create room code. Please try again.' : '방 코드 생성에 실패했습니다. 다시 시도하세요.' }, 503);
     }
 
     // GET /api/room?code= -> room existence, team names, status
@@ -87,8 +88,19 @@ export default {
       return stub.fetch(request);
     }
 
-    // Serve static assets built by Vite
+    // Serve static assets built by Vite (including /en/ bilingual routes)
     if (env.ASSETS) {
+      if (pathname === '/en' || pathname === '/en/' || pathname === '/en/index.html') {
+        const resp = await env.ASSETS.fetch(new Request(new URL('/index.html', url), request));
+        const html = (await resp.text()).replace('<html lang="ko">', '<html lang="en">');
+        return new Response(html, { status: resp.status, headers: resp.headers });
+      }
+      if (/^\/en\/(teacher|play|display)\.html$/.test(pathname)) {
+        const target = pathname.replace(/^\/en/, '');
+        const resp = await env.ASSETS.fetch(new Request(new URL(target, url), request));
+        const html = (await resp.text()).replace('<html lang="ko">', '<html lang="en">');
+        return new Response(html, { status: resp.status, headers: resp.headers });
+      }
       if (pathname === '/') {
         return env.ASSETS.fetch(new Request(new URL('/index.html', url), request));
       }
@@ -124,6 +136,7 @@ export class MatchRoom {
         team_a TEXT NOT NULL,
         team_b TEXT NOT NULL,
         mode TEXT DEFAULT 'vs',
+        lang TEXT DEFAULT 'ko',
         topics_json TEXT,
         created_at INTEGER NOT NULL
       )
@@ -138,12 +151,18 @@ export class MatchRoom {
     } catch {
       // column already exists
     }
+    try {
+      this.sql.exec("ALTER TABLE room_meta ADD COLUMN lang TEXT DEFAULT 'ko'");
+    } catch {
+      // column already exists
+    }
   }
 
   _loadMeta() {
-    const rows = this.sql.exec('SELECT code, teacher_key, team_a, team_b, mode, topics_json, created_at FROM room_meta WHERE id = 1').toArray();
+    const rows = this.sql.exec('SELECT code, teacher_key, team_a, team_b, mode, lang, topics_json, created_at FROM room_meta WHERE id = 1').toArray();
     if (rows.length > 0) {
       const r = rows[0];
+      const lang = r.lang === 'en' ? 'en' : 'ko';
       let parsedTopics = null;
       if (r.topics_json) {
         try {
@@ -155,14 +174,16 @@ export class MatchRoom {
       this.meta = {
         code: r.code,
         key: r.teacher_key,
+        lang,
         mode: r.mode === 'intra' ? 'intra' : 'vs',
         teamA: r.team_a,
         teamB: r.team_b,
-        topics: normalizeTopics(parsedTopics),
+        topics: normalizeTopics(parsedTopics, lang),
         createdAt: r.created_at,
       };
       if (!this.game) {
         this.game = new Game({
+          lang: this.meta.lang,
           mode: this.meta.mode,
           teamNames: { A: this.meta.teamA, B: this.meta.teamB },
           topics: this.meta.topics,
@@ -205,10 +226,11 @@ export class MatchRoom {
       this.game.tick(dt);
       this.tickCount++;
 
-      // If auto-start just transitioned lobby -> playing, immediately push player problems & snapshot
-      if (prevStatus === 'lobby' && this.game.status === 'playing') {
+      // If status just transitioned (e.g. lobby -> playing or playing -> ended), immediately push states
+      if (prevStatus !== this.game.status && (this.game.status === 'playing' || this.game.status === 'ended')) {
         this._broadcastSnapshot();
         this._sendAllPlayerStates();
+        this._sendTeacherReport();
         return;
       }
 
@@ -217,9 +239,10 @@ export class MatchRoom {
         this._broadcastSnapshot();
       }
 
-      // Send personal state to players every 1s (every 10 ticks)
+      // Send personal state to players & detailed report to teachers every 1s (every 10 ticks)
       if (this.tickCount % 10 === 0) {
         this._sendAllPlayerStates();
+        this._sendTeacherReport();
       }
     } catch (err) {
       console.error('MatchRoom _onTick error:', err);
@@ -258,6 +281,50 @@ export class MatchRoom {
     }
   }
 
+  _sendTeacherReport() {
+    if (!this.game) return;
+    let payload = null;
+    for (const [ws, info] of this.clients) {
+      if (info.role === 'teacher') {
+        if (!payload) {
+          payload = JSON.stringify({
+            type: 'teacher_report',
+            data: this.game.getTeacherReport(),
+          });
+        }
+        try {
+          ws.send(payload);
+        } catch {
+          this._dropClient(ws);
+        }
+      }
+    }
+  }
+
+  _kickPlayer(pid, reason = '선생님이 방에서 내보냈습니다.') {
+    if (!this.game || !pid) return false;
+    const kicked = this.game.kickPlayer(pid);
+    if (!kicked) return false;
+    for (const [cWs, cInfo] of this.clients) {
+      if (cInfo.role === 'player' && cInfo.pid === pid) {
+        try {
+          cWs.send(JSON.stringify({ type: 'kicked', reason }));
+        } catch {
+          // ignore
+        }
+        this.clients.delete(cWs);
+        try {
+          cWs.close(4001, 'kicked');
+        } catch {
+          // ignore
+        }
+      }
+    }
+    this._broadcastSnapshot();
+    this._sendTeacherReport();
+    return true;
+  }
+
   _dropClient(ws) {
     const info = this.clients.get(ws);
     if (!info) return;
@@ -274,6 +341,7 @@ export class MatchRoom {
       if (!stillHere) {
         this.game.leavePlayer(info.pid);
         this._broadcastSnapshot();
+        this._sendTeacherReport();
       }
     }
     try {
@@ -294,15 +362,19 @@ export class MatchRoom {
       }
       const body = await request.json();
       const now = Date.now();
+      const lang = body.lang === 'en' ? 'en' : 'ko';
       const mode = body.mode === 'intra' ? 'intra' : 'vs';
-      const topics = normalizeTopics(body.topics);
+      const defaultA = lang === 'en' ? (mode === 'intra' ? 'Blue Team' : 'Class A') : (mode === 'intra' ? '블루팀' : '5반');
+      const defaultB = lang === 'en' ? (mode === 'intra' ? 'Red Team' : 'Class B') : (mode === 'intra' ? '레드팀' : '6반');
+      const topics = normalizeTopics(body.topics, lang);
       this.sql.exec(
-        'INSERT INTO room_meta (id, code, teacher_key, team_a, team_b, mode, topics_json, created_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO room_meta (id, code, teacher_key, team_a, team_b, mode, lang, topics_json, created_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)',
         body.code,
         body.key,
-        body.teamA || (mode === 'intra' ? '블루팀' : '5반'),
-        body.teamB || (mode === 'intra' ? '레드팀' : '6반'),
+        body.teamA || defaultA,
+        body.teamB || defaultB,
         mode,
+        lang,
         JSON.stringify(topics),
         now
       );
@@ -318,6 +390,7 @@ export class MatchRoom {
       return jsonResponse({
         exists: true,
         code: this.meta.code,
+        lang: this.meta.lang,
         mode: this.meta.mode,
         teamA: this.meta.teamA,
         teamB: this.meta.teamB,
@@ -363,8 +436,12 @@ export class MatchRoom {
       // Send immediate initial state (and notify waiting rooms immediately on student join)
       if (role === 'player') {
         this._broadcastSnapshot();
+        this._sendTeacherReport();
       } else {
         this._safeSend(server, { type: 'snapshot', data: this.game.getSnapshot([]) });
+        if (role === 'teacher') {
+          this._safeSend(server, { type: 'teacher_report', data: this.game.getTeacherReport() });
+        }
       }
       if (role === 'player') {
         const ps = this.game.getPlayerState(info.pid);
@@ -440,6 +517,7 @@ export class MatchRoom {
         this.game.restartMatch();
         this._broadcastSnapshot();
         this._sendAllPlayerStates();
+        this._sendTeacherReport();
       } else if (msg.type === 'toggle_pause') {
         if (this.game.status === 'playing') {
           this.game.pause();
@@ -465,27 +543,12 @@ export class MatchRoom {
           this.game.start();
           this._broadcastSnapshot();
           this._sendAllPlayerStates();
+          this._sendTeacherReport();
         }
       } else if (msg.type === 'kick' && typeof msg.pid === 'string') {
         const target = this.game.players.get(msg.pid);
         if (target && (this.game.cfg.mode === 'intra' || target.team === info.team)) {
-          this.game.kickPlayer(msg.pid);
-          for (const [cWs, cInfo] of this.clients) {
-            if (cInfo.role === 'player' && cInfo.pid === msg.pid) {
-              try {
-                cWs.send(JSON.stringify({ type: 'kicked', reason: '선생님이 대기실에서 내보냈습니다.' }));
-              } catch {
-                // ignore
-              }
-              this.clients.delete(cWs);
-              try {
-                cWs.close(4001, 'kicked');
-              } catch {
-                // ignore
-              }
-            }
-          }
-          this._broadcastSnapshot();
+          this._kickPlayer(msg.pid, '선생님이 대기실에서 내보냈습니다.');
         }
       } else if (msg.type === 'ultimate') {
         const res = this.game.useUltimate(info.team);
@@ -519,15 +582,24 @@ export class MatchRoom {
             break;
           case 'end':
             this.game.endMatch('teacher');
+            this._sendAllPlayerStates();
             break;
           case 'cfg':
             this.game.updateConfig(msg.cfg || {});
             break;
           case 'reset':
             this.game.reset();
+            this._sendAllPlayerStates();
+            break;
+          case 'kick':
+            if (typeof msg.pid === 'string') {
+              this._kickPlayer(msg.pid, '선생님이 방에서 내보냈습니다.');
+              return;
+            }
             break;
         }
         this._broadcastSnapshot();
+        this._sendTeacherReport();
       }
     }
   }

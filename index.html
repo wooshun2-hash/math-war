@@ -48,10 +48,24 @@
       gap: 6px;
     }
     .nav-btn small { font-size: 12px; font-weight: 500; opacity: 0.82; }
+    .top-util {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px; font-size: 12.5px;
+    }
+    .util-link {
+      color: var(--gold-bright); text-decoration: none; font-weight: 700;
+      padding: 5px 11px; border-radius: 999px;
+      border: 1px solid rgba(200, 155, 60, 0.38); background: rgba(10, 14, 22, 0.72);
+    }
+    .util-link:hover { border-color: var(--gold-accent); color: #fff; }
   </style>
 </head>
 <body>
   <main class="hero mw-panel">
+    <div class="top-util">
+      <a id="hub-link" class="util-link" href="https://chubbyedu.com/" target="_blank" rel="noopener">← ChubbyEdu 허브</a>
+      <a id="lang-switch" class="util-link" href="/en/">🌐 English</a>
+    </div>
     <div style="display:flex;justify-content:center;margin-bottom:12px;">
       <svg viewBox="0 0 64 64" width="60" height="60" fill="none">
         <circle cx="32" cy="32" r="29" fill="#131a27" stroke="#f3c869" stroke-width="2.4"/>
@@ -60,23 +74,46 @@
       </svg>
     </div>
     <div class="eyebrow">REAL-TIME 3D CLASSROOM STRATEGY</div>
-    <h1 class="mw-title">반대항 수학전쟁</h1>
+    <h1 id="hero-title" class="mw-title">반대항 수학전쟁</h1>
     <div class="mw-divider">✦</div>
-    <p>초등학교 6학년 두 반이 수학 문제를 풀어 기사단을 출격시키고,<br/>실시간 3D 전장에서 성채를 수호하는 40분 대항전 웹앱입니다.</p>
+    <p id="hero-desc">초등학교 3~6학년 두 반이 수학 문제를 풀어 기사단을 출격시키고,<br/>실시간 3D 전장에서 성채를 수호하는 30분 대항전 웹앱입니다.</p>
     <div class="cards">
-      <a class="mw-btn mw-btn-gold nav-btn" href="/teacher.html">
-        <span>교사 컨트롤</span>
-        <small>방 생성 · 경기 지휘 · 설정</small>
+      <a id="btn-teacher" class="mw-btn mw-btn-gold nav-btn" href="/teacher.html">
+        <span id="btn-teacher-t">교사 컨트롤</span>
+        <small id="btn-teacher-s">방 생성 · 경기 지휘 · 설정</small>
       </a>
-      <a class="mw-btn mw-btn-blue nav-btn" href="/play.html">
-        <span>학생 입장</span>
-        <small>문제 풀이 · 병사 출격</small>
+      <a id="btn-play" class="mw-btn mw-btn-blue nav-btn" href="/play.html">
+        <span id="btn-play-t">학생 입장</span>
+        <small id="btn-play-s">문제 풀이 · 병사 출격</small>
       </a>
-      <a class="mw-btn nav-btn" href="/display.html?sim=1">
-        <span>🤖 AI 시뮬레이션</span>
-        <small>실시간 3D 봇 대결 보기</small>
+      <a id="btn-sim" class="mw-btn nav-btn" href="/display.html?sim=1">
+        <span id="btn-sim-t">🤖 AI 시뮬레이션</span>
+        <small id="btn-sim-s">실시간 3D 봇 대결 보기</small>
       </a>
     </div>
   </main>
+  <script type="module">
+    import { IS_EN } from '/shared/i18n.js';
+    if (IS_EN) {
+      document.documentElement.lang = 'en';
+      document.title = 'Math War · 3D Classroom Math Battle';
+      document.getElementById('hub-link').href = 'https://chubbyedu.com/en/';
+      document.getElementById('hub-link').textContent = '← ChubbyEdu Hub';
+      document.getElementById('lang-switch').href = '/';
+      document.getElementById('lang-switch').textContent = '🌐 한국어';
+      document.getElementById('hero-title').textContent = 'Math War';
+      document.getElementById('hero-desc').innerHTML =
+        'Two elementary classes solve math problems to deploy 3D knights<br/>and battle in real time to conquer the enemy citadel!';
+      document.getElementById('btn-teacher').href = '/en/teacher.html';
+      document.getElementById('btn-teacher-t').textContent = 'Teacher Console';
+      document.getElementById('btn-teacher-s').textContent = 'Create Room · Control · Settings';
+      document.getElementById('btn-play').href = '/en/play.html';
+      document.getElementById('btn-play-t').textContent = 'Student Join';
+      document.getElementById('btn-play-s').textContent = 'Solve Math · Deploy Knights';
+      document.getElementById('btn-sim').href = '/en/display.html?sim=1';
+      document.getElementById('btn-sim-t').textContent = '🤖 AI Simulation';
+      document.getElementById('btn-sim-s').textContent = 'Watch Live 3D Bot Battle';
+    }
+  </script>
 </body>
 </html>
