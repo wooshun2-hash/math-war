@@ -224,6 +224,24 @@
     .shop-btn.potion .shop-lv { color: #86efac; }
     .shop-cost { font-size: 11.5px; font-weight: 900; color: #ffe382; }
 
+    /* Student Lobby Waiting Panel */
+    .stu-lobby-box {
+      padding: 32px 22px; text-align: center; border-color: var(--gold);
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+    .stu-lobby-badge {
+      padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 800;
+      background: rgba(45, 118, 232, 0.25); border: 1.5px solid var(--team-a-light); color: #dbeafe;
+    }
+    .stu-lobby-badge.team-b {
+      background: rgba(224, 65, 65, 0.25); border-color: var(--team-b-light); color: #fee2e2;
+    }
+    .stu-lobby-countdown {
+      font-size: 46px; font-weight: 900; color: #ffe382; margin: 6px 0;
+      text-shadow: 0 0 18px rgba(255, 210, 80, 0.65);
+    }
+    .stu-lobby-msg { font-size: 14.5px; color: var(--text-muted); line-height: 1.5; }
+
     /* Plan Overlay & Toast */
     .plan-box { padding: 22px; text-align: center; border-color: var(--gold); }
     .toast {
@@ -277,6 +295,15 @@
         </div>
       </div>
 
+      <!-- Student Waiting Room Panel (Before Battle Starts) -->
+      <div id="stu-lobby" class="stu-lobby-box mw-panel">
+        <div class="eyebrow">WAITING FOR BATTLE</div>
+        <h2 id="stu-lobby-title" class="mw-title" style="font-size:26px;">전투 시작 대기 중...</h2>
+        <div id="stu-lobby-badge" class="stu-lobby-badge">입장 완료!</div>
+        <div id="stu-lobby-countdown" class="stu-lobby-countdown hidden">5</div>
+        <p id="stu-lobby-msg" class="stu-lobby-msg">선생님이 전투를 시작하면 자동으로 문제가 나타납니다.<br/>잠시만 기다려 주세요!</p>
+      </div>
+
       <!-- Plan Timeout Panel -->
       <div id="stu-plan" class="plan-box mw-panel hidden">
         <div class="eyebrow">TACTICAL TIMEOUT</div>
@@ -288,7 +315,7 @@
       </div>
 
       <!-- Math Problem & Controls -->
-      <div id="stu-battle" style="display:flex;flex-direction:column;gap:10px;">
+      <div id="stu-battle" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
         <div class="tier-tabs">
           <button class="tier-btn active" data-tier="easy">하<small>병사 5 · 10G · 10XP</small></button>
           <button class="tier-btn" data-tier="mid">중<small>병사 12 · 25G · 25XP</small></button>

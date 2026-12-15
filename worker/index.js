@@ -190,8 +190,16 @@ export class MatchRoom {
     const dt = Math.min(0.25, Math.max(0.01, (now - this.lastTickMs) / 1000));
     this.lastTickMs = now;
 
+    const prevStatus = this.game.status;
     this.game.tick(dt);
     this.tickCount++;
+
+    // If auto-start just transitioned lobby -> playing, immediately push player problems & snapshot
+    if (prevStatus === 'lobby' && this.game.status === 'playing') {
+      this._broadcastSnapshot();
+      this._sendAllPlayerStates();
+      return;
+    }
 
     // Broadcast full snapshot every 200ms (every 2 ticks)
     if (this.tickCount % 2 === 0) {
@@ -426,6 +434,7 @@ export class MatchRoom {
         if (this.game.cfg.mode === 'intra' && this.game.status === 'lobby') {
           this.game.start();
           this._broadcastSnapshot();
+          this._sendAllPlayerStates();
         }
       } else if (msg.type === 'ultimate') {
         const res = this.game.useUltimate(info.team);
@@ -443,6 +452,7 @@ export class MatchRoom {
         switch (msg.cmd) {
           case 'start':
             this.game.start();
+            this._sendAllPlayerStates();
             break;
           case 'pause':
             this.game.pause();

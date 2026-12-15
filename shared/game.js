@@ -1148,16 +1148,17 @@ export class Game {
       cooldownRemaining: Number(cooldownRemaining.toFixed(1)),
       problemRemaining: Number(problemRemaining.toFixed(1)),
       problemTimeout: this.cfg.problemTimeoutSec,
-      problem: p.problem
-        ? {
-            id: p.problem.id,
-            tier: p.problem.tier,
-            topic: p.problem.topic,
-            text: p.problem.text,
-            hint: p.problem.hint,
-            answerType: p.problem.answerType || 'number',
-          }
-        : null,
+      problem:
+        this.status !== 'lobby' && p.problem
+          ? {
+              id: p.problem.id,
+              tier: p.problem.tier,
+              topic: p.problem.topic,
+              text: p.problem.text,
+              hint: p.problem.hint,
+              answerType: p.problem.answerType || 'number',
+            }
+          : null,
     };
   }
 

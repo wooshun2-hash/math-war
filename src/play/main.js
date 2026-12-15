@@ -493,10 +493,57 @@ function renderSnapshot(snap) {
     }
   }
 
-  // Plan timeout panel
+  // Lobby / Plan / Ended / Battle screen switching
+  const lobbyEl = document.getElementById('stu-lobby');
   const planEl = document.getElementById('stu-plan');
   const battleEl = document.getElementById('stu-battle');
-  if (snap.status === 'plan') {
+
+  if (snap.status === 'lobby') {
+    lobbyEl?.classList.remove('hidden');
+    planEl.classList.add('hidden');
+    battleEl.classList.add('hidden');
+
+    const myTm = snap.teams[profile.team];
+    const badgeEl = document.getElementById('stu-lobby-badge');
+    const titleEl = document.getElementById('stu-lobby-title');
+    const cdEl = document.getElementById('stu-lobby-countdown');
+    const msgEl = document.getElementById('stu-lobby-msg');
+
+    if (badgeEl) {
+      badgeEl.className = `stu-lobby-badge ${profile.team === 'B' ? 'team-b' : ''}`;
+      badgeEl.textContent = `${myTm.name} · ${profile.name} 입장 완료 (${myTm.players}명 대기 중)`;
+    }
+    const cd = snap.autoStartRemaining || 0;
+    if (cd > 0) {
+      if (titleEl) titleEl.textContent = '⚔️ 곧 전투가 시작됩니다!';
+      if (cdEl) {
+        cdEl.classList.remove('hidden');
+        cdEl.textContent = `${cd}`;
+      }
+      if (msgEl) msgEl.textContent = '양 반 모두 준비완료! 카운트다운이 끝나면 문제가 시작됩니다!';
+    } else {
+      if (titleEl) titleEl.textContent = '전투 시작 대기 중...';
+      if (cdEl) cdEl.classList.add('hidden');
+      if (msgEl) msgEl.innerHTML = '선생님이 전투를 시작하면 자동으로 문제가 나타납니다.<br/>잠시만 기다려 주세요!';
+    }
+  } else if (snap.status === 'ended' && snap.result) {
+    lobbyEl?.classList.remove('hidden');
+    planEl.classList.add('hidden');
+    battleEl.classList.add('hidden');
+
+    const r = snap.result;
+    const titleEl = document.getElementById('stu-lobby-title');
+    const cdEl = document.getElementById('stu-lobby-countdown');
+    const msgEl = document.getElementById('stu-lobby-msg');
+    if (cdEl) cdEl.classList.add('hidden');
+    if (titleEl) {
+      titleEl.textContent = r.winner === 'draw' ? '🤝 경기 종료 · 무승부!' : `🏆 ${snap.teams[r.winner].name} 승리!`;
+    }
+    if (msgEl) {
+      msgEl.textContent = `승리 사유: ${r.winReason} · 수고했습니다!`;
+    }
+  } else if (snap.status === 'plan') {
+    lobbyEl?.classList.add('hidden');
     planEl.classList.remove('hidden');
     battleEl.classList.add('hidden');
     const sec = snap.stageRemaining;
@@ -515,6 +562,7 @@ function renderSnapshot(snap) {
       return `<div>• ${LANE_LABELS[id]}: 거점 [${txt}]</div>`;
     }).join('');
   } else {
+    lobbyEl?.classList.add('hidden');
     planEl.classList.add('hidden');
     battleEl.classList.remove('hidden');
   }
