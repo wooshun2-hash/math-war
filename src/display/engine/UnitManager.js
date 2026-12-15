@@ -109,9 +109,9 @@ function createUnitInstance(knightGltf, sharedMats, team, isElite) {
         act.setLoop(THREE.LoopOnce, 1);
         act.clampWhenFinished = true;
       } else if (alias === 'run') {
-        act.timeScale = 1.35;
+        act.timeScale = 1.0;
       } else if (alias === 'attack') {
-        act.timeScale = 1.2;
+        act.timeScale = 1.05;
       }
       actions[alias] = act;
     }
@@ -300,7 +300,7 @@ export class UnitManager {
             smoothPos = m.pos;
           } else if (snap.status === 'playing') {
             // Advance smoothly at 60fps and gently reconcile toward authoritative server m.pos
-            const predicted = smoothPos + dir * 70 * (snap.cfg?.timeScale || 1) * dt;
+            const predicted = smoothPos + dir * 22 * (snap.cfg?.timeScale || 1) * dt;
             smoothPos = THREE.MathUtils.lerp(predicted, m.pos, Math.min(1, dt * 8));
           } else {
             smoothPos = m.pos;

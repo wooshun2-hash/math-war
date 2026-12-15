@@ -28,7 +28,7 @@ export const DEFAULT_CONFIG = {
   teamNames: { A: '5반', B: '6반' },
   topics: [...ALL_TOPIC_IDS],
   // Tunable combat constants (calibrated via test/sim.js & test/sweep.js)
-  marchSpeed: 70,
+  marchSpeed: 22,
   combatLossRate: 0.25,
   combatFrontCap: 20,
   frontMoveSpeed: 16,
