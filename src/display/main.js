@@ -134,7 +134,12 @@ function updateLobbyUI(snap) {
 
     const renderChips = (roster, cls) =>
       roster.length
-        ? roster.map((p) => `<span class="roster-chip ${cls}"><span class="roster-chip-dot"></span>${escapeHtml(p.name)}</span>`).join('')
+        ? roster
+            .map(
+              (p) =>
+                `<span class="roster-chip ${cls}"><span class="roster-chip-dot"></span>${escapeHtml(p.name)}<button type="button" class="roster-kick-btn" data-pid="${escapeHtml(p.pid)}" title="내보내기">✕</button></span>`
+            )
+            .join('')
         : '<span style="font-size:12px;color:var(--text-muted);">입장 대기 중...</span>';
 
     document.getElementById('lobby-roster-list').innerHTML = `
@@ -183,7 +188,7 @@ function updateLobbyUI(snap) {
     rosterEl.innerHTML = roster
       .map(
         (p) =>
-          `<span class="roster-chip ${teamCls}"><span class="roster-chip-dot"></span>${escapeHtml(p.name)}</span>`
+          `<span class="roster-chip ${teamCls}"><span class="roster-chip-dot"></span>${escapeHtml(p.name)}<button type="button" class="roster-kick-btn" data-pid="${escapeHtml(p.pid)}" title="내보내기">✕</button></span>`
       )
       .join('');
   }
@@ -479,6 +484,15 @@ btnLobbyReady.addEventListener('click', () => {
     ws.send(JSON.stringify({ type: 'start_intra' }));
   } else {
     ws.send(JSON.stringify({ type: 'ready', ready: !myReadyState }));
+  }
+});
+
+document.getElementById('lobby-roster-list')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('.roster-kick-btn');
+  if (!btn || !ws || ws.readyState !== WebSocket.OPEN) return;
+  const pid = btn.dataset.pid;
+  if (pid) {
+    ws.send(JSON.stringify({ type: 'kick', pid }));
   }
 });
 

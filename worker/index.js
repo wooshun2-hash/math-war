@@ -436,6 +436,27 @@ export class MatchRoom {
           this._broadcastSnapshot();
           this._sendAllPlayerStates();
         }
+      } else if (msg.type === 'kick' && typeof msg.pid === 'string') {
+        const target = this.game.players.get(msg.pid);
+        if (target && (this.game.cfg.mode === 'intra' || target.team === info.team)) {
+          this.game.kickPlayer(msg.pid);
+          for (const [cWs, cInfo] of this.clients) {
+            if (cInfo.role === 'player' && cInfo.pid === msg.pid) {
+              try {
+                cWs.send(JSON.stringify({ type: 'kicked', reason: '선생님이 대기실에서 내보냈습니다.' }));
+              } catch {
+                // ignore
+              }
+              this.clients.delete(cWs);
+              try {
+                cWs.close(4001, 'kicked');
+              } catch {
+                // ignore
+              }
+            }
+          }
+          this._broadcastSnapshot();
+        }
       } else if (msg.type === 'ultimate') {
         const res = this.game.useUltimate(info.team);
         if (!res.ok) {

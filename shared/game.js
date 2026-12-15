@@ -366,6 +366,13 @@ export class Game {
     if (p) p.connected = false;
   }
 
+  kickPlayer(pid) {
+    const p = this.players.get(pid);
+    if (!p) return null;
+    this.players.delete(pid);
+    return p;
+  }
+
   setPlayerTier(pid, tier) {
     const p = this.players.get(pid);
     if (!p) return null;

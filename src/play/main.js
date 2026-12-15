@@ -19,6 +19,7 @@ let fracSlots = { whole: '', num: '', den: '' };
 let activeFracSlot = 'whole'; // 'whole' | 'num' | 'den'
 let profile = null;
 let ws = null;
+let wasKicked = false;
 let playerState = null;
 let lastSnap = null;
 let seenEvents = new Set();
@@ -202,12 +203,22 @@ async function verifyAndConnect(prof) {
 
 function connectWs() {
   if (!profile) return;
+  wasKicked = false;
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const url = `${proto}//${location.host}/ws?code=${profile.code}&role=player&team=${profile.team}&name=${encodeURIComponent(profile.name)}&pid=${encodeURIComponent(profile.pid)}`;
   ws = new WebSocket(url);
 
   ws.addEventListener('message', (ev) => {
     const msg = JSON.parse(ev.data);
+    if (msg.type === 'kicked') {
+      wasKicked = true;
+      profile = null;
+      localStorage.removeItem(STORAGE_KEY);
+      playView.classList.add('hidden');
+      joinView.classList.remove('hidden');
+      joinErr.textContent = msg.reason || '선생님이 대기실에서 내보냈습니다.';
+      return;
+    }
     if (msg.type === 'player_state') {
       playerState = msg.data;
       renderPlayerState();
@@ -224,7 +235,7 @@ function connectWs() {
   });
 
   ws.addEventListener('close', () => {
-    setTimeout(connectWs, 2000);
+    if (!wasKicked && profile) setTimeout(connectWs, 2000);
   });
 }
 
