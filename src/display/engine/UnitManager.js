@@ -2,7 +2,7 @@
 // Uses KayKit Adventurers (CC0) + stylized low-poly 3D bows, quivers, lances, and animated warhorses.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { LANE_IDS, sampleLane, getTerrainHeight } from '../../../shared/map.js';
+import { LANE_IDS, TOWER_SPOTS, BASE_POS, sampleLane, getTerrainHeight } from '../../../shared/map.js';
 
 const TEAM_TINT = {
   A: new THREE.Color(0x1f7eff),
@@ -444,8 +444,44 @@ export class UnitManager {
         for (let i = 0; i < visWar; i++) frontList.push({ kind: 'warrior', localIdx: i, backOffset: 0 });
         for (let i = 0; i < visArch; i++) frontList.push({ kind: 'archer', localIdx: i, backOffset: 6.5 });
 
-        const enemyFrontSample = sampleLane(laneId, Math.max(4, Math.min(lane.total - 4, frontDist + dir * 2.5)));
-        const enemyFrontY = Math.max(0.55, getTerrainHeight(enemyFrontSample.x, enemyFrontSample.z));
+        // Resolve real archer targets for this team: live enemy frontline units -> enemy tower -> enemy castle
+        const enemyTeam = team === 'A' ? 'B' : 'A';
+        const enemyPool = lane.pool[enemyTeam];
+        const enemyUnitPositions = [];
+        if (enemyPool && enemyPool.n + enemyPool.e > 0.2) {
+          const enemyPrefix = `f_${laneId}_${enemyTeam}_`;
+          for (const [bKey, bu] of this.boundUnits) {
+            if (bKey.startsWith(enemyPrefix) && !bu.dying && bu.root.visible) {
+              enemyUnitPositions.push(bu.root.position);
+            }
+          }
+        }
+        let fallbackTarget = null;
+        if (enemyPool && enemyPool.n + enemyPool.e > 0.2) {
+          const ef = sampleLane(laneId, Math.max(4, Math.min(lane.total - 4, frontDist + dir * 2.4)));
+          fallbackTarget = { x: ef.x, y: Math.max(0.55, getTerrainHeight(ef.x, ef.z)) + 1.8, z: ef.z };
+        } else {
+          // Check alive enemy tower within range of frontline
+          const spots = TOWER_SPOTS[laneId] || [];
+          let bestTw = null;
+          let bestDist = 36;
+          for (const tw of lane.towers || []) {
+            if (tw.team !== enemyTeam || tw.level <= 0 || tw.hp <= 0) continue;
+            const sp = spots[tw.slot];
+            if (!sp) continue;
+            const d = Math.abs(sp.dist - frontDist);
+            if (d < bestDist) {
+              bestDist = d;
+              bestTw = sp;
+            }
+          }
+          if (bestTw) {
+            fallbackTarget = { x: bestTw.x, y: bestTw.y + 4.5, z: bestTw.z };
+          } else if (team === 'A' ? frontDist >= lane.total - 30 : frontDist <= 30) {
+            const bp = BASE_POS[enemyTeam];
+            fallbackTarget = { x: bp.x, y: 5.5, z: bp.z };
+          }
+        }
 
         for (let idx = 0; idx < frontList.length; idx++) {
           const item = frontList[idx];
@@ -489,15 +525,23 @@ export class UnitManager {
             u.play('idle', u.phase);
           } else if (lane.inCombat && (isArcher || rank <= 2)) {
             u.play('attack', u.phase);
-            if (isArcher) {
+            if (isArcher && (enemyUnitPositions.length > 0 || fallbackTarget)) {
+              const aim = enemyUnitPositions.length > 0
+                ? enemyUnitPositions[idx % enemyUnitPositions.length]
+                : fallbackTarget;
+              // Face the actual target (enemy unit, tower, or castle)
+              u.root.rotation.y = Math.atan2(aim.x - u.root.position.x, aim.z - u.root.position.z);
               u.arrowCd -= dt;
               if (u.arrowCd <= 0) {
                 u.arrowCd = 1.05 + Math.random() * 0.75;
-                const start = new THREE.Vector3(wx, wy + 2.6, wz);
+                const tgt = enemyUnitPositions.length > 0
+                  ? enemyUnitPositions[Math.floor(Math.random() * enemyUnitPositions.length)]
+                  : fallbackTarget;
+                const start = new THREE.Vector3(u.root.position.x, u.root.position.y + 2.8, u.root.position.z);
                 const end = new THREE.Vector3(
-                  enemyFrontSample.x + (Math.random() - 0.5) * 4.0,
-                  enemyFrontY + 1.4,
-                  enemyFrontSample.z + (Math.random() - 0.5) * 4.0
+                  tgt.x + (Math.random() - 0.5) * 1.1,
+                  (tgt.y ?? 1.5) + (enemyUnitPositions.length > 0 ? 1.8 : 0),
+                  tgt.z + (Math.random() - 0.5) * 1.1
                 );
                 this.effects.spawnArrow(start, end, team);
               }

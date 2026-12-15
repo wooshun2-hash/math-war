@@ -358,8 +358,8 @@ export class EffectsManager {
       start: start.clone(),
       end: end.clone(),
       t: 0,
-      duration: 0.42,
-      arcHeight: 4.5 + start.distanceTo(end) * 0.14,
+      duration: 0.34,
+      arcHeight: 2.0 + start.distanceTo(end) * 0.10,
     });
   }
 
