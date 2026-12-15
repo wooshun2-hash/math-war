@@ -58,6 +58,8 @@ function buildSharedUnitMaterials(knightGltf) {
     mane: new THREE.MeshLambertMaterial({ color: 0x2b1b12 }),
     bardingA: new THREE.MeshLambertMaterial({ color: 0x1d6fe8, emissive: 0x0a2558 }),
     bardingB: new THREE.MeshLambertMaterial({ color: 0xd92626, emissive: 0x4d0a0a }),
+    pennantA: new THREE.MeshLambertMaterial({ color: 0x1d6fe8, emissive: 0x0a2558, side: THREE.DoubleSide }),
+    pennantB: new THREE.MeshLambertMaterial({ color: 0xd92626, emissive: 0x4d0a0a, side: THREE.DoubleSide }),
     goldTrim: new THREE.MeshLambertMaterial({ color: 0xfacc15, emissive: 0x6b4f00 }),
   };
 }
@@ -168,9 +170,7 @@ function createWarhorseMount(team, sharedMats) {
   const tip = new THREE.Mesh(LANCE_TIP_GEO, sharedMats.steel);
   tip.position.y = 1.56;
   lanceGroup.add(tip);
-  const pennant = new THREE.Mesh(PENNANT_GEO, bardMat);
-  pennant.material = bardMat.clone();
-  pennant.material.side = THREE.DoubleSide;
+  const pennant = new THREE.Mesh(PENNANT_GEO, team === 'A' ? sharedMats.pennantA : sharedMats.pennantB);
   pennant.position.set(0.24, 1.12, 0);
   lanceGroup.add(pennant);
   horse.add(lanceGroup);
@@ -322,7 +322,8 @@ export class UnitManager {
     this.knightGltf = assets.models.knight;
     this.sharedMats = this.knightGltf ? buildSharedUnitMaterials(this.knightGltf) : null;
     this.effects = effects;
-    this.maxUnits = quality === 'high' ? 44 : quality === 'medium' ? 32 : 20;
+    this.quality = quality;
+    this.maxUnits = quality === 'high' ? 40 : quality === 'medium' ? 28 : 16;
     this.pools = {};
     for (const team of ['A', 'B']) {
       for (const kind of UNIT_KINDS) {
@@ -334,10 +335,12 @@ export class UnitManager {
     this.prevCounts = {}; // `${laneId}_${team}` -> visible count for death trigger
     this.marchInterp = new Map(); // marchId -> smooth 60fps distance along lane
     this.sparkTimer = 0;
+    this._animTick = 0;
   }
 
   setQuality(quality) {
-    this.maxUnits = quality === 'high' ? 44 : quality === 'medium' ? 32 : 20;
+    this.quality = quality;
+    this.maxUnits = quality === 'high' ? 40 : quality === 'medium' ? 28 : 16;
   }
 
   _acquire(team, kind = 'warrior') {
@@ -420,10 +423,15 @@ export class UnitManager {
         const rawW = pool.w ?? pool.n;
         const rawA = pool.a ?? 0;
         const rawC = pool.c ?? 0;
-        const visElite = pool.e > 0.1 ? Math.max(1, Math.min(5, Math.round(pool.e * scaleCap))) : 0;
-        const visCav = rawC > 0.2 ? Math.max(1, Math.min(6, Math.round(rawC * scaleCap))) : 0;
-        const visWar = rawW > 0.2 ? Math.max(1, Math.min(8, Math.round(rawW * scaleCap))) : 0;
-        const visArch = rawA > 0.2 ? Math.max(1, Math.min(7, Math.round(rawA * scaleCap))) : 0;
+        const qCaps = this.quality === 'low'
+          ? { e: 1, c: 1, w: 2, a: 1 }
+          : this.quality === 'medium'
+            ? { e: 2, c: 2, w: 3, a: 2 }
+            : { e: 3, c: 4, w: 5, a: 4 };
+        const visElite = pool.e > 0.1 ? Math.max(1, Math.min(qCaps.e, Math.round(pool.e * scaleCap))) : 0;
+        const visCav = rawC > 0.2 ? Math.max(1, Math.min(qCaps.c, Math.round(rawC * scaleCap))) : 0;
+        const visWar = rawW > 0.2 ? Math.max(1, Math.min(qCaps.w, Math.round(rawW * scaleCap))) : 0;
+        const visArch = rawA > 0.2 ? Math.max(1, Math.min(qCaps.a, Math.round(rawA * scaleCap))) : 0;
 
         // Ordered tactical formation: Elites & Cavalry & Warriors up front, Archers in ranged backline!
         const frontList = [];
@@ -510,7 +518,9 @@ export class UnitManager {
         }
 
         // Place marching squads running smoothly at 60fps along the lane toward front
-        const myMarch = lane.marching.filter((m) => m.team === team).slice(0, 5);
+        const maxMarchSquads = this.quality === 'low' ? 1 : this.quality === 'medium' ? 2 : 3;
+        const maxSquadVis = this.quality === 'high' ? 2 : 1;
+        const myMarch = lane.marching.filter((m) => m.team === team).slice(0, maxMarchSquads);
         for (const m of myMarch) {
           seenMarchIds.add(m.id);
           let smoothPos = this.marchInterp.get(m.id);
@@ -525,7 +535,7 @@ export class UnitManager {
           }
           this.marchInterp.set(m.id, smoothPos);
 
-          const squadVis = Math.max(1, Math.min(3, Math.round(m.n)));
+          const squadVis = Math.max(1, Math.min(maxSquadVis, Math.round(m.n)));
           const marchKind = m.unitType || 'warrior';
           for (let k = 0; k < squadVis; k++) {
             const kind = m.e > 0 && k === 0 ? 'elite' : marchKind;
@@ -589,13 +599,16 @@ export class UnitManager {
       }
     }
 
-    // Hide unused pooled units & advance animation mixers smoothly every frame
+    // Hide unused pooled units & advance animation mixers (halved rate in low quality mode)
+    this._animTick++;
+    const stepAnim = this.quality !== 'low' || (this._animTick & 1) === 0;
+    const animDt = this.quality === 'low' ? dt * 2 : dt;
     for (const arr of Object.values(this.pools)) {
       for (const u of arr) {
         if (!u.active && !u.dying) {
           u.root.visible = false;
-        } else {
-          u.mixer.update(dt);
+        } else if (stepAnim) {
+          u.mixer.update(animDt);
         }
       }
     }
