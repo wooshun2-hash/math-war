@@ -1053,7 +1053,61 @@ html, body {
 }
 .teacher-dock.hidden,
 .dock-btn.hidden,
-.lobby-ready-grid.hidden { display: none !important; }
+.lobby-ready-grid.hidden,
+.sim-dock.hidden { display: none !important; }
+
+/* AI Bot Simulation Control Dock */
+.sim-dock {
+  position: absolute;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  z-index: 20;
+  pointer-events: auto;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.sim-title { font-size: 12.5px; font-weight: 900; color: var(--gold-accent); }
+.sim-group { display: flex; gap: 4px; }
+.sim-speed-btn { padding: 4px 9px; font-size: 11.5px; }
+.sim-speed-btn.active {
+  background: linear-gradient(180deg, #eec463, #a8751c);
+  color: #191003;
+  border-color: #ffe59e;
+}
+.sim-select {
+  background: #0d131f;
+  color: #f3ede0;
+  border: 1px solid rgba(200, 155, 60, 0.55);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sim-stats {
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffe8a3;
+  padding-left: 4px;
+}
+
+/* Floating Fullscreen Toggle Button */
+.fs-btn {
+  position: absolute;
+  bottom: 14px;
+  right: 16px;
+  z-index: 25;
+  padding: 7px 12px;
+  font-size: 12px;
+  border-radius: 999px;
+  pointer-events: auto;
+}
 
 .dock-btn {
   display: inline-flex;

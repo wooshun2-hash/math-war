@@ -1,8 +1,9 @@
-// Display Screen Controller: WebSocket sync, MicMonitor, 3D BattleScene, HUD updates, Waiting Room, & debug hook
+// Display Screen Controller: WebSocket sync, MicMonitor, 3D BattleScene, HUD updates, Waiting Room, AI Sim, & debug hook
 import QRCode from 'qrcode';
 import { BattleScene } from './engine/BattleScene.js';
 import { MicMonitor } from './mic.js';
 import { LANE_IDS, LANE_LABELS } from '../../shared/map.js';
+import { Game, statUpgradeCost } from '../../shared/game.js';
 
 const params = new URLSearchParams(location.search);
 const roomCode = params.get('code') || '';
@@ -11,6 +12,7 @@ let isIntraMode = params.get('mode') === 'intra';
 const reqQuality = params.get('quality');
 const initialQuality = ['high', 'medium', 'low'].includes(reqQuality) ? reqQuality : 'low';
 const demoMode = params.get('demo') === '1';
+const simMode = params.get('sim') === '1';
 
 const canvas = document.getElementById('gl-canvas');
 const worldOverlay = document.getElementById('world-overlay');
@@ -34,7 +36,9 @@ const btnEndTimeout = document.getElementById('btn-end-timeout');
 const ultBannerEl = document.getElementById('ult-banner');
 const displayToastEl = document.getElementById('display-toast');
 
-document.getElementById('room-code-pill').textContent = roomCode
+document.getElementById('room-code-pill').textContent = simMode
+  ? '🤖 AI 봇 실시간 시뮬레이션'
+  : roomCode
   ? `방 코드: ${roomCode} (${myTeam === 'A' ? 'A반' : 'B반'} 화면)`
   : '미리보기 모드';
 
@@ -539,10 +543,127 @@ document.getElementById('btn-end-close')?.addEventListener('click', () => {
 document.getElementById('btn-enter-mic').addEventListener('click', () => enterBattle(true));
 document.getElementById('btn-enter-nomic').addEventListener('click', () => enterBattle(false));
 
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+}
+
+function syncFullscreenButtons() {
+  const isFs = Boolean(document.fullscreenElement);
+  const label = isFs ? '⛶ 창모드' : '⛶ 전체화면';
+  const b1 = document.getElementById('btn-fullscreen');
+  const b2 = document.getElementById('btn-lobby-fs');
+  if (b1) b1.textContent = label;
+  if (b2) b2.textContent = label;
+}
+
+document.getElementById('btn-fullscreen')?.addEventListener('click', toggleFullscreen);
+document.getElementById('btn-lobby-fs')?.addEventListener('click', toggleFullscreen);
+document.addEventListener('fullscreenchange', () => {
+  syncFullscreenButtons();
+  battleScene?.resize();
+});
+
 window.addEventListener('resize', () => battleScene?.resize());
 
-// If opened with a room code (per-class teacher link), show waiting room & connect WS immediately
-if (roomCode && !demoMode) {
+// If opened with ?sim=1, run local 3D AI bot simulation directly in browser!
+let simGame = null;
+let simBots = [];
+let simSpeed = 5;
+let simTimer = null;
+
+function startLocalSim() {
+  if (simTimer) clearInterval(simTimer);
+  const perTeam = Number(document.getElementById('sim-count')?.value || 10);
+  const skillA = Number(document.getElementById('sim-matchup')?.value || 1.25);
+  const skillB = 1.0;
+
+  simGame = new Game({ teamNames: { A: '5반(AI)', B: '6반(AI)' }, timeScale: simSpeed });
+  simGame.start();
+  simBots = [];
+  for (const team of ['A', 'B']) {
+    const sk = team === 'A' ? skillA : skillB;
+    for (let i = 0; i < perTeam; i++) {
+      const pid = `sim_${team}_${i}`;
+      simGame.joinPlayer(pid, team, `${team === 'A' ? '5반' : '6반'}봇${i + 1}`);
+      const r = i / perTeam;
+      const tier = r < 0.4 ? 'easy' : r < 0.8 ? 'mid' : 'hard';
+      simGame.setPlayerTier(pid, tier);
+      const baseSec = tier === 'easy' ? 18 : tier === 'mid' ? 30 : 52;
+      const acc = Math.min(0.95, (tier === 'easy' ? 0.86 : tier === 'mid' ? 0.76 : 0.66) * (0.7 + 0.3 * sk));
+      simBots.push({ pid, team, baseSec: baseSec / sk, acc, nextAt: Math.random() * 10 + 2 });
+    }
+  }
+  endOverlayDismissed = false;
+
+  const snap0 = simGame.getSnapshot([]);
+  updateHUD(snap0);
+  battleScene?.applySnapshot(snap0);
+
+  let stepCounter = 0;
+  simTimer = setInterval(() => {
+    if (!simGame) return;
+    // Step in small substeps so high speed (10x/20x) stays accurate
+    const subSteps = Math.max(1, Math.min(10, Math.ceil(simSpeed / 2)));
+    const subDt = 0.1 / subSteps;
+    for (let s = 0; s < subSteps; s++) {
+      if (simGame.status === 'ended') break;
+      simGame.tick(subDt);
+      if (simGame.status === 'playing') {
+        for (const b of simBots) {
+          if (simGame.elapsed >= b.nextAt) {
+            const p = simGame.players.get(b.pid);
+            if (p && p.problem && simGame.elapsed >= p.cooldownUntil) {
+              const lane = LANE_IDS[Math.floor(Math.random() * 3)];
+              const ok = Math.random() < b.acc;
+              simGame.submitAnswer(b.pid, ok ? String(p.problem.answer) : '999999', lane);
+              const stats = [['atk', p.atkLevel], ['spd', p.spdLevel], ['def', p.defLevel]].sort((x, y) => x[1] - y[1]);
+              const [st, lv] = stats[0];
+              if (lv < 10 && p.gold >= statUpgradeCost(lv)) simGame.upgradePlayerStat(b.pid, st);
+            }
+            b.nextAt = simGame.elapsed + b.baseSec * (0.7 + Math.random() * 0.6);
+          }
+        }
+      }
+    }
+    stepCounter++;
+    if (stepCounter % 2 === 0 || simGame.status === 'ended') {
+      const snap = simGame.getSnapshot(simGame.drainEvents());
+      updateHUD(snap);
+      battleScene?.applySnapshot(snap);
+      const sA = simGame.teams.A.totalSolved;
+      const sB = simGame.teams.B.totalSolved;
+      const avgLv = (t) => {
+        const ps = [...simGame.players.values()].filter((p) => p.team === t);
+        return ps.length ? (ps.reduce((a, p) => a + p.atkLevel + p.spdLevel + p.defLevel, 0) / (ps.length * 3)).toFixed(1) : '0.0';
+      };
+      const stEl = document.getElementById('sim-stats');
+      if (stEl) stEl.textContent = `정답 ${sA} vs ${sB} (차 ${Math.abs(sA - sB)}) · 평균강화 Lv${avgLv('A')}/Lv${avgLv('B')}`;
+    }
+  }, 100);
+}
+
+if (simMode) {
+  gateOverlay.classList.add('hidden');
+  lobbyOverlay.classList.add('hidden');
+  document.getElementById('sim-dock')?.classList.remove('hidden');
+  for (const btn of document.querySelectorAll('.sim-speed-btn')) {
+    btn.addEventListener('click', () => {
+      simSpeed = Number(btn.dataset.speed) || 1;
+      document.querySelectorAll('.sim-speed-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      if (simGame) simGame.updateConfig({ timeScale: simSpeed });
+    });
+  }
+  document.getElementById('sim-matchup')?.addEventListener('change', startLocalSim);
+  document.getElementById('sim-count')?.addEventListener('change', startLocalSim);
+  document.getElementById('sim-restart')?.addEventListener('click', startLocalSim);
+  document.getElementById('btn-end-restart')?.addEventListener('click', () => {
+    if (simMode) startLocalSim();
+  });
+} else if (roomCode && !demoMode) {
   initLobbyQR();
   gateOverlay.classList.add('hidden');
   lobbyOverlay.classList.remove('hidden');
@@ -591,6 +712,9 @@ if (roomCode && !demoMode) {
 
     if (demoMode) {
       gateOverlay.classList.add('hidden');
+    }
+    if (simMode) {
+      startLocalSim();
     }
 
     if (qualityBadge) {
