@@ -47,6 +47,7 @@ body {
   background: var(--bg-obsidian);
   color: var(--text-light);
   font-family: var(--font-body);
+  letter-spacing: -0.02em;
   -webkit-font-smoothing: antialiased;
   word-break: keep-all;
 }
@@ -110,7 +111,8 @@ button, input, select, textarea {
 
 .mw-title {
   font-family: var(--font-title);
-  letter-spacing: 0.03em;
+  font-weight: 800;
+  letter-spacing: -0.045em;
   background: linear-gradient(180deg, #fff5d6 0%, #e7ba5c 62%, #b68329 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
