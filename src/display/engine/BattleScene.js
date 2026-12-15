@@ -28,10 +28,7 @@ export class BattleScene {
       antialias: false,
       powerPreference: 'high-performance',
     });
-    this.renderer.shadowMap.enabled = this.quality !== 'low';
-    this.renderer.shadowMap.type = THREE.BasicShadowMap;
-    this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.shadowMap.enabled = false;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -132,8 +129,6 @@ export class BattleScene {
   setQuality(q) {
     if (this.quality === q) return;
     this.quality = q;
-    this.renderer.shadowMap.enabled = q !== 'low';
-    if (q !== 'low') this.renderer.shadowMap.needsUpdate = true;
     this.postfx?.setQuality(q);
     this.env?.setShadowQuality(q);
     this.units?.setQuality(q);

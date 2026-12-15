@@ -68,35 +68,12 @@ export class EffectsManager {
     this.arrowMatA = new THREE.MeshBasicMaterial({ color: 0x99d6ff });
     this.arrowMatB = new THREE.MeshBasicMaterial({ color: 0xffb38a });
 
-    // Ground battle scorch/scuff decals (pooled)
+    // Ground battle scorch decals disabled for a clean, bright battlefield
     this.decals = [];
-    this.decalCursor = 0;
-    this.maxDecals = 28;
-    const decalGeo = new THREE.CircleGeometry(2.6, 16);
-    decalGeo.rotateX(-Math.PI / 2);
-    const decalMat = new THREE.MeshBasicMaterial({
-      color: 0x1a140d,
-      transparent: true,
-      opacity: 0.34,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-    });
-    for (let i = 0; i < this.maxDecals; i++) {
-      const d = new THREE.Mesh(decalGeo, decalMat);
-      d.visible = false;
-      d.renderOrder = 1;
-      this.scene.add(d);
-      this.decals.push(d);
-    }
   }
 
-  spawnGroundScorch(x, y, z, scale = 1.0) {
-    const d = this.decals[this.decalCursor];
-    this.decalCursor = (this.decalCursor + 1) % this.maxDecals;
-    d.position.set(x, y + 0.09, z);
-    d.scale.setScalar(scale * (0.8 + Math.random() * 0.5));
-    d.visible = true;
+  spawnGroundScorch() {
+    // intentionally disabled
   }
 
   setQuality(quality) {
