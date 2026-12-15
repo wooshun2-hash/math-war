@@ -343,6 +343,8 @@ export class UnitManager {
       if (!u.active && !u.dying && !u.slotKey) {
         u.active = true;
         u.root.visible = true;
+        u.root.scale.setScalar(u.baseScale);
+        u.root.rotation.set(0, 0, 0);
         u.justBound = true;
         return u;
       }
@@ -417,27 +419,6 @@ export class UnitManager {
         const visCav = rawC > 0.2 ? Math.max(1, Math.min(6, Math.round(rawC * scaleCap))) : 0;
         const visWar = rawW > 0.2 ? Math.max(1, Math.min(8, Math.round(rawW * scaleCap))) : 0;
         const visArch = rawA > 0.2 ? Math.max(1, Math.min(7, Math.round(rawA * scaleCap))) : 0;
-
-        // Detect casualties -> trigger Death_A animation!
-        const key = `${laneId}_${team}`;
-        const prev = this.prevCounts[key] || 0;
-        const curTotal = visElite + visCav + visWar + visArch;
-        if (prev > curTotal && lane.inCombat) {
-          const deadNum = Math.min(3, prev - curTotal);
-          const s = sampleLane(laneId, frontDist - dir * 2.2);
-          const y = Math.max(0.55, getTerrainHeight(s.x, s.z));
-          for (let d = 0; d < deadNum; d++) {
-            const corpse = this._acquire(team, 'warrior');
-            corpse.dying = true;
-            corpse.deathTimer = 2.4;
-            const spread = (Math.random() - 0.5) * 4.5;
-            corpse.root.position.set(s.x - s.tz * spread, y, s.z + s.tx * spread);
-            corpse.root.rotation.y = Math.atan2(s.tx * dir, s.tz * dir);
-            corpse.play('death', 0);
-            this.dyingUnits.push(corpse);
-          }
-        }
-        this.prevCounts[key] = curTotal;
 
         // Ordered tactical formation: Elites & Cavalry & Warriors up front, Archers in ranged backline!
         const frontList = [];
@@ -582,8 +563,22 @@ export class UnitManager {
     for (const id of this.marchInterp.keys()) {
       if (!seenMarchIds.has(id)) this.marchInterp.delete(id);
     }
+    let dissolvesThisFrame = 0;
     for (const [sKey, u] of this.boundUnits) {
       if (!u.active || u.dying) {
+        if (!u.dying && sKey.startsWith('f_') && snap.status === 'playing' && dissolvesThisFrame < 4 && this.dyingUnits.length < 18) {
+          const laneId = sKey.split('_')[1];
+          if (snap.lanes[laneId]?.inCombat) {
+            u.dying = true;
+            u.deathDuration = 0.62;
+            u.deathTimer = 0.62;
+            u.dissolveTick = 0;
+            u.root.visible = true;
+            this.dyingUnits.push(u);
+            this.effects.spawnUnitDissolve(u.root.position.x, u.root.position.y, u.root.position.z, u.team, u.kind);
+            dissolvesThisFrame++;
+          }
+        }
         u.slotKey = null;
         this.boundUnits.delete(sKey);
       }
@@ -600,17 +595,29 @@ export class UnitManager {
       }
     }
 
-    // Update dying corpses
+    // Update dissolving units (shrink + lift + swirl into glowing dust for Warrior, Archer, Cavalry & Elite)
     for (let i = this.dyingUnits.length - 1; i >= 0; i--) {
       const c = this.dyingUnits[i];
       c.deathTimer -= dt;
-      if (c.deathTimer < 0.6) {
-        c.root.position.y -= dt * 1.4;
+      const dur = c.deathDuration || 0.62;
+      const t = Math.max(0, c.deathTimer / dur);
+      const shrink = Math.max(0.02, c.baseScale * t * t);
+      c.root.scale.set(shrink, c.baseScale * (0.28 + 0.72 * t), shrink);
+      c.root.position.y += dt * 1.65;
+      c.root.rotation.y += dt * 2.6;
+
+      c.dissolveTick = (c.dissolveTick || 0) + dt;
+      if (c.dissolveTick >= 0.13 && t > 0.2) {
+        c.dissolveTick = 0;
+        this.effects.spawnDissolveWisp(c.root.position.x, c.root.position.y + 0.5, c.root.position.z, c.team, c.kind);
       }
+
       if (c.deathTimer <= 0) {
         c.dying = false;
         c.active = false;
         c.root.visible = false;
+        c.root.scale.setScalar(c.baseScale);
+        c.root.rotation.set(0, 0, 0);
         this.dyingUnits.splice(i, 1);
       }
     }

@@ -268,6 +268,87 @@ export class EffectsManager {
     }
   }
 
+  spawnUnitDissolve(x, y, z, team, kind = 'warrior') {
+    const isA = team === 'A';
+    const isElite = kind === 'elite';
+    const isCav = kind === 'cavalry';
+    const isArch = kind === 'archer';
+    const baseCount = isCav || isElite ? 30 : 22;
+    const n = Math.max(8, Math.round(baseCount * this.particleScale));
+    const height = isCav ? 4.2 : isElite ? 4.4 : 3.2;
+    const radius = isCav ? 1.55 : 0.95;
+
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const rr = Math.random() * radius;
+      const py = y + 0.25 + Math.random() * height;
+      const outSpd = 0.8 + Math.random() * 2.8;
+      const upSpd = 2.0 + Math.random() * 4.8;
+
+      let r, g, b;
+      const pick = i % 4;
+      if (isElite) {
+        r = 1.0;
+        g = pick === 0 ? 0.96 : 0.82 + Math.random() * 0.14;
+        b = pick === 0 ? 0.72 : 0.22 + Math.random() * 0.2;
+      } else if (pick === 0) {
+        // Bright stardust sparkle
+        r = 0.96;
+        g = 0.95;
+        b = 0.92;
+      } else if (pick === 1) {
+        // Soft ash / dust mote
+        r = 0.76;
+        g = 0.73;
+        b = 0.68;
+      } else if (isArch) {
+        r = isA ? 0.34 : 1.0;
+        g = isA ? 0.88 : 0.62;
+        b = isA ? 0.96 : 0.32;
+      } else {
+        r = isA ? 0.38 : 1.0;
+        g = isA ? 0.74 : 0.38;
+        b = isA ? 1.0 : 0.34;
+      }
+
+      this._emit(
+        x + Math.cos(a) * rr,
+        py,
+        z + Math.sin(a) * rr,
+        Math.cos(a) * outSpd + (Math.random() - 0.5) * 1.2,
+        upSpd,
+        Math.sin(a) * outSpd + (Math.random() - 0.5) * 1.2,
+        r, g, b,
+        1.8 + Math.random() * 2.6,
+        0.65 + Math.random() * 0.65,
+        1.4
+      );
+    }
+  }
+
+  spawnDissolveWisp(x, y, z, team, kind = 'warrior') {
+    const isA = team === 'A';
+    const isElite = kind === 'elite';
+    const n = Math.max(2, Math.round(4 * this.particleScale));
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      this._emit(
+        x + Math.cos(a) * 0.5,
+        y + Math.random() * 1.8,
+        z + Math.sin(a) * 0.5,
+        Math.cos(a) * 1.2,
+        2.6 + Math.random() * 3.0,
+        Math.sin(a) * 1.2,
+        isElite ? 1.0 : isA ? 0.55 : 1.0,
+        isElite ? 0.88 : isA ? 0.82 : 0.55,
+        isElite ? 0.42 : isA ? 1.0 : 0.45,
+        1.6 + Math.random() * 1.8,
+        0.45 + Math.random() * 0.35,
+        1.8
+      );
+    }
+  }
+
   spawnArrow(start, end, team) {
     const mesh = new THREE.Mesh(this.arrowGeo, team === 'A' ? this.arrowMatA : this.arrowMatB);
     mesh.position.copy(start);
