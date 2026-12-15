@@ -44,6 +44,7 @@ let mic = null;
 let micEnabled = false;
 let latestSnap = null;
 let myReadyState = false;
+let endOverlayDismissed = false;
 const seenUltEvents = new Set();
 
 function showDisplayToast(text) {
@@ -388,7 +389,9 @@ function updateHUD(snap) {
   // End Overlay
   const endOverlay = document.getElementById('end-overlay');
   if (snap.status === 'ended' && snap.result) {
-    endOverlay.classList.remove('hidden');
+    if (!endOverlayDismissed) {
+      endOverlay.classList.remove('hidden');
+    }
     const r = snap.result;
     document.getElementById('end-banner').textContent =
       r.winner === 'draw' ? '🤝 무승부!' : `🏆 ${snap.teams[r.winner].name} 승리!`;
@@ -407,6 +410,7 @@ function updateHUD(snap) {
         : '<li>참여 기록 없음</li>';
     }
   } else {
+    endOverlayDismissed = false;
     endOverlay.classList.add('hidden');
   }
 }
@@ -519,6 +523,17 @@ btnEndTimeout?.addEventListener('click', () => {
 btnUlt?.addEventListener('click', () => {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   ws.send(JSON.stringify({ type: 'ultimate' }));
+});
+
+document.getElementById('btn-end-restart')?.addEventListener('click', () => {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  endOverlayDismissed = false;
+  ws.send(JSON.stringify({ type: 'restart_match' }));
+});
+
+document.getElementById('btn-end-close')?.addEventListener('click', () => {
+  endOverlayDismissed = true;
+  document.getElementById('end-overlay')?.classList.add('hidden');
 });
 
 document.getElementById('btn-enter-mic').addEventListener('click', () => enterBattle(true));

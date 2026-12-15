@@ -418,6 +418,10 @@ export class MatchRoom {
       } else if (msg.type === 'ready' && typeof msg.ready === 'boolean') {
         this.game.setTeamReady(info.team, msg.ready);
         this._broadcastSnapshot();
+      } else if (msg.type === 'restart_match') {
+        this.game.restartMatch();
+        this._broadcastSnapshot();
+        this._sendAllPlayerStates();
       } else if (msg.type === 'toggle_pause') {
         if (this.game.status === 'playing') {
           this.game.pause();

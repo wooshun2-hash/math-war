@@ -157,7 +157,7 @@ export class UnitManager {
     this.knightGltf = assets.models.knight;
     this.sharedMats = this.knightGltf ? buildSharedUnitMaterials(this.knightGltf) : null;
     this.effects = effects;
-    this.maxUnits = quality === 'high' ? 38 : quality === 'medium' ? 26 : 18;
+    this.maxUnits = quality === 'high' ? 42 : quality === 'medium' ? 34 : 30;
     this.pools = {
       A_reg: [],
       A_elite: [],
@@ -174,7 +174,7 @@ export class UnitManager {
   }
 
   setQuality(quality) {
-    this.maxUnits = quality === 'high' ? 38 : quality === 'medium' ? 26 : 18;
+    this.maxUnits = quality === 'high' ? 42 : quality === 'medium' ? 34 : 30;
   }
 
   _acquire(team, isElite) {
@@ -292,7 +292,7 @@ export class UnitManager {
           const lat = col * 2.35 + jitterLat;
           const wx = s.x - s.tz * lat;
           const wz = s.z + s.tx * lat;
-          const wy = getTerrainHeight(wx, wz);
+          const wy = Math.max(0.55, getTerrainHeight(wx, wz));
 
           const baseScale = isElite ? 3.15 : 2.25;
           const pwrBoost = Math.min(1.38, 1 + Math.max(0, (pool.pwr || 1) - 1) * 0.16);
@@ -346,7 +346,7 @@ export class UnitManager {
             const lat = ((k % 3) - 1) * 1.6;
             const wx = s.x - s.tz * lat;
             const wz = s.z + s.tx * lat;
-            const wy = getTerrainHeight(wx, wz);
+            const wy = Math.max(0.55, getTerrainHeight(wx, wz));
             u.root.position.set(wx, wy, wz);
             u.root.rotation.y = Math.atan2(s.tx * dir, s.tz * dir);
             u.play(snap.status === 'playing' ? 'run' : 'idle', u.phase);

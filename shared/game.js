@@ -300,6 +300,23 @@ export class Game {
     this._finish(reason);
   }
 
+  restartMatch() {
+    // Keep currently connected players in the room, reset battlefield & stats back to lobby
+    const kept = [];
+    for (const p of this.players.values()) {
+      if (p.connected) kept.push({ pid: p.pid, team: p.team, name: p.name, tier: p.tier });
+    }
+    this.reset();
+    for (const kp of kept) {
+      const np = this.joinPlayer(kp.pid, kp.team, kp.name);
+      if (np && kp.tier && TIER_REWARDS[kp.tier]) {
+        np.tier = kp.tier;
+        this._issueProblem(np, kp.tier);
+      }
+    }
+    this._addLog('system', '🔄 새 경기가 준비되었습니다! 대기실에서 준비완료 후 시작하세요.');
+  }
+
   updateConfig(partial = {}) {
     if (typeof partial.noiseThreshold === 'number') {
       this.cfg.noiseThreshold = Math.max(5, Math.min(100, partial.noiseThreshold));

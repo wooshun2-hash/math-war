@@ -623,6 +623,16 @@ html, body {
   gap: 6px;
   font-size: 14.5px;
 }
+.end-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+.end-actions .mw-btn {
+  padding: 11px 22px;
+  font-size: 15px;
+}
 
 /* Classroom Waiting Room Overlay */
 #lobby-overlay {
