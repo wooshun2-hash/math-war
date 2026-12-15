@@ -92,6 +92,26 @@ function getOrCreatePid() {
 const urlParams = new URLSearchParams(location.search);
 const urlCode = urlParams.get('code');
 const urlTeam = urlParams.get('team');
+const isClassLocked = Boolean(urlCode && /^\d{6}$/.test(urlCode) && (urlTeam === 'A' || urlTeam === 'B'));
+
+const lockedBannerEl = document.getElementById('locked-class-banner');
+const lockedTitleEl = document.getElementById('locked-class-title');
+const lockedSubEl = document.getElementById('locked-class-sub');
+const fieldCodeEl = document.getElementById('field-code');
+const fieldTeamEl = document.getElementById('field-team');
+const btnJoinEl = document.getElementById('btn-join');
+
+function applyLockedBanner(teamName) {
+  if (!isClassLocked || !lockedBannerEl) return;
+  lockedBannerEl.classList.remove('hidden');
+  lockedBannerEl.classList.toggle('team-b', urlTeam === 'B');
+  lockedTitleEl.textContent = `${urlTeam === 'A' ? '🔵' : '🔴'} ${teamName} 전용 입장`;
+  lockedSubEl.textContent = `방 코드 ${urlCode} · 이름만 입력하고 바로 입장하세요!`;
+  fieldCodeEl?.classList.add('hidden');
+  fieldTeamEl?.classList.add('hidden');
+  if (btnJoinEl) btnJoinEl.textContent = `${teamName}으로 입장하기`;
+}
+
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
   if (urlCode) inCode.value = urlCode;
@@ -104,6 +124,10 @@ try {
     selectTeam('B');
   }
 
+  if (isClassLocked) {
+    applyLockedBanner(urlTeam === 'A' ? 'A반' : 'B반');
+  }
+
   // Fetch room team names immediately when code is in URL
   if (urlCode && /^\d{6}$/.test(urlCode)) {
     fetch(`/api/room?code=${encodeURIComponent(urlCode)}`)
@@ -112,6 +136,9 @@ try {
         if (data && data.exists) {
           document.getElementById('pick-a').textContent = `🔵 ${data.teamA}`;
           document.getElementById('pick-b').textContent = `🔴 ${data.teamB}`;
+          if (isClassLocked) {
+            applyLockedBanner(urlTeam === 'A' ? data.teamA : data.teamB);
+          }
         }
       })
       .catch(() => {});

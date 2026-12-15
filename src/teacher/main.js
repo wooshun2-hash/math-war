@@ -123,15 +123,22 @@ function openRoom(data) {
   const origin = location.origin;
   const urlA = `${origin}/display.html?code=${room.code}&team=A`;
   const urlB = `${origin}/display.html?code=${room.code}&team=B`;
-  const urlPlay = `${origin}/play.html?code=${room.code}`;
-  document.getElementById('label-display-a').textContent = `${room.teamA || 'A반'} 교사 접속 링크`;
-  document.getElementById('label-display-b').textContent = `${room.teamB || 'B반'} 교사 접속 링크`;
+  const urlPlayA = `${origin}/play.html?code=${room.code}&team=A`;
+  const urlPlayB = `${origin}/play.html?code=${room.code}&team=B`;
+  const nameA = room.teamA || 'A반';
+  const nameB = room.teamB || 'B반';
+  document.getElementById('label-display-a').textContent = `${nameA} 교사 접속 링크`;
+  document.getElementById('label-display-b').textContent = `${nameB} 교사 접속 링크`;
+  document.getElementById('label-play-a').textContent = `${nameA} 학생 입장 링크`;
+  document.getElementById('label-play-b').textContent = `${nameB} 학생 입장 링크`;
   document.getElementById('link-display-a').textContent = urlA;
   document.getElementById('link-display-b').textContent = urlB;
-  document.getElementById('link-play').textContent = urlPlay;
+  document.getElementById('link-play-a').textContent = urlPlayA;
+  document.getElementById('link-play-b').textContent = urlPlayB;
   document.getElementById('open-display-a').href = urlA;
   document.getElementById('open-display-b').href = urlB;
-  document.getElementById('open-play').href = urlPlay;
+  document.getElementById('open-play-a').href = urlPlayA;
+  document.getElementById('open-play-b').href = urlPlayB;
   if (room.topics) renderActiveTopics(room.topics);
 
   connectWs();

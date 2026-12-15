@@ -339,6 +339,7 @@ export class Game {
       this._issueProblem(p, 'easy');
     } else {
       p.connected = true;
+      p.team = cleanTeam;
       p.name = cleanName;
       if (!p.problem) this._issueProblem(p, p.tier);
     }

@@ -36,6 +36,19 @@
     }
     .team-opt.active.a { border-color: var(--team-a-light); background: linear-gradient(180deg, #2d76e8, #143673); color: #fff; box-shadow: 0 0 14px rgba(47, 125, 246, 0.35); }
     .team-opt.active.b { border-color: var(--team-b-light); background: linear-gradient(180deg, #e04141, #781414); color: #fff; box-shadow: 0 0 14px rgba(224, 65, 65, 0.35); }
+    .locked-class-banner {
+      padding: 14px 16px; border-radius: 10px; margin-bottom: 16px; text-align: center;
+      font-weight: 800; font-size: 18px; color: #fff;
+      border: 2px solid var(--team-a-light);
+      background: linear-gradient(180deg, rgba(45, 118, 232, 0.35), rgba(20, 54, 115, 0.55));
+    }
+    .locked-class-banner.team-b {
+      border-color: var(--team-b-light);
+      background: linear-gradient(180deg, rgba(224, 65, 65, 0.35), rgba(120, 20, 20, 0.55));
+    }
+    .locked-class-sub {
+      font-size: 12.5px; font-weight: 600; color: #dbeafe; margin-top: 4px; opacity: 0.9;
+    }
 
     /* Top Status Bar */
     .top-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; font-size: 14px; }
@@ -187,11 +200,15 @@
       <div class="eyebrow">MATH WAR · KNIGHT RECRUITMENT</div>
       <h1 class="mw-title">학생 전장 입장</h1>
       <div class="mw-divider">✦</div>
-      <div class="field">
+      <div id="locked-class-banner" class="locked-class-banner hidden">
+        <div id="locked-class-title">5반 전용 입장</div>
+        <div id="locked-class-sub" class="locked-class-sub">방 코드 123456 · 이름만 입력하고 입장하세요</div>
+      </div>
+      <div id="field-code" class="field">
         <label>방 코드 (6자리 숫자)</label>
         <input id="in-code" type="text" inputmode="numeric" maxlength="6" placeholder="예: 123456" />
       </div>
-      <div class="field">
+      <div id="field-team" class="field">
         <label>소속 반 선택</label>
         <div class="team-pick">
           <button type="button" id="pick-a" class="team-opt a active">5반 (블루)</button>
