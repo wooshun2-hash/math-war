@@ -698,8 +698,9 @@ let simTimer = null;
 function startLocalSim() {
   if (simTimer) clearInterval(simTimer);
   const perTeam = Number(document.getElementById('sim-count')?.value || 10);
-  const skillA = Number(document.getElementById('sim-matchup')?.value || 1.25);
-  const skillB = 1.0;
+  const ratioVal = Number(document.getElementById('sim-matchup')?.value || 1.0);
+  const skillA = ratioVal >= 1 ? ratioVal : 1.0;
+  const skillB = ratioVal < 1 ? 1 / ratioVal : 1.0;
 
   simGame = new Game({ teamNames: { A: '5반(AI)', B: '6반(AI)' }, timeScale: simSpeed });
   simGame.start();
