@@ -97,7 +97,7 @@ export class EnvironmentBuilder {
     sun.position.set(82, 112, 62);
     sun.castShadow = true;
 
-    const shadowRes = quality === 'low' ? 1024 : 2048;
+    const shadowRes = 1024;
     sun.shadow.mapSize.set(shadowRes, shadowRes);
     sun.shadow.camera.near = 25;
     sun.shadow.camera.far = 320;

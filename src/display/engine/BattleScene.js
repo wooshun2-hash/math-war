@@ -29,10 +29,14 @@ export class BattleScene {
       powerPreference: 'high-performance',
     });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.BasicShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.viewW = 1280;
+    this.viewH = 720;
 
     this.scene = new THREE.Scene();
 
@@ -83,6 +87,7 @@ export class BattleScene {
 
     this._initWorldBadges();
     this.resize();
+    this.renderer.shadowMap.needsUpdate = true;
     this.ready = true;
     this.startLoop();
   }
@@ -103,7 +108,17 @@ export class BattleScene {
       `;
       el.style.display = 'none';
       this.worldOverlayEl.appendChild(el);
-      this.frontBadges[laneId] = el;
+      this.frontBadges[laneId] = {
+        el,
+        tag: el.querySelector('.wfb-tag'),
+        barA: el.querySelector('.wfb-a'),
+        barB: el.querySelector('.wfb-b'),
+        numA: el.querySelector('.num-a'),
+        numB: el.querySelector('.num-b'),
+        lastPowA: -1,
+        lastPowB: -1,
+        lastTag: '',
+      };
     }
   }
 
@@ -128,6 +143,8 @@ export class BattleScene {
     const w = parent ? parent.clientWidth : window.innerWidth;
     const h = parent ? parent.clientHeight : window.innerHeight;
     if (w <= 0 || h <= 0) return;
+    this.viewW = w;
+    this.viewH = h;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -148,6 +165,9 @@ export class BattleScene {
       if (snap.events && snap.events.length) {
         this.buildings.handleEvents(snap.events);
         for (const ev of snap.events) {
+          if (ev.type === 'tower_build' || ev.type === 'tower_upgrade' || ev.type === 'tower_destroy' || ev.type === 'base_upgrade') {
+            this.renderer.shadowMap.needsUpdate = true;
+          }
           if (ev.type === 'ult_purge' && this.effects) {
             const fracs = ev.team === 'A' ? [0.16, 0.32, 0.48] : [0.84, 0.68, 0.52];
             for (const laneId of LANE_IDS) {
@@ -265,11 +285,9 @@ export class BattleScene {
 
   _projectToScreen(x, y, z) {
     this._projVec.set(x, y, z).project(this.camera);
-    const w = this.canvas.clientWidth;
-    const h = this.canvas.clientHeight;
     return {
-      x: (this._projVec.x * 0.5 + 0.5) * w,
-      y: (-this._projVec.y * 0.5 + 0.5) * h,
+      x: (this._projVec.x * 0.5 + 0.5) * this.viewW,
+      y: (-this._projVec.y * 0.5 + 0.5) * this.viewH,
       visible: this._projVec.z < 1,
     };
   }
@@ -277,14 +295,15 @@ export class BattleScene {
   _updateWorldBadges() {
     if (!this.worldOverlayEl || !this.snapshot) return;
 
-    // 1. Frontline troop ratio bars & clash/breakthrough tags
+    // 1. Frontline troop ratio bars & clash/breakthrough tags (cached refs, zero forced reflow)
     for (const laneId of LANE_IDS) {
-      const el = this.frontBadges[laneId];
+      const b = this.frontBadges[laneId];
+      if (!b) continue;
       const lane = this.snapshot.lanes[laneId];
       const powA = Math.round(lane.pool.A.n + 8 * lane.pool.A.e);
       const powB = Math.round(lane.pool.B.n + 8 * lane.pool.B.e);
       if (powA + powB < 1) {
-        el.style.display = 'none';
+        if (b.el.style.display !== 'none') b.el.style.display = 'none';
         continue;
       }
 
@@ -293,30 +312,37 @@ export class BattleScene {
       const y = getTerrainHeight(s.x, s.z) + 6.4;
       const scr = this._projectToScreen(s.x, y, s.z);
       if (!scr.visible) {
-        el.style.display = 'none';
+        if (b.el.style.display !== 'none') b.el.style.display = 'none';
         continue;
       }
 
-      el.style.display = 'flex';
-      el.style.transform = `translate(${Math.round(scr.x)}px, ${Math.round(scr.y)}px) translate(-50%, -100%)`;
+      if (b.el.style.display !== 'flex') b.el.style.display = 'flex';
+      b.el.style.transform = `translate3d(${Math.round(scr.x)}px, ${Math.round(scr.y)}px, 0) translate(-50%, -100%)`;
 
-      const pctA = Math.round((powA / Math.max(1, powA + powB)) * 100);
-      el.querySelector('.wfb-a').style.width = `${pctA}%`;
-      el.querySelector('.wfb-b').style.width = `${100 - pctA}%`;
-      el.querySelector('.num-a').textContent = powA;
-      el.querySelector('.num-b').textContent = powB;
+      if (b.lastPowA !== powA || b.lastPowB !== powB) {
+        b.lastPowA = powA;
+        b.lastPowB = powB;
+        const pctA = Math.round((powA / Math.max(1, powA + powB)) * 100);
+        b.barA.style.width = `${pctA}%`;
+        b.barB.style.width = `${100 - pctA}%`;
+        b.numA.textContent = powA;
+        b.numB.textContent = powB;
+      }
 
-      const tag = el.querySelector('.wfb-tag');
       const frac = dist / lane.total;
+      let nextTag = '';
+      let nextCls = 'wfb-tag';
       if (frac > 0.82 || frac < 0.18) {
-        tag.textContent = '🔥 돌파 임박!';
-        tag.className = 'wfb-tag urgent';
+        nextTag = '🔥 돌파 임박!';
+        nextCls = 'wfb-tag urgent';
       } else if (lane.clashing && powA + powB >= 45) {
-        tag.textContent = '⚔️ 대규모 격전';
-        tag.className = 'wfb-tag clash';
-      } else {
-        tag.textContent = '';
-        tag.className = 'wfb-tag';
+        nextTag = '⚔️ 대규모 격전';
+        nextCls = 'wfb-tag clash';
+      }
+      if (b.lastTag !== nextTag) {
+        b.lastTag = nextTag;
+        b.tag.textContent = nextTag;
+        b.tag.className = nextCls;
       }
     }
 
