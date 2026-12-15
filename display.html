@@ -88,6 +88,28 @@
           <option value="10" selected>10 vs 10</option>
           <option value="20">20 vs 20</option>
         </select>
+        <select id="sim-strat-a" class="sim-select" title="블루팀(A) 공격로 전략" style="border-color:rgba(93,178,255,0.65);">
+          <option value="reactive" selected>🔵 방어형 (밀리는 라인)</option>
+          <option value="balanced">🔵 균등 (1:1:1)</option>
+          <option value="mid_focus">🔵 중앙 집중 (70%)</option>
+          <option value="top_focus">🔵 상단 집중 (70%)</option>
+          <option value="bot_focus">🔵 하단 집중 (70%)</option>
+          <option value="all_mid">🔵 중앙 올인 (100%)</option>
+          <option value="all_top">🔵 상단 올인 (100%)</option>
+          <option value="all_bot">🔵 하단 올인 (100%)</option>
+          <option value="random">🔵 무작위 (랜덤)</option>
+        </select>
+        <select id="sim-strat-b" class="sim-select" title="레드팀(B) 공격로 전략" style="border-color:rgba(255,107,107,0.65);">
+          <option value="reactive" selected>🔴 방어형 (밀리는 라인)</option>
+          <option value="balanced">🔴 균등 (1:1:1)</option>
+          <option value="mid_focus">🔴 중앙 집중 (70%)</option>
+          <option value="top_focus">🔴 상단 집중 (70%)</option>
+          <option value="bot_focus">🔴 하단 집중 (70%)</option>
+          <option value="all_mid">🔴 중앙 올인 (100%)</option>
+          <option value="all_top">🔴 상단 올인 (100%)</option>
+          <option value="all_bot">🔴 하단 올인 (100%)</option>
+          <option value="random">🔴 무작위 (랜덤)</option>
+        </select>
         <button type="button" id="sim-restart" class="mw-btn mw-btn-gold" style="padding:5px 12px;font-size:12px;">🔄 재시작</button>
         <span id="sim-stats" class="sim-stats">정답 0 vs 0 (차 0) · 강화 Lv0/Lv0</span>
       </div>

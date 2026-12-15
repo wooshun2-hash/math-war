@@ -31,6 +31,23 @@ function applyDisplayStaticI18n() {
       <option value="1.4">Blue Dominant (1.4 : 1)</option>
     `;
   }
+  const fillStratEn = (id, dot) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = `
+      <option value="reactive" selected>${dot} Defensive (Weak Lane)</option>
+      <option value="balanced">${dot} Balanced (1:1:1)</option>
+      <option value="mid_focus">${dot} Mid Focus (70%)</option>
+      <option value="top_focus">${dot} Top Focus (70%)</option>
+      <option value="bot_focus">${dot} Bot Focus (70%)</option>
+      <option value="all_mid">${dot} All-In Mid (100%)</option>
+      <option value="all_top">${dot} All-In Top (100%)</option>
+      <option value="all_bot">${dot} All-In Bot (100%)</option>
+      <option value="random">${dot} Random</option>
+    `;
+  };
+  fillStratEn('sim-strat-a', '🔵');
+  fillStratEn('sim-strat-b', '🔴');
   setText('#sim-restart', '🔄 Restart');
   setText('.seg-noise .seg-label', '🎤 Quiet Bonus');
   setText('#noise-sub', 'Mic OFF');
@@ -821,6 +838,49 @@ let simBots = [];
 let simSpeed = 5;
 let simTimer = null;
 
+function pickSimLane(b, game) {
+  const strat =
+    b.team === 'A'
+      ? document.getElementById('sim-strat-a')?.value || 'reactive'
+      : document.getElementById('sim-strat-b')?.value || 'reactive';
+
+  if (strat === 'all_top') return 'top';
+  if (strat === 'all_mid') return 'mid';
+  if (strat === 'all_bot') return 'bot';
+  if (strat === 'top_focus') {
+    const x = Math.random();
+    return x < 0.7 ? 'top' : x < 0.85 ? 'mid' : 'bot';
+  }
+  if (strat === 'mid_focus') {
+    const x = Math.random();
+    return x < 0.7 ? 'mid' : x < 0.85 ? 'top' : 'bot';
+  }
+  if (strat === 'bot_focus') {
+    const x = Math.random();
+    return x < 0.7 ? 'bot' : x < 0.85 ? 'mid' : 'top';
+  }
+  if (strat === 'balanced') {
+    const lane = LANE_IDS[b.rr % 3];
+    b.rr += 1;
+    return lane;
+  }
+  if (strat === 'reactive') {
+    if (Math.random() < 0.7) {
+      return LANE_IDS.reduce((best, id) => {
+        const l = game.lanes[id];
+        const bL = game.lanes[best];
+        const th = b.team === 'A' ? 1 - l.front / l.total : l.front / l.total;
+        const bTh = b.team === 'A' ? 1 - bL.front / bL.total : bL.front / bL.total;
+        return th > bTh ? id : best;
+      }, 'mid');
+    }
+    const lane = LANE_IDS[b.rr % 3];
+    b.rr += 1;
+    return lane;
+  }
+  return LANE_IDS[Math.floor(Math.random() * 3)];
+}
+
 function startLocalSim() {
   if (simTimer) clearInterval(simTimer);
   const perTeam = Number(document.getElementById('sim-count')?.value || 10);
@@ -845,7 +905,7 @@ function startLocalSim() {
       simGame.setPlayerTier(pid, tier);
       const baseSec = tier === 'easy' ? 18 : tier === 'mid' ? 30 : 52;
       const acc = Math.min(0.95, (tier === 'easy' ? 0.86 : tier === 'mid' ? 0.76 : 0.66) * (0.7 + 0.3 * sk));
-      simBots.push({ pid, team, baseSec: baseSec / sk, acc, nextAt: Math.random() * 10 + 2 });
+      simBots.push({ pid, team, baseSec: baseSec / sk, acc, nextAt: Math.random() * 10 + 2, rr: i % 3 });
     }
   }
   endOverlayDismissed = false;
@@ -869,7 +929,7 @@ function startLocalSim() {
           if (simGame.elapsed >= b.nextAt) {
             const p = simGame.players.get(b.pid);
             if (p && p.problem && simGame.elapsed >= p.cooldownUntil) {
-              const lane = LANE_IDS[Math.floor(Math.random() * 3)];
+              const lane = pickSimLane(b, simGame);
               const ok = Math.random() < b.acc;
               simGame.submitAnswer(b.pid, ok ? String(p.problem.answer) : '999999', lane);
               const stats = [['atk', p.atkLevel], ['spd', p.spdLevel], ['def', p.defLevel]].sort((x, y) => x[1] - y[1]);
