@@ -250,6 +250,71 @@
       color: #fff6dc; padding: 10px 18px; border-radius: 999px; font-weight: 700;
       z-index: 99; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65); white-space: nowrap;
     }
+
+    /* High-Craft Objective, Bounty, & 5-Streak Hero UI */
+    .stu-obj-bar {
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: linear-gradient(90deg, rgba(160, 42, 14, 0.94), rgba(220, 108, 18, 0.94));
+      border: 1.5px solid #ffd470;
+      box-shadow: 0 4px 16px rgba(245, 120, 20, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .stu-obj-bar.baron {
+      background: linear-gradient(90deg, rgba(84, 28, 152, 0.95), rgba(148, 52, 214, 0.95));
+      border-color: #e4b4ff;
+      box-shadow: 0 4px 16px rgba(168, 85, 247, 0.4);
+    }
+    .stu-obj-bar.hidden { display: none; }
+    .stu-obj-top {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12.5px; font-weight: 900; color: #fff8e2;
+    }
+    .stu-obj-track {
+      height: 8px; border-radius: 999px; overflow: hidden; display: flex;
+      background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .stu-obj-a { background: #4aa8ff; transition: width 0.25s; }
+    .stu-obj-b { background: #ff5b5b; transition: width 0.25s; }
+
+    .stu-status-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      flex-wrap: wrap;
+    }
+    .stu-hero-gauge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(16, 22, 36, 0.9);
+      border: 1px solid rgba(226, 185, 92, 0.42);
+      font-size: 11.5px; font-weight: 800; color: #f6df9d;
+    }
+    .hero-dots { display: inline-flex; gap: 4px; }
+    .hero-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 220, 120, 0.35);
+      transition: transform 0.2s, background 0.2s;
+    }
+    .hero-dot.on {
+      background: #ffd452;
+      border-color: #fff6cf;
+      box-shadow: 0 0 8px rgba(255, 212, 82, 0.85);
+      transform: scale(1.12);
+    }
+    .stu-buff-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 800; color: #fff8e2;
+      background: linear-gradient(90deg, rgba(178, 72, 14, 0.95), rgba(235, 138, 28, 0.95));
+      border: 1px solid #ffd875;
+    }
+    .stu-buff-pill.baron {
+      background: linear-gradient(90deg, rgba(96, 30, 175, 0.95), rgba(168, 60, 232, 0.95));
+      border-color: #e4b4ff;
+    }
+    .stu-buff-pill.hidden { display: none; }
   </style>
 </head>
 <body>
@@ -316,6 +381,30 @@
 
       <!-- Math Problem & Controls -->
       <div id="stu-battle" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+        <!-- Live Central Objective Banner -->
+        <div id="stu-obj-bar" class="stu-obj-bar hidden">
+          <div class="stu-obj-top">
+            <span id="stu-obj-title">🐉 화염 드래곤 쟁탈전!</span>
+            <span id="stu-obj-score">0 vs 0 · 01:00</span>
+          </div>
+          <div class="stu-obj-track">
+            <div id="stu-obj-a" class="stu-obj-a" style="width:50%"></div>
+            <div id="stu-obj-b" class="stu-obj-b" style="width:50%"></div>
+          </div>
+        </div>
+
+        <!-- 5-Streak Golden Knight Gauge & Active Team Buff/Bounty -->
+        <div class="stu-status-row">
+          <div class="stu-hero-gauge">
+            <span>✨ 황금 기사</span>
+            <span id="hero-dots" class="hero-dots">
+              <span class="hero-dot"></span><span class="hero-dot"></span><span class="hero-dot"></span><span class="hero-dot"></span><span class="hero-dot"></span>
+            </span>
+            <span id="hero-gauge-txt">0/5</span>
+          </div>
+          <span id="stu-buff-pill" class="stu-buff-pill hidden">🔥 역전 보너스 +35%</span>
+        </div>
+
         <div class="tier-tabs">
           <button class="tier-btn active" data-tier="easy">하<small>병사 1 · 10G · 10XP</small></button>
           <button class="tier-btn" data-tier="mid">중<small>병사 2 · 25G · 25XP</small></button>

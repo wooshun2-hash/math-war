@@ -1233,3 +1233,246 @@ html, body {
   font-size: 15px;
 }
 .plan-end-btn.hidden { display: none; }
+
+/* ---- Team Status Strip (Dragon/Baron Buff & Underdog Bounty) ---- */
+.team-status-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  min-height: 20px;
+  flex-wrap: wrap;
+}
+.team-status-strip.right { justify-content: flex-end; }
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.status-chip.bounty {
+  background: linear-gradient(90deg, rgba(168, 70, 12, 0.95), rgba(234, 138, 28, 0.95));
+  border: 1px solid #ffd875;
+  color: #fff8e2;
+  animation: chipPulse 1.8s ease-in-out infinite;
+}
+.status-chip.buff-dragon {
+  background: linear-gradient(90deg, rgba(185, 35, 20, 0.96), rgba(245, 118, 25, 0.96));
+  border: 1px solid #ffb86c;
+  color: #fff5e8;
+}
+.status-chip.buff-baron {
+  background: linear-gradient(90deg, rgba(102, 34, 185, 0.96), rgba(182, 68, 245, 0.96));
+  border: 1px solid #e7b5ff;
+  color: #fbf2ff;
+}
+@keyframes chipPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.22); }
+}
+
+/* ---- Central Objective Contest HUD (Dragon / Baron) ---- */
+#obj-hud.obj-hud {
+  position: absolute !important;
+  top: 86px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+#obj-hud.hidden { display: none !important; }
+
+.obj-next-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 13px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(18, 26, 40, 0.92), rgba(10, 15, 24, 0.94));
+  border: 1px solid rgba(226, 185, 92, 0.55);
+  color: #f3e0b0;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+.obj-next-pill.hidden { display: none; }
+
+.obj-live-card {
+  width: 440px;
+  padding: 10px 16px 11px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(28, 16, 12, 0.96), rgba(14, 10, 14, 0.97));
+  border: 2px solid #f59e0b;
+  box-shadow: 0 0 28px rgba(245, 130, 22, 0.45), 0 10px 26px rgba(0, 0, 0, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  animation: objSlideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.obj-live-card.baron {
+  background: linear-gradient(180deg, rgba(28, 14, 46, 0.96), rgba(14, 10, 24, 0.97));
+  border-color: #c084fc;
+  box-shadow: 0 0 30px rgba(168, 85, 247, 0.5), 0 10px 26px rgba(0, 0, 0, 0.78);
+}
+.obj-live-card.hidden { display: none; }
+
+@keyframes objSlideIn {
+  from { opacity: 0; transform: translateY(-14px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.obj-live-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.obj-live-badge {
+  font-size: 14px;
+  font-weight: 900;
+  color: #fff2cc;
+  letter-spacing: -0.03em;
+  text-shadow: 0 1px 8px rgba(255, 160, 40, 0.55);
+}
+.obj-live-card.baron .obj-live-badge {
+  color: #f4e3ff;
+  text-shadow: 0 1px 10px rgba(192, 132, 252, 0.7);
+}
+.obj-live-timer {
+  font-family: var(--font-num);
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffe382;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 220, 120, 0.45);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.obj-tug-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.obj-score {
+  font-family: var(--font-num);
+  font-size: 19px;
+  font-weight: 900;
+  min-width: 34px;
+  text-align: center;
+}
+.obj-score.team-a { color: #67b6ff; text-shadow: 0 0 10px rgba(58, 148, 255, 0.6); }
+.obj-score.team-b { color: #ff7a7a; text-shadow: 0 0 10px rgba(255, 76, 76, 0.6); }
+
+.obj-tug-track {
+  position: relative;
+  flex: 1;
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+  background: rgba(8, 12, 20, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.obj-bar-a {
+  height: 100%;
+  background: linear-gradient(90deg, #1d5fd1, #55b0ff);
+  transition: width 0.25s ease;
+}
+.obj-bar-b {
+  height: 100%;
+  background: linear-gradient(90deg, #ff6868, #b81d1d);
+  transition: width 0.25s ease;
+}
+.obj-tug-mid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: rgba(255, 245, 210, 0.85);
+  transform: translateX(-50%);
+}
+.obj-live-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: #e6d6b5;
+  text-align: center;
+  letter-spacing: -0.02em;
+}
+
+/* ---- High-Craft Event Cut-in Banner (5-Streak Hero / Objective Win) ---- */
+#event-cutin.event-cutin {
+  position: absolute !important;
+  top: 190px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 27;
+  pointer-events: none;
+  min-width: 400px;
+  max-width: 560px;
+  padding: 2px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ffe285, #c89b3c 45%, #fff3c4);
+  box-shadow: 0 0 36px rgba(255, 205, 70, 0.55), 0 12px 28px rgba(0, 0, 0, 0.82);
+  animation: cutinPop 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#event-cutin.event-cutin.theme-baron {
+  background: linear-gradient(135deg, #e8b5ff, #8b3dff 45%, #ffd980);
+  box-shadow: 0 0 40px rgba(168, 85, 247, 0.65), 0 12px 28px rgba(0, 0, 0, 0.85);
+}
+#event-cutin.event-cutin.theme-dragon {
+  background: linear-gradient(135deg, #ffc46b, #ea4c1d 45%, #ffe699);
+  box-shadow: 0 0 40px rgba(245, 110, 30, 0.65), 0 12px 28px rgba(0, 0, 0, 0.85);
+}
+#event-cutin.hidden { display: none !important; }
+
+.ec-inner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 22px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(16, 22, 34, 0.96), rgba(10, 14, 22, 0.98));
+}
+.ec-icon {
+  font-size: 34px;
+  line-height: 1;
+  filter: drop-shadow(0 0 10px rgba(255, 215, 100, 0.7));
+}
+.ec-eyebrow {
+  font-family: var(--font-num);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #ffd875;
+}
+.ec-title {
+  font-size: 21px;
+  font-weight: 900;
+  color: #fff9e8;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  margin-top: 1px;
+}
+.ec-sub {
+  font-size: 13px;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-top: 2px;
+  letter-spacing: -0.02em;
+}
+@keyframes cutinPop {
+  from { opacity: 0; transform: translateX(-50%) translateY(-12px) scale(0.88); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}

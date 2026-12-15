@@ -176,6 +176,17 @@ export class BattleScene {
               }
             }
           }
+          if ((ev.type === 'obj_start' || ev.type === 'obj_win') && this.effects) {
+            const cy = getTerrainHeight(0, 0);
+            this.effects.spawnGoldAura(0, cy + 2.5, 0, 55);
+            this.effects.spawnUltShockwave(0, cy + 0.5, 0, ev.team || 'A');
+            this.triggerShake(1.4, 0.45);
+          }
+          if (ev.type === 'hero_summon' && this.effects) {
+            const pt = sampleLane(ev.lane || 'mid', ev.team === 'A' ? 0.08 : 0.92);
+            const y = getTerrainHeight(pt.x, pt.z);
+            this.effects.spawnGoldAura(pt.x, y + 2.0, pt.z, 32);
+          }
         }
       }
     }

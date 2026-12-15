@@ -421,8 +421,12 @@ function handleAnswerResult(res) {
   if (res.correct) {
     resetAnswerInputs();
     fb.style.color = '#1e7e34';
-    const eliteTxt = res.elites > 0 ? ` + 정예 ${res.elites}` : '';
-    fb.textContent = `✅ 정답! ${LANE_LABELS[res.lane]} 병사 ${res.soldiers}${eliteTxt} 출격! (+${res.gold}G · +${res.exp} EXP)`;
+    const eliteTxt = res.elites > 0 ? ` + ✨황금정예 ${res.elites}` : '';
+    const objTxt = res.objPts > 0 ? ` · 쟁탈전 +${res.objPts}점!` : '';
+    fb.textContent = `✅ 정답! ${LANE_LABELS[res.lane]} 병사 ${res.soldiers}${eliteTxt} 출격! (+${res.gold}G · +${res.exp} EXP${objTxt})`;
+    if (res.heroTriggered) {
+      showToast(`✨ 5연속 정답! 황금 정예 기사 출격!!`);
+    }
   } else {
     fb.style.color = '#c92a2a';
     fb.textContent = `❌ 오답! 성채 체력 -${res.hpPenalty || 2} · ${res.cooldown}초 뒤 다시 도전하세요.`;
@@ -435,6 +439,13 @@ function renderPlayerState() {
   document.getElementById('st-streak').textContent = `🔥 ${playerState.streak}연속`;
   document.getElementById('st-solved').textContent = `✅ ${playerState.solved}문제`;
   document.getElementById('st-gold').textContent = `🪙 ${myGold}G`;
+
+  // 5-Streak Golden Knight gauge
+  const mod = playerState.streak > 0 ? (playerState.streak % 5 === 0 ? 5 : playerState.streak % 5) : 0;
+  const dots = document.querySelectorAll('#hero-dots .hero-dot');
+  dots.forEach((d, idx) => d.classList.toggle('on', idx < mod));
+  const hgTxt = document.getElementById('hero-gauge-txt');
+  if (hgTxt) hgTxt.textContent = mod === 4 ? '4/5 다음 정답 시 소환!' : `${mod}/5`;
   const shopGoldEl = document.getElementById('shop-gold-label');
   if (shopGoldEl) shopGoldEl.textContent = `보유 ${myGold}G`;
 
@@ -491,11 +502,59 @@ function renderSnapshot(snap) {
     document.getElementById(`lpct-${id}`).textContent = `우리 진격 ${myPct}%`;
   }
 
-  // Upgrade & noise bonus toasts for my team
+  // Live Objective Bar & Team Buff/Bounty Pill for student
+  const objBar = document.getElementById('stu-obj-bar');
+  const obj = snap.objective;
+  if (objBar && obj) {
+    if (snap.status === 'playing' && obj.active) {
+      objBar.classList.remove('hidden');
+      const isBaron = obj.type === 'baron';
+      objBar.classList.toggle('baron', isBaron);
+      document.getElementById('stu-obj-title').textContent = isBaron
+        ? '👑 바론 내셔 쟁탈전! (정답 시 점수 획득)'
+        : '🐉 화염 드래곤 쟁탈전! (정답 시 점수 획득)';
+      const myScore = profile.team === 'A' ? obj.scoreA : obj.scoreB;
+      const oppScore = profile.team === 'A' ? obj.scoreB : obj.scoreA;
+      document.getElementById('stu-obj-score').textContent = `우리 ${myScore} vs ${oppScore} · ${obj.remaining}s`;
+      const tot = obj.scoreA + obj.scoreB;
+      const pctA = tot > 0 ? Math.max(8, Math.min(92, (obj.scoreA / tot) * 100)) : 50;
+      document.getElementById('stu-obj-a').style.width = `${pctA}%`;
+      document.getElementById('stu-obj-b').style.width = `${100 - pctA}%`;
+    } else {
+      objBar.classList.add('hidden');
+    }
+  }
+
+  const buffPill = document.getElementById('stu-buff-pill');
+  const myTmSnap = snap.teams?.[profile.team];
+  if (buffPill && myTmSnap) {
+    buffPill.classList.remove('baron');
+    if (myTmSnap.buffType && myTmSnap.buffRemaining > 0) {
+      buffPill.classList.remove('hidden');
+      if (myTmSnap.buffType === 'baron') {
+        buffPill.classList.add('baron');
+        buffPill.textContent = `👑 바론 버프 공1.6x (${myTmSnap.buffRemaining}s)`;
+      } else {
+        buffPill.textContent = `🔥 드래곤 광폭화 공1.45x (${myTmSnap.buffRemaining}s)`;
+      }
+    } else if (myTmSnap.underdog && snap.status === 'playing') {
+      buffPill.classList.remove('hidden');
+      buffPill.textContent = '🔥 역전 보너스 EXP·G +35%';
+    } else {
+      buffPill.classList.add('hidden');
+    }
+  }
+
+  // Upgrade, objective & noise bonus toasts for my team
   for (const ev of snap.events || []) {
     if (seenEvents.has(ev.id)) continue;
     seenEvents.add(ev.id);
-    if (ev.team === profile.team) {
+    if (ev.type === 'obj_start') {
+      showToast(ev.objType === 'baron' ? '👑 바론 내셔 출현! 60초 쟁탈전 시작!' : '🐉 화염 드래곤 출현! 60초 쟁탈전 시작!');
+    } else if (ev.type === 'obj_win') {
+      const wName = snap.teams?.[ev.team]?.name || ev.team;
+      showToast(ev.team === profile.team ? `🏆 우리 반 ${ev.label} 처치! 버프 발동!` : `⚠️ ${wName}이(가) ${ev.label}을(를) 처치했습니다!`);
+    } else if (ev.team === profile.team) {
       if (ev.type === 'army_upgrade') {
         showToast(`⚔️ ${ev.label} 달성! (전 병력 공·방 +${ev.pct || ev.level * 12}%)`);
       } else if (ev.type === 'tower_build' || ev.type === 'tower_upgrade' || ev.type === 'base_upgrade') {

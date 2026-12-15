@@ -35,6 +35,7 @@
               <div class="hp-ticks"></div>
               <span id="hp-text-a" class="hp-text">4500 / 4500</span>
             </div>
+            <div id="status-strip-a" class="team-status-strip"></div>
           </div>
         </div>
 
@@ -56,6 +57,7 @@
               <div class="hp-ticks"></div>
               <span id="hp-text-b" class="hp-text">4500 / 4500</span>
             </div>
+            <div id="status-strip-b" class="team-status-strip right"></div>
           </div>
           <div class="crest crest-b" aria-hidden="true">
             <svg viewBox="0 0 36 36" width="28" height="28" fill="none">
@@ -100,6 +102,43 @@
         <button id="btn-ult" class="mw-btn dock-btn dock-ult" type="button">
           ⚡ 궁극기 · 진영 수호 <span id="ult-count" class="dock-badge">1/1</span>
         </button>
+      </div>
+
+      <!-- Central Objective Contest HUD (Dragon / Baron Live Scoreboard) -->
+      <div id="obj-hud" class="obj-hud hidden">
+        <div id="obj-countdown-pill" class="obj-next-pill hidden">
+          <span id="obj-next-icon">🐉</span>
+          <span id="obj-next-text">화염 드래곤 출현까지 04:00</span>
+        </div>
+        <div id="obj-live-card" class="obj-live-card hidden">
+          <div class="obj-live-top">
+            <span id="obj-live-badge" class="obj-live-badge">🐉 화염 드래곤 쟁탈전</span>
+            <span id="obj-live-timer" class="obj-live-timer">01:00</span>
+          </div>
+          <div class="obj-tug-row">
+            <span id="obj-score-a" class="obj-score team-a">0</span>
+            <div class="obj-tug-track">
+              <div id="obj-bar-a" class="obj-bar-a" style="width:50%"></div>
+              <div id="obj-bar-b" class="obj-bar-b" style="width:50%"></div>
+              <div class="obj-tug-mid"></div>
+            </div>
+            <span id="obj-score-b" class="obj-score team-b">0</span>
+          </div>
+          <div id="obj-live-sub" class="obj-live-sub">정답 맞히면 점수 획득 (하 1 · 중 2 · 상 3) · 승리 시 광폭화 + 거대 정예 기사!</div>
+        </div>
+      </div>
+
+      <!-- High-Craft Event Cut-in Banner (5-Streak Hero / Objective Capture) -->
+      <div id="event-cutin" class="event-cutin hidden">
+        <div class="ec-glow"></div>
+        <div class="ec-inner">
+          <div id="ec-icon" class="ec-icon">✨</div>
+          <div class="ec-copy">
+            <div id="ec-eyebrow" class="ec-eyebrow">LEGENDARY SUMMON</div>
+            <div id="ec-title" class="ec-title">황금 정예 기사 출격!</div>
+            <div id="ec-sub" class="ec-sub">5연속 정답 달성!</div>
+          </div>
+        </div>
       </div>
 
       <!-- Ultimate Dramatic Banner & Toast -->

@@ -73,6 +73,19 @@ export class Game {
     this.planCallerTeam = null;
     this.autoStartRemaining = 0;
 
+    // Central Objective Contest (Dragon / Baron every 5 min, first at 4 min)
+    this.objective = {
+      active: false,
+      round: 0,
+      type: 'dragon', // 'dragon' | 'baron'
+      label: '화염 드래곤',
+      remaining: 0,
+      duration: 60,
+      scoreA: 0,
+      scoreB: 0,
+      nextSpawnAt: 240, // 4:00 first spawn, then every 300s
+    };
+
     this.teams = {
       A: this._createTeamState('A'),
       B: this._createTeamState('B'),
@@ -143,6 +156,10 @@ export class Game {
       ready: false,
       timeoutsLeft: 2,
       ultCharges: this.cfg.mode === 'intra' ? 0 : 1,
+      buffType: null, // 'dragon' | 'baron' | null
+      buffRemaining: 0,
+      buffAtkMult: 1.0,
+      buffSpdMult: 1.0,
     };
   }
 
@@ -464,9 +481,17 @@ export class Game {
     const mult = this._calcSpawnMultiplier(p.team, p.streak);
     const stage = TIMELINE[this.stageIdx] || TIMELINE[0];
     const soldiers = Math.max(1, Math.round(reward.soldiers * mult));
-    const elites = reward.elites;
-    const expGain = Math.round(reward.exp * (stage.spawnMult || 1.0));
-    const goldGain = reward.gold + Math.min(10, Math.max(0, p.streak - 1) * 2);
+
+    // 5-streak Golden Elite Knight summon!
+    const heroTriggered = p.streak > 0 && p.streak % 5 === 0;
+    const elites = reward.elites + (heroTriggered ? 1 : 0);
+
+    // Underdog Bounty (+35% EXP & Gold when behind)
+    const underdog = this._isUnderdog(p.team);
+    const bountyMult = underdog ? 1.35 : 1.0;
+
+    const expGain = Math.round(reward.exp * (stage.spawnMult || 1.0) * bountyMult);
+    const goldGain = Math.round((reward.gold + Math.min(10, Math.max(0, p.streak - 1) * 2)) * bountyMult);
 
     const tm = this.teams[p.team];
     tm.exp += expGain;
@@ -478,6 +503,14 @@ export class Game {
     p.goldEarned += goldGain;
     p.soldiersSpawned += soldiers + elites * 8;
 
+    // Objective Contest scoring (easy: 1, mid: 2, hard: 3)
+    let objPts = 0;
+    if (this.objective.active) {
+      objPts = p.tier === 'hard' ? 3 : p.tier === 'mid' ? 2 : 1;
+      if (p.team === 'A') this.objective.scoreA += objPts;
+      else this.objective.scoreB += objPts;
+    }
+
     // Dispatch marching squad with ONLY this student's ATK / SPD / DEF stats (strong RPG scaling!)
     const squadStats = {
       atkMult: 1 + p.atkLevel * 0.30,
@@ -485,7 +518,18 @@ export class Game {
       defMult: 1 + p.defLevel * 0.35,
       upgradeLv: p.atkLevel + p.spdLevel + p.defLevel,
     };
-    this._spawnMarching(p.team, chosenLane, soldiers, elites, 'solve', squadStats);
+    this._spawnMarching(p.team, chosenLane, soldiers, elites, heroTriggered ? 'hero' : 'solve', squadStats);
+
+    if (heroTriggered) {
+      const tName = this.cfg.teamNames[p.team];
+      this._addLog('hero', `✨ ${tName} [${p.name}] ${p.streak}연속 정답! 황금 정예 기사 출격!`, p.team);
+      this._pushEvent('hero_summon', {
+        team: p.team,
+        name: p.name,
+        streak: p.streak,
+        lane: chosenLane,
+      });
+    }
 
     // Check auto-upgrade immediately using team EXP
     this._tryAutoUpgrades(p.team);
@@ -498,6 +542,9 @@ export class Game {
       correct: true,
       soldiers,
       elites,
+      heroTriggered,
+      underdog,
+      objPts,
       exp: expGain,
       gold: goldGain,
       lane: chosenLane,
@@ -663,14 +710,131 @@ export class Game {
     }
   }
 
-  // ---- Team EXP -> Whole-Army Enhancement ----
+  // ---- Team EXP -> Whole-Army Enhancement + Objective Buffs + Underdog Bounty ----
+  _countAliveTowers(team) {
+    let c = 0;
+    for (const id of LANE_IDS) {
+      for (const tw of this.lanes[id].towers) {
+        if (tw.team === team && tw.level > 0 && tw.hp > 0) c++;
+      }
+    }
+    return c;
+  }
+
+  _isUnderdog(team) {
+    const opp = team === 'A' ? 'B' : 'A';
+    const myTm = this.teams[team];
+    const oppTm = this.teams[opp];
+    const myTw = this._countAliveTowers(team);
+    const oppTw = this._countAliveTowers(opp);
+    if (oppTw - myTw >= 2) return true;
+    const myRatio = myTm.baseHp / Math.max(1, myTm.baseMaxHp);
+    const oppRatio = oppTm.baseHp / Math.max(1, oppTm.baseMaxHp);
+    if (oppRatio - myRatio >= 0.15) return true;
+    if (oppTm.totalSolved - myTm.totalSolved >= 30) return true;
+    return false;
+  }
+
   _getArmyBuffs(team) {
-    const lv = this.teams[team]?.armyLevel || 0;
+    const tm = this.teams[team];
+    const lv = tm?.armyLevel || 0;
+    const hasBuff = (tm?.buffRemaining || 0) > 0;
     return {
-      atk: 1 + lv * 0.12,
+      atk: (1 + lv * 0.12) * (hasBuff ? tm.buffAtkMult : 1.0),
       def: 1 + lv * 0.12,
-      spd: 1 + lv * 0.04,
+      spd: (1 + lv * 0.04) * (hasBuff ? tm.buffSpdMult : 1.0),
     };
+  }
+
+  _tickObjective(dt) {
+    // Decrement active team Dragon/Baron buffs
+    for (const t of ['A', 'B']) {
+      const tm = this.teams[t];
+      if (tm.buffRemaining > 0) {
+        tm.buffRemaining = Math.max(0, tm.buffRemaining - dt);
+        if (tm.buffRemaining <= 0) {
+          tm.buffType = null;
+          tm.buffAtkMult = 1.0;
+          tm.buffSpdMult = 1.0;
+        }
+      }
+    }
+
+    const obj = this.objective;
+    if (!obj.active) {
+      if (this.elapsed >= obj.nextSpawnAt && this.stageRemaining > 90) {
+        obj.round += 1;
+        const isBaron = obj.round % 2 === 0;
+        obj.active = true;
+        obj.type = isBaron ? 'baron' : 'dragon';
+        obj.label = isBaron ? '바론 내셔' : '화염 드래곤';
+        obj.duration = 60;
+        obj.remaining = 60;
+        obj.scoreA = 0;
+        obj.scoreB = 0;
+        obj.nextSpawnAt = this.elapsed + 300; // every 5 min
+        this._addLog(
+          'objective',
+          isBaron
+            ? `👑 [바론 내셔 출현!] 60초 동안 더 많은 점수를 얻은 반에게 바론 버프 + 정예 기사 2기!`
+            : `🐉 [화염 드래곤 출현!] 60초 동안 더 많은 점수를 얻은 반에게 광폭화 + 정예 기사 출격!`
+        );
+        this._pushEvent('obj_start', {
+          round: obj.round,
+          objType: obj.type,
+          label: obj.label,
+        });
+      }
+      return;
+    }
+
+    obj.remaining -= dt;
+    if (obj.remaining <= 0) {
+      obj.active = false;
+      obj.remaining = 0;
+      const isBaron = obj.type === 'baron';
+      let winner = null;
+      if (obj.scoreA > obj.scoreB) winner = 'A';
+      else if (obj.scoreB > obj.scoreA) winner = 'B';
+
+      if (winner) {
+        const tm = this.teams[winner];
+        const wName = this.cfg.teamNames[winner];
+        tm.buffType = obj.type;
+        tm.buffRemaining = isBaron ? 45 : 40;
+        tm.buffAtkMult = isBaron ? 1.60 : 1.45;
+        tm.buffSpdMult = isBaron ? 1.25 : 1.0;
+
+        const eliteCount = isBaron ? 2 : 1;
+        const targetLane = this._mostThreatenedLane(winner);
+        this._spawnMarching(winner, targetLane, 0, eliteCount, 'objective', {
+          atkMult: 1.5,
+          spdMult: 1.15,
+          defMult: 1.6,
+          upgradeLv: 15,
+        });
+
+        this._addLog(
+          'objective',
+          isBaron
+            ? `👑 ${wName} 바론 내셔 처치! (${obj.scoreA}:${obj.scoreB}) 공 1.6배 · 이속 1.25배 + 거대 정예 기사 2기 출격!`
+            : `🔥 ${wName} 화염 드래곤 처치! (${obj.scoreA}:${obj.scoreB}) 40초 광폭화(공 1.45배) + 거대 정예 기사 출격!`,
+          winner
+        );
+        this._pushEvent('obj_win', {
+          team: winner,
+          objType: obj.type,
+          label: obj.label,
+          scoreA: obj.scoreA,
+          scoreB: obj.scoreB,
+          lane: targetLane,
+          elites: eliteCount,
+        });
+      } else {
+        this._addLog('objective', `⚖️ ${obj.label} 쟁탈전 무승부! (${obj.scoreA}:${obj.scoreB}) 오브젝트가 사라졌습니다.`);
+        this._pushEvent('obj_draw', { objType: obj.type, label: obj.label });
+      }
+    }
   }
 
   getNextUpgradeTarget(team) {
@@ -771,6 +935,9 @@ export class Game {
         tm.noiseQuietTimer = Math.max(0, tm.noiseQuietTimer - dt * 0.5);
       }
     }
+
+    // Central Objective Contest & Buff timers
+    this._tickObjective(dt);
 
     // Lane simulation
     for (const laneId of LANE_IDS) {
@@ -1142,6 +1309,10 @@ export class Game {
         noiseQuietProgress: Number((tm.noiseQuietTimer / this.cfg.noiseBonusInterval).toFixed(2)),
         noiseBonuses: tm.noiseBonuses,
         nextUpgrade,
+        underdog: this._isUnderdog(t),
+        buffType: tm.buffRemaining > 0 ? tm.buffType : null,
+        buffRemaining: Math.ceil(tm.buffRemaining || 0),
+        buffAtkMult: tm.buffRemaining > 0 ? tm.buffAtkMult : 1.0,
       };
     };
 
@@ -1220,6 +1391,17 @@ export class Game {
         B: buildTeamSnap('B'),
       },
       lanes: lanesSnap,
+      objective: {
+        active: this.objective.active,
+        round: this.objective.round,
+        type: this.objective.type,
+        label: this.objective.label,
+        remaining: Math.ceil(this.objective.remaining),
+        duration: this.objective.duration,
+        scoreA: this.objective.scoreA,
+        scoreB: this.objective.scoreB,
+        nextSpawnIn: this.objective.active ? 0 : Math.max(0, Math.ceil(this.objective.nextSpawnAt - this.elapsed)),
+      },
       logs: this.logs.slice(-14),
       events,
       result: this.result,

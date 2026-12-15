@@ -35,6 +35,7 @@ const btnUlt = document.getElementById('btn-ult');
 const btnEndTimeout = document.getElementById('btn-end-timeout');
 const ultBannerEl = document.getElementById('ult-banner');
 const displayToastEl = document.getElementById('display-toast');
+const eventCutinEl = document.getElementById('event-cutin');
 
 document.getElementById('room-code-pill').textContent = simMode
   ? '🤖 AI 봇 실시간 시뮬레이션'
@@ -66,6 +67,23 @@ function showUltBanner(teamName, wiped) {
   ultBannerEl.classList.remove('hidden');
   clearTimeout(showUltBanner._t);
   showUltBanner._t = setTimeout(() => ultBannerEl.classList.add('hidden'), 3400);
+}
+
+function showEventCutin({ icon, eyebrow, title, sub, theme = 'gold', duration = 3600 }) {
+  if (!eventCutinEl) return;
+  document.getElementById('ec-icon').textContent = icon;
+  document.getElementById('ec-eyebrow').textContent = eyebrow;
+  document.getElementById('ec-title').textContent = title;
+  document.getElementById('ec-sub').textContent = sub;
+  eventCutinEl.classList.remove('hidden', 'theme-dragon', 'theme-baron');
+  if (theme === 'dragon') eventCutinEl.classList.add('theme-dragon');
+  if (theme === 'baron') eventCutinEl.classList.add('theme-baron');
+  // Re-trigger animation cleanly
+  eventCutinEl.style.animation = 'none';
+  void eventCutinEl.offsetWidth;
+  eventCutinEl.style.animation = '';
+  clearTimeout(showEventCutin._t);
+  showEventCutin._t = setTimeout(() => eventCutinEl.classList.add('hidden'), duration);
 }
 
 function escapeHtml(str) {
@@ -252,6 +270,69 @@ function updateHUD(snap) {
     const pct = Math.max(0, Math.min(100, (tm.baseHp / Math.max(1, tm.baseMaxHp)) * 100));
     document.getElementById(`hp-fill-${lc}`).style.width = `${pct}%`;
     document.getElementById(`hp-text-${lc}`).textContent = `${tm.baseHp} / ${tm.baseMaxHp}`;
+
+    // Team Buffs (Dragon/Baron) & Underdog Bounty chips
+    const stripEl = document.getElementById(`status-strip-${lc}`);
+    if (stripEl) {
+      const chips = [];
+      if (tm.buffType && tm.buffRemaining > 0) {
+        if (tm.buffType === 'baron') {
+          chips.push(`<span class="status-chip buff-baron">👑 바론 버프 공1.6x · ${tm.buffRemaining}s</span>`);
+        } else {
+          chips.push(`<span class="status-chip buff-dragon">🔥 드래곤 광폭화 공1.45x · ${tm.buffRemaining}s</span>`);
+        }
+      }
+      if (tm.underdog && snap.status === 'playing') {
+        chips.push(`<span class="status-chip bounty">🔥 역전 현상금 EXP·G +35%</span>`);
+      }
+      const html = chips.join('');
+      if (stripEl._lastHtml !== html) {
+        stripEl._lastHtml = html;
+        stripEl.innerHTML = html;
+      }
+    }
+  }
+
+  // Central Objective Contest HUD (Dragon / Baron)
+  const objHud = document.getElementById('obj-hud');
+  const objNextPill = document.getElementById('obj-countdown-pill');
+  const objLiveCard = document.getElementById('obj-live-card');
+  const obj = snap.objective;
+  if (objHud && obj) {
+    if (snap.status !== 'playing') {
+      objHud.classList.add('hidden');
+    } else {
+      objHud.classList.remove('hidden');
+      if (obj.active) {
+        objNextPill.classList.add('hidden');
+        objLiveCard.classList.remove('hidden');
+        const isBaron = obj.type === 'baron';
+        objLiveCard.classList.toggle('baron', isBaron);
+        document.getElementById('obj-live-badge').textContent = isBaron
+          ? '👑 바론 내셔 쟁탈전'
+          : '🐉 화염 드래곤 쟁탈전';
+        document.getElementById('obj-live-timer').textContent = formatClock(obj.remaining);
+        document.getElementById('obj-score-a').textContent = obj.scoreA;
+        document.getElementById('obj-score-b').textContent = obj.scoreB;
+        const tot = obj.scoreA + obj.scoreB;
+        const pctA = tot > 0 ? Math.max(8, Math.min(92, (obj.scoreA / tot) * 100)) : 50;
+        document.getElementById('obj-bar-a').style.width = `${pctA}%`;
+        document.getElementById('obj-bar-b').style.width = `${100 - pctA}%`;
+        document.getElementById('obj-live-sub').textContent = isBaron
+          ? '정답 점수 (하1 · 중2 · 상3) · 승리 시 45초 공1.6배 + 정예 기사 2기!'
+          : '정답 점수 (하1 · 중2 · 상3) · 승리 시 40초 광폭화 + 거대 정예 기사!';
+      } else if (obj.nextSpawnIn > 0 && snap.stageRemaining > 90) {
+        objLiveCard.classList.add('hidden');
+        objNextPill.classList.remove('hidden');
+        const nextIsBaron = (obj.round + 1) % 2 === 0;
+        document.getElementById('obj-next-icon').textContent = nextIsBaron ? '👑' : '🐉';
+        document.getElementById('obj-next-text').textContent = nextIsBaron
+          ? `바론 내셔 출현까지 ${formatClock(obj.nextSpawnIn)}`
+          : `화염 드래곤 출현까지 ${formatClock(obj.nextSpawnIn)}`;
+      } else {
+        objHud.classList.add('hidden');
+      }
+    }
   }
 
   // Center Timer & Phase
@@ -346,12 +427,51 @@ function updateHUD(snap) {
     }
   }
 
-  // Trigger dramatic banner on ult_purge event
+  // Trigger dramatic banners on ult_purge, objective, & 5-streak hero summon
   for (const ev of snap.events || []) {
-    if (ev.type === 'ult_purge' && !seenUltEvents.has(ev.id)) {
+    if (seenUltEvents.has(ev.id)) continue;
+    if (ev.type === 'ult_purge') {
       seenUltEvents.add(ev.id);
       const casterName = snap.teams[ev.team]?.name || ev.team;
       showUltBanner(casterName, ev.wiped || 0);
+    } else if (ev.type === 'obj_start') {
+      seenUltEvents.add(ev.id);
+      const isBaron = ev.objType === 'baron';
+      showEventCutin({
+        icon: isBaron ? '👑' : '🐉',
+        eyebrow: isBaron ? 'BARON NASHOR APPEARED' : 'INFERNAL DRAGON APPEARED',
+        title: `${ev.label} 출현! 60초 쟁탈전 시작!`,
+        sub: isBaron
+          ? '더 많은 점수를 얻은 반에게 공 1.6배 + 거대 정예 기사 2기!'
+          : '더 많은 점수를 얻은 반에게 광폭화(공 1.45배) + 거대 정예 기사!',
+        theme: isBaron ? 'baron' : 'dragon',
+        duration: 4200,
+      });
+    } else if (ev.type === 'obj_win') {
+      seenUltEvents.add(ev.id);
+      const isBaron = ev.objType === 'baron';
+      const wName = snap.teams[ev.team]?.name || ev.team;
+      showEventCutin({
+        icon: isBaron ? '👑' : '🔥',
+        eyebrow: isBaron ? 'BARON SLAIN' : 'DRAGON SLAIN',
+        title: `${wName}, ${ev.label} 처치! (${ev.scoreA} : ${ev.scoreB})`,
+        sub: isBaron
+          ? '45초 바론 버프(공1.6x · 이속1.25x) + 거대 정예 기사 2기 출격!'
+          : '40초 드래곤 광폭화(공1.45x) + 거대 정예 기사 출격!',
+        theme: isBaron ? 'baron' : 'dragon',
+        duration: 4400,
+      });
+    } else if (ev.type === 'hero_summon') {
+      seenUltEvents.add(ev.id);
+      const tName = snap.teams[ev.team]?.name || ev.team;
+      showEventCutin({
+        icon: '✨',
+        eyebrow: `${ev.streak} STREAK LEGENDARY SUMMON`,
+        title: `${tName} [${ev.name}] 황금 정예 기사 소환!`,
+        sub: `${ev.streak}연속 정답 달성! ${LANE_LABELS[ev.lane] || '중앙'} 공격로로 거대 기사 출격!`,
+        theme: 'gold',
+        duration: 3200,
+      });
     }
   }
 
