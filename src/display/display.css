@@ -1164,7 +1164,7 @@ html, body {
 /* Dramatic Ultimate Banner */
 .ult-banner {
   position: absolute;
-  top: 22%;
+  top: max(236px, 26%);
   left: 50%;
   transform: translateX(-50%);
   z-index: 28;
@@ -1281,7 +1281,7 @@ html, body {
 /* ---- Central Objective Contest HUD (Dragon / Baron) ---- */
 #obj-hud.obj-hud {
   position: absolute !important;
-  top: 86px;
+  top: 124px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 20;
@@ -1414,7 +1414,7 @@ html, body {
 /* ---- High-Craft Event Cut-in Banner (5-Streak Hero / Objective Win) ---- */
 #event-cutin.event-cutin {
   position: absolute !important;
-  top: 190px;
+  top: 232px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 27;

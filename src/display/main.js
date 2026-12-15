@@ -570,7 +570,7 @@ function updateHUD(snap) {
         eyebrow: `${ev.streak} STREAK LEGENDARY SUMMON`,
         title: L(`${tName} [${ev.name}] 황금 정예 기사 소환!`, `${tName} [${ev.name}] Summoned a Golden Elite!`),
         sub: L(
-          `${ev.streak}연속 정답 달성! ${laneLabel(ev.lane)} 공격로로 거대 기사 출격!`,
+          `${ev.streak}연속 정답 달성! ${laneLabel(ev.lane)}로 거대 기사 출격!`,
           `${ev.streak}-streak achieved! Giant Knight deployed to ${laneLabel(ev.lane)}!`
         ),
         theme: 'gold',
