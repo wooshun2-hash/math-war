@@ -23,7 +23,7 @@ export const TIMELINE = [
 export const DEFAULT_CONFIG = {
   noiseThreshold: 45,
   timeScale: 1.0,
-  baseMaxHp: 5000,
+  baseMaxHp: 8000,
   mode: 'vs', // 'vs' (two classes) | 'intra' (single class)
   teamNames: { A: '5반', B: '6반' },
   topics: [...ALL_TOPIC_IDS],
@@ -32,9 +32,9 @@ export const DEFAULT_CONFIG = {
   combatLossRate: 0.25,
   combatFrontCap: 20,
   frontMoveSpeed: 7,
-  baseDamageRate: 0.22,
+  baseDamageRate: 0.08,
   baseDamageCap: 18,
-  towerDamageRate: 0.38,
+  towerDamageRate: 0.20,
   towerDamageCap: 18,
   towerRange: 18,
   towerStopMargin: 6,
