@@ -1,5 +1,6 @@
-// Korean Elementary Math Curriculum Problem Bank (Grades 3~6, Semesters 1~2, 37 Units x 3 Tiers = 111 Generators)
+// Korean Elementary Math Curriculum Problem Bank (Grades 3~6, Semesters 1~2, 37 Units x 6 Templates = 222 Generators)
 // Supports unit-level filtering, textbook vertical fraction markup ([[n/d]], [[w;n/d]]), and mixed-number input.
+import { UNIT_GENS_EXTRA } from './problems_extra.js';
 
 export const CURRICULUM = [
   {
@@ -929,11 +930,20 @@ const UNIT_GENS = {
   },
 };
 
-// Build tier pools from UNIT_GENS
+// Build tier pools from UNIT_GENS + UNIT_GENS_EXTRA (2 distinct templates per unit per tier = 222 total)
 export const POOLS = {
-  easy: ALL_TOPIC_IDS.map((id) => ({ id: `e_${id}`, topic: id, gen: UNIT_GENS[id].easy })),
-  mid: ALL_TOPIC_IDS.map((id) => ({ id: `m_${id}`, topic: id, gen: UNIT_GENS[id].mid })),
-  hard: ALL_TOPIC_IDS.map((id) => ({ id: `h_${id}`, topic: id, gen: UNIT_GENS[id].hard })),
+  easy: ALL_TOPIC_IDS.flatMap((id) => [
+    { id: `e_${id}_1`, topic: id, gen: UNIT_GENS[id].easy },
+    ...(UNIT_GENS_EXTRA[id]?.easy ? [{ id: `e_${id}_2`, topic: id, gen: UNIT_GENS_EXTRA[id].easy }] : []),
+  ]),
+  mid: ALL_TOPIC_IDS.flatMap((id) => [
+    { id: `m_${id}_1`, topic: id, gen: UNIT_GENS[id].mid },
+    ...(UNIT_GENS_EXTRA[id]?.mid ? [{ id: `m_${id}_2`, topic: id, gen: UNIT_GENS_EXTRA[id].mid }] : []),
+  ]),
+  hard: ALL_TOPIC_IDS.flatMap((id) => [
+    { id: `h_${id}_1`, topic: id, gen: UNIT_GENS[id].hard },
+    ...(UNIT_GENS_EXTRA[id]?.hard ? [{ id: `h_${id}_2`, topic: id, gen: UNIT_GENS_EXTRA[id].hard }] : []),
+  ]),
 };
 
 export function normalizeTopics(topics) {
