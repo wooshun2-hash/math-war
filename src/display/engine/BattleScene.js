@@ -67,6 +67,7 @@ export class BattleScene {
     // World-space DOM badges cache
     this.frontBadges = {};
     this.slotBadges = new Map();
+    this.towerBadges = new Map();
     this._projVec = new THREE.Vector3();
   }
 
@@ -372,6 +373,52 @@ export class BattleScene {
       if (!activeKeys.has(k)) {
         el.remove();
         this.slotBadges.delete(k);
+      }
+    }
+
+    // 3. Built tower floating HP bars (cached refs, zero forced reflow)
+    const activeTowerKeys = new Set();
+    for (const tw of this.buildings.towerLabels || []) {
+      activeTowerKeys.add(tw.key);
+      let b = this.towerBadges.get(tw.key);
+      if (!b) {
+        const el = document.createElement('div');
+        el.className = `world-tower-hp team-${tw.team}`;
+        el.innerHTML = `
+          <div class="wth-top"><span class="wth-lv"></span><span class="wth-num"></span></div>
+          <div class="wth-track"><div class="wth-fill"></div></div>
+        `;
+        this.worldOverlayEl.appendChild(el);
+        b = {
+          el,
+          lv: el.querySelector('.wth-lv'),
+          num: el.querySelector('.wth-num'),
+          fill: el.querySelector('.wth-fill'),
+          lastHp: -1,
+          lastLv: -1,
+        };
+        this.towerBadges.set(tw.key, b);
+      }
+      if (b.lastHp !== tw.hp || b.lastLv !== tw.level) {
+        b.lastHp = tw.hp;
+        b.lastLv = tw.level;
+        const pct = Math.max(0, Math.min(100, (tw.hp / Math.max(1, tw.maxHp)) * 100));
+        b.lv.textContent = `Lv${tw.level}`;
+        b.num.textContent = `${tw.hp}`;
+        b.fill.style.width = `${pct}%`;
+      }
+      const scr = this._projectToScreen(tw.x, tw.y, tw.z);
+      if (scr.visible) {
+        if (b.el.style.display !== 'flex') b.el.style.display = 'flex';
+        b.el.style.transform = `translate3d(${Math.round(scr.x)}px, ${Math.round(scr.y)}px, 0) translate(-50%, -100%)`;
+      } else {
+        if (b.el.style.display !== 'none') b.el.style.display = 'none';
+      }
+    }
+    for (const [k, b] of this.towerBadges) {
+      if (!activeTowerKeys.has(k)) {
+        b.el.remove();
+        this.towerBadges.delete(k);
       }
     }
   }

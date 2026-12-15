@@ -48,6 +48,7 @@ export class BuildingManager {
     this.bases = {}; // A, B
     this.towers = {}; // `${laneId}_${slot}` -> state
     this.emptyLabels = []; // world positions of buildable slots
+    this.towerLabels = []; // world positions & HP of built towers
 
     this._initBases();
     this._initTowers();
@@ -418,6 +419,7 @@ export class BuildingManager {
 
     // Sync towers
     this.emptyLabels = [];
+    this.towerLabels = [];
     for (const laneId of LANE_IDS) {
       const lane = snap.lanes[laneId];
       for (const tw of lane.towers) {
@@ -428,6 +430,16 @@ export class BuildingManager {
           st.hpRatio = tw.maxHp > 0 ? tw.hp / tw.maxHp : 1;
           st.shooting = tw.shooting;
           st.frontDist = lane.front;
+          this.towerLabels.push({
+            key: st.key,
+            team: st.team,
+            level: tw.level,
+            hp: Math.round(tw.hp),
+            maxHp: Math.round(tw.maxHp),
+            x: st.spot.x,
+            y: st.spot.y + 9.2 + tw.level * 1.1,
+            z: st.spot.z,
+          });
         } else {
           if (st.destroyAnim <= 0) this._setTowerLevelModel(st, 0);
           st.shooting = false;
