@@ -29,7 +29,7 @@ export const TIMELINE = [
 export const DEFAULT_CONFIG = {
   noiseThreshold: 45,
   timeScale: 1.0,
-  baseMaxHp: 12000,
+  baseMaxHp: 4500,
   mode: 'vs', // 'vs' (two classes) | 'intra' (single class)
   teamNames: { A: '5반', B: '6반' },
   topics: [...ALL_TOPIC_IDS],
@@ -38,9 +38,9 @@ export const DEFAULT_CONFIG = {
   combatLossRate: 0.25,
   combatFrontCap: 20,
   frontMoveSpeed: 7,
-  baseDamageRate: 0.055,
-  baseDamageCap: 18,
-  towerDamageRate: 0.14,
+  baseDamageRate: 0.22,
+  baseDamageCap: 40,
+  towerDamageRate: 0.085,
   towerDamageCap: 18,
   towerRange: 18,
   towerStopMargin: 6,
@@ -95,7 +95,7 @@ export class Game {
           // LoL-style default towers: all 4 towers per lane start built (outer=Lv1, inner=Lv2)
           const isInner = slot === 0 || slot === 3;
           const level = isInner ? 2 : 1;
-          const maxHp = isInner ? 3000 : 2000;
+          const maxHp = isInner ? 5200 : 3400;
           return {
             slot,
             team,
@@ -809,9 +809,9 @@ export class Game {
       const outerDown = lane.towers[outerSlot].level <= 0;
       let decayPerSec = 0;
       if (!isInner && this.elapsed >= 120) {
-        decayPerSec = 1.0; // 1st outer tower decays starting at 2 min
+        decayPerSec = 1.1; // 1st outer tower decays starting at 2 min
       } else if (isInner && (outerDown || this.elapsed >= 600)) {
-        decayPerSec = 1.1; // 2nd inner tower decays once outer falls or after 10 min
+        decayPerSec = 1.3; // 2nd inner tower decays once outer falls or after 10 min
       }
       if (decayPerSec > 0) {
         tw.hp = Math.max(0, tw.hp - decayPerSec * dt);
