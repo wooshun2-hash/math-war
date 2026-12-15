@@ -9,7 +9,7 @@ const roomCode = params.get('code') || '';
 const myTeam = params.get('team') === 'B' ? 'B' : 'A';
 let isIntraMode = params.get('mode') === 'intra';
 const reqQuality = params.get('quality');
-const initialQuality = ['high', 'medium', 'low'].includes(reqQuality) ? reqQuality : 'high';
+const initialQuality = ['high', 'medium', 'low'].includes(reqQuality) ? reqQuality : 'low';
 const demoMode = params.get('demo') === '1';
 
 const canvas = document.getElementById('gl-canvas');
