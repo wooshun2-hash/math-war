@@ -184,31 +184,45 @@ export class MatchRoom {
     }
   }
 
+  _safeSend(ws, obj) {
+    try {
+      ws.send(typeof obj === 'string' ? obj : JSON.stringify(obj));
+      return true;
+    } catch {
+      this._dropClient(ws);
+      return false;
+    }
+  }
+
   _onTick() {
     if (!this.game) return;
-    const now = Date.now();
-    const dt = Math.min(0.25, Math.max(0.01, (now - this.lastTickMs) / 1000));
-    this.lastTickMs = now;
+    try {
+      const now = Date.now();
+      const dt = Math.min(0.25, Math.max(0.01, (now - this.lastTickMs) / 1000));
+      this.lastTickMs = now;
 
-    const prevStatus = this.game.status;
-    this.game.tick(dt);
-    this.tickCount++;
+      const prevStatus = this.game.status;
+      this.game.tick(dt);
+      this.tickCount++;
 
-    // If auto-start just transitioned lobby -> playing, immediately push player problems & snapshot
-    if (prevStatus === 'lobby' && this.game.status === 'playing') {
-      this._broadcastSnapshot();
-      this._sendAllPlayerStates();
-      return;
-    }
+      // If auto-start just transitioned lobby -> playing, immediately push player problems & snapshot
+      if (prevStatus === 'lobby' && this.game.status === 'playing') {
+        this._broadcastSnapshot();
+        this._sendAllPlayerStates();
+        return;
+      }
 
-    // Broadcast full snapshot every 200ms (every 2 ticks)
-    if (this.tickCount % 2 === 0) {
-      this._broadcastSnapshot();
-    }
+      // Broadcast full snapshot every 200ms (every 2 ticks)
+      if (this.tickCount % 2 === 0) {
+        this._broadcastSnapshot();
+      }
 
-    // Send personal state to players every 1s (every 10 ticks)
-    if (this.tickCount % 10 === 0) {
-      this._sendAllPlayerStates();
+      // Send personal state to players every 1s (every 10 ticks)
+      if (this.tickCount % 10 === 0) {
+        this._sendAllPlayerStates();
+      }
+    } catch (err) {
+      console.error('MatchRoom _onTick error:', err);
     }
   }
 
@@ -350,15 +364,19 @@ export class MatchRoom {
       if (role === 'player') {
         this._broadcastSnapshot();
       } else {
-        server.send(JSON.stringify({ type: 'snapshot', data: this.game.getSnapshot([]) }));
+        this._safeSend(server, { type: 'snapshot', data: this.game.getSnapshot([]) });
       }
       if (role === 'player') {
         const ps = this.game.getPlayerState(info.pid);
-        if (ps) server.send(JSON.stringify({ type: 'player_state', data: ps }));
+        if (ps) this._safeSend(server, { type: 'player_state', data: ps });
       }
 
       server.addEventListener('message', (ev) => {
-        this._handleMessage(server, info, ev.data);
+        try {
+          this._handleMessage(server, info, ev.data);
+        } catch (err) {
+          console.error('MatchRoom _handleMessage error:', err);
+        }
       });
       server.addEventListener('close', () => this._dropClient(server));
       server.addEventListener('error', () => this._dropClient(server));
@@ -381,32 +399,32 @@ export class MatchRoom {
     if (info.role === 'player') {
       if (msg.type === 'tier' && typeof msg.tier === 'string') {
         const st = this.game.setPlayerTier(info.pid, msg.tier);
-        if (st) ws.send(JSON.stringify({ type: 'player_state', data: st }));
+        if (st) this._safeSend(ws, { type: 'player_state', data: st });
       } else if (msg.type === 'answer') {
         const res = this.game.submitAnswer(info.pid, msg.answer, msg.lane);
-        ws.send(JSON.stringify({ type: 'answer_result', data: res }));
+        this._safeSend(ws, { type: 'answer_result', data: res });
         if (res.state) {
-          ws.send(JSON.stringify({ type: 'player_state', data: res.state }));
+          this._safeSend(ws, { type: 'player_state', data: res.state });
         }
       } else if (msg.type === 'giveup') {
         const res = this.game.giveUpProblem(info.pid);
-        ws.send(JSON.stringify({ type: 'giveup_result', data: res }));
+        this._safeSend(ws, { type: 'giveup_result', data: res });
         if (res.state) {
-          ws.send(JSON.stringify({ type: 'player_state', data: res.state }));
+          this._safeSend(ws, { type: 'player_state', data: res.state });
         }
         if (res.ok) this._broadcastSnapshot();
       } else if (msg.type === 'buy_potion') {
         const res = this.game.buyPotion(info.pid);
-        ws.send(JSON.stringify({ type: 'shop_result', action: 'potion', data: res }));
+        this._safeSend(ws, { type: 'shop_result', action: 'potion', data: res });
         if (res.state) {
-          ws.send(JSON.stringify({ type: 'player_state', data: res.state }));
+          this._safeSend(ws, { type: 'player_state', data: res.state });
         }
         if (res.ok) this._broadcastSnapshot();
       } else if (msg.type === 'upgrade_stat' && typeof msg.stat === 'string') {
         const res = this.game.upgradePlayerStat(info.pid, msg.stat);
-        ws.send(JSON.stringify({ type: 'shop_result', action: 'stat', data: res }));
+        this._safeSend(ws, { type: 'shop_result', action: 'stat', data: res });
         if (res.state) {
-          ws.send(JSON.stringify({ type: 'player_state', data: res.state }));
+          this._safeSend(ws, { type: 'player_state', data: res.state });
         }
       }
       return;
@@ -433,7 +451,7 @@ export class MatchRoom {
       } else if (msg.type === 'timeout') {
         const res = this.game.requestTimeout(info.team);
         if (!res.ok) {
-          ws.send(JSON.stringify({ type: 'action_denied', action: 'timeout', reason: res.reason }));
+          this._safeSend(ws, { type: 'action_denied', action: 'timeout', reason: res.reason });
         } else {
           this._broadcastSnapshot();
         }
@@ -472,7 +490,7 @@ export class MatchRoom {
       } else if (msg.type === 'ultimate') {
         const res = this.game.useUltimate(info.team);
         if (!res.ok) {
-          ws.send(JSON.stringify({ type: 'action_denied', action: 'ultimate', reason: res.reason }));
+          this._safeSend(ws, { type: 'action_denied', action: 'ultimate', reason: res.reason });
         } else {
           this._broadcastSnapshot();
         }

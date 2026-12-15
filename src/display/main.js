@@ -540,13 +540,24 @@ function updateHUD(snap) {
   }
 }
 
+let wsReconnectTimer = null;
 function connectWebSocket() {
   if (!roomCode) return;
+  if (wsReconnectTimer) {
+    clearTimeout(wsReconnectTimer);
+    wsReconnectTimer = null;
+  }
+  if (ws) {
+    ws._intentionalClose = true;
+    try { ws.close(); } catch { /* ignore */ }
+  }
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const url = `${proto}//${location.host}/ws?code=${encodeURIComponent(roomCode)}&role=display&team=${myTeam}`;
-  ws = new WebSocket(url);
+  const curWs = new WebSocket(url);
+  ws = curWs;
 
-  ws.addEventListener('message', (ev) => {
+  curWs.addEventListener('message', (ev) => {
+    if (ws !== curWs) return;
     try {
       const msg = JSON.parse(ev.data);
       if (msg.type === 'snapshot') {
@@ -564,10 +575,17 @@ function connectWebSocket() {
     }
   });
 
-  ws.addEventListener('close', () => {
-    setTimeout(connectWebSocket, 2000);
+  curWs.addEventListener('close', () => {
+    if (curWs._intentionalClose || ws !== curWs) return;
+    wsReconnectTimer = setTimeout(connectWebSocket, 1500);
   });
 }
+
+window.addEventListener('online', () => {
+  if (roomCode && !simMode && (!ws || ws.readyState !== WebSocket.OPEN)) {
+    connectWebSocket();
+  }
+});
 
 async function enterBattle(withMic) {
   if (withMic) {

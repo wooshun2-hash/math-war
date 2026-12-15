@@ -239,19 +239,36 @@ async function verifyAndConnect(prof) {
   }
 }
 
+let wsReconnectTimer = null;
 function connectWs() {
   if (!profile) return;
+  if (wsReconnectTimer) {
+    clearTimeout(wsReconnectTimer);
+    wsReconnectTimer = null;
+  }
+  if (ws) {
+    ws._intentionalClose = true;
+    try { ws.close(); } catch { /* ignore */ }
+  }
   wasKicked = false;
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const url = `${proto}//${location.host}/ws?code=${profile.code}&role=player&team=${profile.team}&name=${encodeURIComponent(profile.name)}&pid=${encodeURIComponent(profile.pid)}`;
-  ws = new WebSocket(url);
+  const curWs = new WebSocket(url);
+  ws = curWs;
 
-  ws.addEventListener('message', (ev) => {
-    const msg = JSON.parse(ev.data);
+  curWs.addEventListener('message', (ev) => {
+    if (ws !== curWs) return;
+    let msg;
+    try {
+      msg = JSON.parse(ev.data);
+    } catch {
+      return;
+    }
     if (msg.type === 'kicked') {
       wasKicked = true;
       profile = null;
       localStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem('mathwar_active_code');
       playView.classList.add('hidden');
       joinView.classList.remove('hidden');
       joinErr.textContent = msg.reason || '선생님이 대기실에서 내보냈습니다.';
@@ -272,10 +289,19 @@ function connectWs() {
     }
   });
 
-  ws.addEventListener('close', () => {
-    if (!wasKicked && profile) setTimeout(connectWs, 2000);
+  curWs.addEventListener('close', () => {
+    if (curWs._intentionalClose || ws !== curWs) return;
+    if (!wasKicked && profile) {
+      wsReconnectTimer = setTimeout(connectWs, 1500);
+    }
   });
 }
+
+window.addEventListener('online', () => {
+  if (!wasKicked && profile && (!ws || ws.readyState !== WebSocket.OPEN)) {
+    connectWs();
+  }
+});
 
 // Difficulty tabs
 for (const btn of document.querySelectorAll('.tier-btn')) {
