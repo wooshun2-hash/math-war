@@ -389,7 +389,7 @@ function updateHUD(snap) {
   // Bottom: Herald Logs (latest 1 headline in compact command bar)
   const logEl = document.getElementById('herald-logs');
   const recent = (snap.logs || []).slice(-1);
-  logEl.innerHTML = recent.map((l) => `<div class="herald-item">${l.text}</div>`).join('');
+  logEl.innerHTML = recent.map((l) => `<div class="herald-item">${escapeHtml(l.text)}</div>`).join('');
 
   // Lobby Waiting Room Overlay
   updateLobbyUI(snap);
@@ -535,6 +535,7 @@ function updateHUD(snap) {
     }
   } else {
     endOverlayDismissed = false;
+  seenUltEvents.clear();
     endOverlay.classList.add('hidden');
   }
 }
@@ -652,6 +653,7 @@ btnUlt?.addEventListener('click', () => {
 document.getElementById('btn-end-restart')?.addEventListener('click', () => {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   endOverlayDismissed = false;
+  seenUltEvents.clear();
   ws.send(JSON.stringify({ type: 'restart_match' }));
 });
 
@@ -719,6 +721,7 @@ function startLocalSim() {
     }
   }
   endOverlayDismissed = false;
+  seenUltEvents.clear();
 
   const snap0 = simGame.getSnapshot([]);
   updateHUD(snap0);

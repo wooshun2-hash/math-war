@@ -131,8 +131,8 @@ export class Game {
     this.players = new Map(); // pid -> player state
     this.logs = []; // recent herald logs
     this.events = []; // transient 3D visual events drained each broadcast
-    this.eventSeq = 0;
-    this.marchSeq = 0;
+    this.eventSeq = (this.eventSeq || 0) + 100; // monotonic across restarts so clients never ignore new events
+    this.marchSeq = (this.marchSeq || 0) + 100;
     this.result = null;
     this._addLog('system', '전장이 준비되었습니다. 교사가 전투를 시작하면 행군이 시작됩니다.');
   }
@@ -358,7 +358,7 @@ export class Game {
       for (const t of ['A', 'B']) {
         const tm = this.teams[t];
         const ratio = tm.baseMaxHp > 0 ? tm.baseHp / tm.baseMaxHp : 1;
-        tm.baseMaxHp = newMax + tm.baseLevel * 1000;
+        tm.baseMaxHp = newMax;
         tm.baseHp = Math.min(tm.baseMaxHp, Math.round(tm.baseMaxHp * ratio));
       }
       if (oldMax !== newMax) {

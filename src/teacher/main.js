@@ -232,8 +232,21 @@ document.getElementById('btn-create').addEventListener('click', async () => {
   }
 });
 
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 document.getElementById('btn-new-room').addEventListener('click', () => {
-  if (ws) ws.close();
+  room = null;
+  if (ws) {
+    ws._intentionalClose = true;
+    ws.close();
+    ws = null;
+  }
   dash.classList.add('hidden');
   setupPanel.classList.remove('hidden');
 });
@@ -279,20 +292,27 @@ function openRoom(data) {
 
 function connectWs() {
   if (!room) return;
-  if (ws) ws.close();
+  if (ws) {
+    ws._intentionalClose = true;
+    ws.close();
+  }
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  ws = new WebSocket(`${proto}//${location.host}/ws?code=${room.code}&role=teacher&key=${encodeURIComponent(room.key)}`);
+  const curWs = new WebSocket(`${proto}//${location.host}/ws?code=${room.code}&role=teacher&key=${encodeURIComponent(room.key)}`);
+  ws = curWs;
 
-  ws.addEventListener('open', () => {
+  curWs.addEventListener('open', () => {
+    if (ws !== curWs) return;
     connStatus.textContent = `🟢 연결됨 (${room.code})`;
   });
-  ws.addEventListener('close', () => {
+  curWs.addEventListener('close', () => {
+    if (curWs._intentionalClose || ws !== curWs) return;
     connStatus.textContent = '🔴 연결 끊김 (재연결 중...)';
     setTimeout(() => {
-      if (room) connectWs();
+      if (room && ws === curWs) connectWs();
     }, 2000);
   });
-  ws.addEventListener('message', (ev) => {
+  curWs.addEventListener('message', (ev) => {
+    if (ws !== curWs) return;
     const msg = JSON.parse(ev.data);
     if (msg.type === 'snapshot') renderSnap(msg.data);
   });
@@ -421,6 +441,6 @@ function renderSnap(snap) {
   logList.innerHTML = (snap.logs || [])
     .slice()
     .reverse()
-    .map((l) => `<div class="log-item">[${formatClock(l.t)}] ${l.text}</div>`)
+    .map((l) => `<div class="log-item">[${formatClock(l.t)}] ${escapeHtml(l.text)}</div>`)
     .join('');
 }

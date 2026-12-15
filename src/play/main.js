@@ -175,9 +175,16 @@ try {
     lookupRoomTeamNames(inCode.value.trim());
   }
 
-  // Auto-rejoin only if same code AND same team (if urlTeam specified)
+  // Auto-rejoin only on same-session reload or when URL explicitly specifies the same room code & team
+  const sessionCode = sessionStorage.getItem('mathwar_active_code');
   const teamMatches = !urlTeam || saved.team === urlTeam;
-  if (saved.pid && saved.code && saved.name && (!urlCode || urlCode === saved.code) && teamMatches) {
+  const shouldAutoRejoin =
+    saved.pid &&
+    saved.code &&
+    saved.name &&
+    teamMatches &&
+    ((urlCode && urlCode === saved.code) || (!urlCode && sessionCode === saved.code));
+  if (shouldAutoRejoin) {
     verifyAndConnect(saved);
   }
 } catch {
@@ -219,6 +226,7 @@ async function verifyAndConnect(prof) {
     }
     profile = prof;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+    sessionStorage.setItem('mathwar_active_code', profile.code);
     document.getElementById('pick-a').textContent = `🔵 ${data.teamA}`;
     document.getElementById('pick-b').textContent = `🔴 ${data.teamB}`;
     document.getElementById('me-label').textContent = `${prof.team === 'A' ? data.teamA : data.teamB} · ${prof.name}`;
