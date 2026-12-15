@@ -352,6 +352,24 @@ function renderSnap(snap) {
     document.getElementById('timeline-info').textContent = `${snap.stageLabel} (${snap.status.toUpperCase()})`;
   }
 
+  if (snap.cfg) {
+    const slNoise = document.getElementById('sl-noise');
+    const slSpeed = document.getElementById('sl-speed');
+    const slHp = document.getElementById('sl-hp');
+    if (slNoise && document.activeElement !== slNoise) {
+      slNoise.value = snap.cfg.noiseThreshold;
+      document.getElementById('val-noise').textContent = snap.cfg.noiseThreshold;
+    }
+    if (slSpeed && document.activeElement !== slSpeed) {
+      slSpeed.value = snap.cfg.timeScale;
+      document.getElementById('val-speed').textContent = `${Number(snap.cfg.timeScale).toFixed(1)}x`;
+    }
+    if (slHp && document.activeElement !== slHp) {
+      slHp.value = snap.cfg.baseMaxHp;
+      document.getElementById('val-hp').textContent = snap.cfg.baseMaxHp;
+    }
+  }
+
   for (const t of ['A', 'B']) {
     const lc = t.toLowerCase();
     const tm = snap.teams[t];
