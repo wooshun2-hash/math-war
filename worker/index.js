@@ -366,6 +366,25 @@ export class MatchRoom {
         if (res.state) {
           ws.send(JSON.stringify({ type: 'player_state', data: res.state }));
         }
+      } else if (msg.type === 'giveup') {
+        const res = this.game.giveUpProblem(info.pid);
+        ws.send(JSON.stringify({ type: 'giveup_result', data: res }));
+        if (res.state) {
+          ws.send(JSON.stringify({ type: 'player_state', data: res.state }));
+        }
+      } else if (msg.type === 'buy_potion') {
+        const res = this.game.buyPotion(info.pid);
+        ws.send(JSON.stringify({ type: 'shop_result', action: 'potion', data: res }));
+        if (res.state) {
+          ws.send(JSON.stringify({ type: 'player_state', data: res.state }));
+        }
+        if (res.ok) this._broadcastSnapshot();
+      } else if (msg.type === 'upgrade_stat' && typeof msg.stat === 'string') {
+        const res = this.game.upgradePlayerStat(info.pid, msg.stat);
+        ws.send(JSON.stringify({ type: 'shop_result', action: 'stat', data: res }));
+        if (res.state) {
+          ws.send(JSON.stringify({ type: 'player_state', data: res.state }));
+        }
       }
       return;
     }

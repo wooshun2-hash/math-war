@@ -357,7 +357,7 @@ function renderSnap(snap) {
 
     document.getElementById(`t-players-${lc}`).textContent = `접속 인원: ${tm.players}명`;
     document.getElementById(`t-hp-${lc}`).textContent = `성채: ${tm.baseHp} / ${tm.baseMaxHp}`;
-    document.getElementById(`t-gold-${lc}`).textContent = `금화: ${tm.gold.toFixed(1)} G · 누적 정답 ${tm.totalSolved}개`;
+    document.getElementById(`t-gold-${lc}`).textContent = `경험치: ${tm.exp ?? 0} EXP · 누적 정답 ${tm.totalSolved}개`;
     const skillsEl = document.getElementById(`t-skills-${lc}`);
     if (skillsEl) {
       skillsEl.textContent = `타임아웃: ${tm.timeoutsLeft ?? 2}회 남음 · 궁극기: ${(tm.ultCharges ?? 1) > 0 ? '⚡ 준비됨' : '사용 완료'}`;

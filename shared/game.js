@@ -3,10 +3,17 @@ import { LANE_IDS, LANES, TOWER_FRACTIONS, getLaneLength } from './map.js';
 import { ALL_TOPIC_IDS, normalizeTopics, generateProblem, checkAnswer } from './problems.js';
 
 export const TIER_REWARDS = {
-  easy: { soldiers: 5, elites: 0, gold: 0.25 },
-  mid: { soldiers: 12, elites: 0, gold: 0.5 },
-  hard: { soldiers: 25, elites: 1, gold: 1.0 },
+  easy: { soldiers: 5, elites: 0, exp: 10, gold: 10 },
+  mid: { soldiers: 12, elites: 0, exp: 20, gold: 25 },
+  hard: { soldiers: 25, elites: 1, exp: 40, gold: 50 },
 };
+
+export const POTION_COST = 150;
+export const POTION_HEAL = 60;
+export const MAX_STAT_LEVEL = 10;
+export function statUpgradeCost(level) {
+  return 30 + level * 20;
+}
 
 export const TIMELINE = [
   { id: 'battle', type: 'phase', phase: 1, duration: 36000, spawnMult: 1.0, label: '전투 진행 중' },
@@ -111,8 +118,8 @@ export class Game {
       baseHp: this.cfg.baseMaxHp,
       baseMaxHp: this.cfg.baseMaxHp,
       baseLevel: 0, // 0..3
-      gold: 0,
-      totalGold: 0,
+      exp: 0,
+      totalExp: 0,
       totalSolved: 0,
       totalSoldiersSpawned: 0,
       noiseLevel: 0,
@@ -328,7 +335,11 @@ export class Game {
         maxStreak: 0,
         solved: 0,
         wrong: 0,
+        gold: 0,
         goldEarned: 0,
+        atkLevel: 0,
+        spdLevel: 0,
+        defLevel: 0,
         soldiersSpawned: 0,
         lastTemplateId: null,
         problem: null,
@@ -390,11 +401,18 @@ export class Game {
     if (!isCorrect) {
       p.wrong += 1;
       p.streak = 0;
-      p.cooldownUntil = this.elapsed + this.cfg.wrongCooldownSec;
+      const cd = Math.max(1.0, this.cfg.wrongCooldownSec - p.spdLevel * 0.2);
+      p.cooldownUntil = this.elapsed + cd;
+      const tm = this.teams[p.team];
+      tm.baseHp = Math.max(0, tm.baseHp - 5);
+      if (tm.baseHp <= 0) {
+        this._finish('base_destroyed');
+      }
       return {
         ok: true,
         correct: false,
-        cooldown: this.cfg.wrongCooldownSec,
+        hpPenalty: 5,
+        cooldown: Number(cd.toFixed(1)),
         state: this.getPlayerState(pid),
       };
     }
@@ -405,25 +423,28 @@ export class Game {
     if (p.streak > p.maxStreak) p.maxStreak = p.streak;
 
     const reward = TIER_REWARDS[p.tier] || TIER_REWARDS.easy;
-    const mult = this._calcSpawnMultiplier(p.team, p.streak);
+    const mult = this._calcSpawnMultiplier(p.team, p.streak, p.atkLevel);
     const stage = TIMELINE[this.stageIdx] || TIMELINE[0];
     const soldiers = Math.max(1, Math.round(reward.soldiers * mult));
     const elites = reward.elites;
-    const gold = reward.gold * (stage.spawnMult || 1.0);
+    const expGain = Math.round(reward.exp * (stage.spawnMult || 1.0));
+    const goldGain = reward.gold + Math.min(10, Math.max(0, p.streak - 1) * 2);
 
     const tm = this.teams[p.team];
-    tm.gold += gold;
-    tm.totalGold += gold;
+    tm.exp += expGain;
+    tm.totalExp += expGain;
     tm.totalSolved += 1;
     tm.totalSoldiersSpawned += soldiers + elites * 8;
 
-    p.goldEarned += gold;
+    p.gold += goldGain;
+    p.goldEarned += goldGain;
     p.soldiersSpawned += soldiers + elites * 8;
 
-    // Dispatch marching squad
-    this._spawnMarching(p.team, chosenLane, soldiers, elites, 'solve');
+    // Dispatch marching squad (speed boosted by student's spdLevel)
+    const speedMult = 1 + p.spdLevel * 0.1;
+    this._spawnMarching(p.team, chosenLane, soldiers, elites, 'solve', speedMult);
 
-    // Check auto-upgrade immediately
+    // Check auto-upgrade immediately using team EXP
     this._tryAutoUpgrades(p.team);
 
     // Issue next problem
@@ -434,14 +455,80 @@ export class Game {
       correct: true,
       soldiers,
       elites,
-      gold,
+      exp: expGain,
+      gold: goldGain,
       lane: chosenLane,
       mult: Number(mult.toFixed(2)),
       state: this.getPlayerState(pid),
     };
   }
 
-  _calcSpawnMultiplier(team, streak) {
+  giveUpProblem(pid) {
+    const p = this.players.get(pid);
+    if (!p) return { ok: false, reason: 'no_player' };
+    if (this.status !== 'playing') {
+      return { ok: false, reason: 'not_playing', state: this.getPlayerState(pid) };
+    }
+    p.streak = 0;
+    p.cooldownUntil = Math.max(p.cooldownUntil, this.elapsed + 1.5);
+    this._issueProblem(p, p.tier);
+    return { ok: true, state: this.getPlayerState(pid) };
+  }
+
+  buyPotion(pid) {
+    const p = this.players.get(pid);
+    if (!p) return { ok: false, reason: 'no_player' };
+    if (this.status !== 'playing') return { ok: false, reason: 'not_playing', state: this.getPlayerState(pid) };
+    const tm = this.teams[p.team];
+    if (tm.baseHp >= tm.baseMaxHp) {
+      return { ok: false, reason: 'full_hp', state: this.getPlayerState(pid) };
+    }
+    if (p.gold < POTION_COST) {
+      return { ok: false, reason: 'no_gold', cost: POTION_COST, state: this.getPlayerState(pid) };
+    }
+    p.gold -= POTION_COST;
+    const before = tm.baseHp;
+    tm.baseHp = Math.min(tm.baseMaxHp, tm.baseHp + POTION_HEAL);
+    const healed = Math.round(tm.baseHp - before);
+    const tName = this.cfg.teamNames[p.team];
+    this._addLog('upgrade', `🧪 ${tName} ${p.name} 학생이 성채 회복 포션 사용! (+${healed} HP)`, p.team);
+    this._pushEvent('potion_heal', { team: p.team, healed, name: p.name });
+    return { ok: true, healed, state: this.getPlayerState(pid) };
+  }
+
+  upgradePlayerStat(pid, stat) {
+    const p = this.players.get(pid);
+    if (!p) return { ok: false, reason: 'no_player' };
+    if (this.status !== 'playing' && this.status !== 'plan') {
+      return { ok: false, reason: 'not_playing', state: this.getPlayerState(pid) };
+    }
+    const keyMap = { atk: 'atkLevel', spd: 'spdLevel', def: 'defLevel' };
+    const field = keyMap[stat];
+    if (!field) return { ok: false, reason: 'invalid_stat', state: this.getPlayerState(pid) };
+    const curLv = p[field];
+    if (curLv >= MAX_STAT_LEVEL) {
+      return { ok: false, reason: 'max_level', state: this.getPlayerState(pid) };
+    }
+    const cost = statUpgradeCost(curLv);
+    if (p.gold < cost) {
+      return { ok: false, reason: 'no_gold', cost, state: this.getPlayerState(pid) };
+    }
+    p.gold -= cost;
+    p[field] = curLv + 1;
+    return { ok: true, stat, level: p[field], cost, state: this.getPlayerState(pid) };
+  }
+
+  _getTeamDefenseMult(team) {
+    let totalDef = 0;
+    for (const p of this.players.values()) {
+      if (p.team === team && p.connected) totalDef += p.defLevel || 0;
+    }
+    // Each total def level gives ~1.5% damage reduction, capped at 35%
+    const reduction = Math.min(0.35, totalDef * 0.015);
+    return 1 - reduction;
+  }
+
+  _calcSpawnMultiplier(team, streak, atkLevel = 0) {
     const stage = TIMELINE[this.stageIdx] || TIMELINE[0];
     const phaseMult = stage.spawnMult || 1.0;
 
@@ -465,7 +552,10 @@ export class Game {
     // Base level bonus: +4% per level
     const baseLevelFactor = 1 + myTm.baseLevel * 0.04;
 
-    return phaseMult * popFactor * comebackFactor * streakFactor * baseLevelFactor;
+    // Personal ATK upgrade bonus: +12% per level
+    const atkFactor = 1 + (atkLevel || 0) * 0.12;
+
+    return phaseMult * popFactor * comebackFactor * streakFactor * baseLevelFactor * atkFactor;
   }
 
   _countConnected(team) {
@@ -476,7 +566,7 @@ export class Game {
     return c;
   }
 
-  _spawnMarching(team, laneId, soldiers, elites, source = 'solve') {
+  _spawnMarching(team, laneId, soldiers, elites, source = 'solve', speedMult = 1.0) {
     const lane = this.lanes[laneId];
     const startPos = team === 'A' ? 0 : lane.total;
     lane.marching.push({
@@ -485,6 +575,7 @@ export class Game {
       n: soldiers,
       e: elites,
       pos: startPos,
+      speedMult,
       source,
     });
     this._pushEvent('spawn', { team, lane: laneId, n: soldiers, e: elites, source });
@@ -531,13 +622,13 @@ export class Game {
     const sortedLanes = [...LANE_IDS].sort((a, b) => threatOf(b) - threatOf(a));
     const teamSlots = team === 'A' ? [0, 1] : [3, 2]; // inner first
 
-    // (a) Build empty or destroyed tower slot (new: 30, rebuild: 25)
+    // (a) Build empty or destroyed tower slot (new: 1200 EXP, rebuild: 1000 EXP)
     for (const laneId of sortedLanes) {
       const lane = this.lanes[laneId];
       for (const slot of teamSlots) {
         const tw = lane.towers[slot];
         if (tw.level === 0) {
-          const cost = tw.destroyed ? 25 : 30;
+          const cost = tw.destroyed ? 1000 : 1200;
           return {
             kind: 'build_tower',
             lane: laneId,
@@ -549,7 +640,7 @@ export class Game {
       }
     }
 
-    // (b) Repair tower with HP < 50% (cost 20)
+    // (b) Repair tower with HP < 50% (cost 800 EXP)
     for (const laneId of sortedLanes) {
       const lane = this.lanes[laneId];
       for (const slot of teamSlots) {
@@ -559,7 +650,7 @@ export class Game {
             kind: 'repair_tower',
             lane: laneId,
             slot,
-            cost: 20,
+            cost: 800,
             label: `${this._laneKo(laneId)} 거점 긴급 수리`,
           };
         }
@@ -567,7 +658,7 @@ export class Game {
     }
 
     // (c) All towers Lv2 -> Base Lv1 -> All towers Lv3 -> Base Lv2 -> Base Lv3
-    // c1: any tower Lv1 -> Lv2 (cost 40 * 1 = 40)
+    // c1: any tower Lv1 -> Lv2 (cost 1600 EXP)
     for (const laneId of sortedLanes) {
       const lane = this.lanes[laneId];
       for (const slot of teamSlots) {
@@ -578,17 +669,17 @@ export class Game {
             lane: laneId,
             slot,
             targetLevel: 2,
-            cost: 40,
+            cost: 1600,
             label: `${this._laneKo(laneId)} 거점 Lv2 강화`,
           };
         }
       }
     }
-    // c2: Base Lv0 -> Lv1 (cost 60)
+    // c2: Base Lv0 -> Lv1 (cost 2400 EXP)
     if (tm.baseLevel < 1) {
-      return { kind: 'upgrade_base', targetLevel: 1, cost: 60, label: '성채 Lv1 강화' };
+      return { kind: 'upgrade_base', targetLevel: 1, cost: 2400, label: '성채 Lv1 강화' };
     }
-    // c3: any tower Lv2 -> Lv3 (cost 40 * 2 = 80)
+    // c3: any tower Lv2 -> Lv3 (cost 3200 EXP)
     for (const laneId of sortedLanes) {
       const lane = this.lanes[laneId];
       for (const slot of teamSlots) {
@@ -599,22 +690,22 @@ export class Game {
             lane: laneId,
             slot,
             targetLevel: 3,
-            cost: 80,
+            cost: 3200,
             label: `${this._laneKo(laneId)} 거점 Lv3 강화`,
           };
         }
       }
     }
-    // c4: Base Lv1 -> Lv2 (cost 120)
+    // c4: Base Lv1 -> Lv2 (cost 4800 EXP)
     if (tm.baseLevel < 2) {
-      return { kind: 'upgrade_base', targetLevel: 2, cost: 120, label: '성채 Lv2 강화' };
+      return { kind: 'upgrade_base', targetLevel: 2, cost: 4800, label: '성채 Lv2 강화' };
     }
-    // c5: Base Lv2 -> Lv3 (cost 180)
+    // c5: Base Lv2 -> Lv3 (cost 7200 EXP)
     if (tm.baseLevel < 3) {
-      return { kind: 'upgrade_base', targetLevel: 3, cost: 180, label: '성채 Lv3 강화' };
+      return { kind: 'upgrade_base', targetLevel: 3, cost: 7200, label: '성채 Lv3 강화' };
     }
 
-    // (d) Repair any damaged tower (cost 20)
+    // (d) Repair any damaged tower (cost 800 EXP)
     for (const laneId of sortedLanes) {
       const lane = this.lanes[laneId];
       for (const slot of teamSlots) {
@@ -624,7 +715,7 @@ export class Game {
             kind: 'repair_tower',
             lane: laneId,
             slot,
-            cost: 20,
+            cost: 800,
             label: `${this._laneKo(laneId)} 거점 수리`,
           };
         }
@@ -639,9 +730,9 @@ export class Game {
     let guard = 0;
     while (guard++ < 6) {
       const target = this.getNextUpgradeTarget(team);
-      if (!target || tm.gold < target.cost) break;
+      if (!target || tm.exp < target.cost) break;
 
-      tm.gold = Math.round((tm.gold - target.cost) * 1000) / 1000;
+      tm.exp = Math.round(tm.exp - target.cost);
       const tName = this.cfg.teamNames[team];
 
       if (target.kind === 'build_tower') {
@@ -774,15 +865,16 @@ export class Game {
     // 1. Advance marching squads toward front
     const remainingMarch = [];
     for (const m of lane.marching) {
+      const spd = this.cfg.marchSpeed * (m.speedMult || 1.0);
       if (m.team === 'A') {
-        m.pos += this.cfg.marchSpeed * dt;
+        m.pos += spd * dt;
         if (m.pos >= lane.front) {
           lane.pool.A.n += m.n;
           lane.pool.A.e += m.e;
           continue;
         }
       } else {
-        m.pos -= this.cfg.marchSpeed * dt;
+        m.pos -= spd * dt;
         if (m.pos <= lane.front) {
           lane.pool.B.n += m.n;
           lane.pool.B.e += m.e;
@@ -883,13 +975,15 @@ export class Game {
     const maxFront = lane.total - this.cfg.baseStopMargin;
     lane.front = Math.max(minFront, Math.min(maxFront, nextFront));
 
-    // 5. Base siege damage when front reaches enemy base
+    // 5. Base siege damage when front reaches enemy base (reduced by defending team's DEF upgrades)
     if (lane.front >= maxFront - 0.5 && powA > 0.05) {
-      const dmg = this.cfg.baseDamageRate * Math.min(powA, this.cfg.baseDamageCap) * dt;
+      const defB = this._getTeamDefenseMult('B');
+      const dmg = this.cfg.baseDamageRate * Math.min(powA, this.cfg.baseDamageCap) * defB * dt;
       this.teams.B.baseHp = Math.max(0, this.teams.B.baseHp - dmg);
     }
     if (lane.front <= minFront + 0.5 && powB > 0.05) {
-      const dmg = this.cfg.baseDamageRate * Math.min(powB, this.cfg.baseDamageCap) * dt;
+      const defA = this._getTeamDefenseMult('A');
+      const dmg = this.cfg.baseDamageRate * Math.min(powB, this.cfg.baseDamageCap) * defA * dt;
       this.teams.A.baseHp = Math.max(0, this.teams.A.baseHp - dmg);
     }
 
@@ -1020,7 +1114,17 @@ export class Game {
       tier: p.tier,
       streak: p.streak,
       solved: p.solved,
-      goldEarned: Number(p.goldEarned.toFixed(2)),
+      gold: Math.round(p.gold),
+      goldEarned: Math.round(p.goldEarned),
+      atkLevel: p.atkLevel,
+      spdLevel: p.spdLevel,
+      defLevel: p.defLevel,
+      maxStatLevel: MAX_STAT_LEVEL,
+      atkCost: statUpgradeCost(p.atkLevel),
+      spdCost: statUpgradeCost(p.spdLevel),
+      defCost: statUpgradeCost(p.defLevel),
+      potionCost: POTION_COST,
+      potionHeal: POTION_HEAL,
       cooldownRemaining: Number(cooldownRemaining.toFixed(1)),
       problemRemaining: Number(problemRemaining.toFixed(1)),
       problemTimeout: this.cfg.problemTimeoutSec,
@@ -1048,7 +1152,9 @@ export class Game {
         baseHp: Math.round(tm.baseHp),
         baseMaxHp: tm.baseMaxHp,
         baseLevel: tm.baseLevel,
-        gold: Number(tm.gold.toFixed(2)),
+        exp: Math.round(tm.exp),
+        totalExp: Math.round(tm.totalExp),
+        gold: Math.round(tm.exp), // legacy alias for backwards compatibility
         totalSolved: tm.totalSolved,
         players: this._countConnected(t),
         roster: [...this.players.values()]

@@ -217,12 +217,13 @@ function updateHUD(snap) {
     document.getElementById('noise-sub').textContent = '마이크 미사용';
   }
 
-  // Bottom: Gold & Auto-upgrade
-  document.getElementById('gold-val').textContent = `${myTm.gold.toFixed(1)} G`;
+  // Bottom: Team EXP & Auto-upgrade
+  const teamExp = myTm.exp ?? 0;
+  document.getElementById('gold-val').textContent = `${teamExp} EXP`;
   if (myTm.nextUpgrade) {
     const u = myTm.nextUpgrade;
-    const pct = Math.min(100, (myTm.gold / Math.max(1, u.cost)) * 100);
-    document.getElementById('upgrade-target').textContent = `${u.label} (${myTm.gold.toFixed(1)}/${u.cost}G)`;
+    const pct = Math.min(100, (teamExp / Math.max(1, u.cost)) * 100);
+    document.getElementById('upgrade-target').textContent = `${u.label} (${teamExp}/${u.cost} EXP)`;
     document.getElementById('upg-fill').style.width = `${pct}%`;
   } else {
     document.getElementById('upgrade-target').textContent = '모든 업그레이드 완료!';
@@ -286,7 +287,7 @@ function updateHUD(snap) {
     document.getElementById('plan-base-info').textContent =
       `성채: Lv${myTm.baseLevel} (체력 ${myTm.baseHp}/${myTm.baseMaxHp}) · 누적 정답 ${myTm.totalSolved}문제`;
     document.getElementById('plan-upgrade-info').textContent = myTm.nextUpgrade
-      ? `다음 자동 업그레이드: ${myTm.nextUpgrade.label} (${myTm.gold.toFixed(1)} / ${myTm.nextUpgrade.cost} G)`
+      ? `다음 자동 업그레이드: ${myTm.nextUpgrade.label} (${teamExp} / ${myTm.nextUpgrade.cost} EXP)`
       : '모든 자동 업그레이드 완료!';
 
     const slots = myTeam === 'A' ? [0, 1] : [3, 2];

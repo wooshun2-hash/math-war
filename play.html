@@ -73,10 +73,20 @@
     }
 
     /* Problem Parchment Scroll */
-    .prob-card { padding: 16px 16px 14px; text-align: center; }
-    .time-track { height: 7px; border-radius: 999px; background: rgba(60, 38, 12, 0.22); overflow: hidden; margin-bottom: 10px; }
+    .prob-card { padding: 14px 16px 12px; text-align: center; }
+    .prob-top-row {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 6px; gap: 8px;
+    }
+    .prob-giveup-btn {
+      padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
+      border: 1px solid #b58d46; background: rgba(124, 86, 24, 0.12); color: #6e4810;
+      cursor: pointer;
+    }
+    .prob-giveup-btn:hover { background: rgba(185, 28, 28, 0.15); border-color: #b91c1c; color: #991b1b; }
+    .time-track { height: 7px; border-radius: 999px; background: rgba(60, 38, 12, 0.22); overflow: hidden; margin-bottom: 8px; }
     .time-fill { height: 100%; background: linear-gradient(90deg, #16a34a, #eab308, #dc2626); transition: width 0.25s linear; }
-    .prob-hint { font-size: 12px; font-weight: 800; color: #7c5618; letter-spacing: 0.03em; margin-bottom: 6px; }
+    .prob-hint { font-size: 12px; font-weight: 800; color: #7c5618; letter-spacing: 0.01em; }
     .prob-text {
       font-size: 22px; font-weight: 900; line-height: 1.55; color: var(--text-ink);
       min-height: 68px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
@@ -181,6 +191,39 @@
     }
     .kbtn.del { background: linear-gradient(180deg, #6e2828, #451616); border-color: rgba(255, 130, 130, 0.4); }
 
+    /* Student RPG Gold Shop (Bottom) */
+    .shop-bar {
+      padding: 10px 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .shop-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; font-weight: 800; color: var(--gold-accent); padding: 0 2px;
+    }
+    .shop-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px;
+    }
+    @media (max-width: 440px) { .shop-grid { grid-template-columns: repeat(2, 1fr); } }
+    .shop-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2px; padding: 9px 5px; border-radius: 8px;
+      border: 1.5px solid rgba(200, 155, 60, 0.45);
+      background: linear-gradient(180deg, #253044, #141b28);
+      color: #f8f2e2; cursor: pointer; text-align: center;
+      transition: transform 0.1s, filter 0.12s, border-color 0.12s;
+    }
+    .shop-btn:hover:not(:disabled) { border-color: var(--gold-accent); filter: brightness(1.15); }
+    .shop-btn:active:not(:disabled) { transform: scale(0.96); }
+    .shop-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .shop-btn.potion {
+      background: linear-gradient(180deg, #1b5c3e, #0f3624);
+      border-color: #4ade80;
+    }
+    .shop-title { font-size: 12.5px; font-weight: 800; }
+    .shop-lv { font-size: 11px; color: #9ec5ff; font-weight: 700; }
+    .shop-btn.potion .shop-lv { color: #86efac; }
+    .shop-cost { font-size: 11.5px; font-weight: 900; color: #ffe382; }
+
     /* Plan Overlay & Toast */
     .plan-box { padding: 22px; text-align: center; border-color: var(--gold); }
     .toast {
@@ -247,14 +290,17 @@
       <!-- Math Problem & Controls -->
       <div id="stu-battle" style="display:flex;flex-direction:column;gap:10px;">
         <div class="tier-tabs">
-          <button class="tier-btn active" data-tier="easy">하<small>병사 5 · 0.25G</small></button>
-          <button class="tier-btn" data-tier="mid">중<small>병사 12 · 0.5G</small></button>
-          <button class="tier-btn" data-tier="hard">상<small>25+정예1 · 1G</small></button>
+          <button class="tier-btn active" data-tier="easy">하<small>병사 5 · 10G</small></button>
+          <button class="tier-btn" data-tier="mid">중<small>병사 12 · 25G</small></button>
+          <button class="tier-btn" data-tier="hard">상<small>25+정예1 · 50G</small></button>
         </div>
 
         <div class="prob-card mw-parchment">
           <div class="time-track"><div id="prob-time-fill" class="time-fill" style="width:100%"></div></div>
-          <div id="prob-hint" class="prob-hint">6학년 수학</div>
+          <div class="prob-top-row">
+            <div id="prob-hint" class="prob-hint">초등 수학</div>
+            <button type="button" id="btn-giveup" class="prob-giveup-btn">🏳️ 포기 (넘기기)</button>
+          </div>
           <div id="prob-text" class="prob-text">교사가 전투를 시작할 때까지 기다려주세요...</div>
           <div id="ans-box" class="ans-display">&nbsp;</div>
           <div id="frac-input-wrap" class="frac-input-wrap hidden">
@@ -305,6 +351,36 @@
           <button class="kbtn" data-k="0">0</button>
           <button class="kbtn" data-k=" ">공백</button>
           <button class="kbtn submit" data-k="SUBMIT">기사단 출격</button>
+        </div>
+
+        <!-- Bottom Personal Gold RPG Shop -->
+        <div class="shop-bar mw-panel">
+          <div class="shop-head">
+            <span>🪙 내 골드 강화 상점</span>
+            <span id="shop-gold-label" style="color:#ffe382;">보유 0G</span>
+          </div>
+          <div class="shop-grid">
+            <button type="button" id="btn-up-atk" class="shop-btn" data-stat="atk">
+              <span class="shop-title">⚔️ 공격력</span>
+              <span id="lv-atk" class="shop-lv">Lv.0</span>
+              <span id="cost-atk" class="shop-cost">30G</span>
+            </button>
+            <button type="button" id="btn-up-spd" class="shop-btn" data-stat="spd">
+              <span class="shop-title">⚡ 공격속도</span>
+              <span id="lv-spd" class="shop-lv">Lv.0</span>
+              <span id="cost-spd" class="shop-cost">30G</span>
+            </button>
+            <button type="button" id="btn-up-def" class="shop-btn" data-stat="def">
+              <span class="shop-title">🛡️ 방어력</span>
+              <span id="lv-def" class="shop-lv">Lv.0</span>
+              <span id="cost-def" class="shop-cost">30G</span>
+            </button>
+            <button type="button" id="btn-potion" class="shop-btn potion">
+              <span class="shop-title">🧪 성채 포션</span>
+              <span class="shop-lv">체력 +60</span>
+              <span id="cost-potion" class="shop-cost">150G</span>
+            </button>
+          </div>
         </div>
       </div>
     </section>

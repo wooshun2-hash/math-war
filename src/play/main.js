@@ -213,6 +213,10 @@ function connectWs() {
       renderPlayerState();
     } else if (msg.type === 'answer_result') {
       handleAnswerResult(msg.data);
+    } else if (msg.type === 'giveup_result') {
+      handleGiveUpResult(msg.data);
+    } else if (msg.type === 'shop_result') {
+      handleShopResult(msg.action, msg.data);
     } else if (msg.type === 'snapshot') {
       lastSnap = msg.data;
       renderSnapshot(msg.data);
@@ -344,6 +348,53 @@ function submitCurrent() {
   ws.send(JSON.stringify({ type: 'answer', answer: inputStr.trim(), lane: selectedLane }));
 }
 
+// Give up & Gold Shop buttons
+document.getElementById('btn-giveup')?.addEventListener('click', () => {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: 'giveup' }));
+});
+
+document.getElementById('btn-potion')?.addEventListener('click', () => {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: 'buy_potion' }));
+});
+
+for (const btn of document.querySelectorAll('.shop-btn[data-stat]')) {
+  btn.addEventListener('click', () => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({ type: 'upgrade_stat', stat: btn.dataset.stat }));
+  });
+}
+
+function handleGiveUpResult(res) {
+  const fb = document.getElementById('feedback');
+  if (!res.ok) {
+    fb.style.color = '#8a6d1b';
+    fb.textContent = '전투 진행 중에만 문제를 넘길 수 있습니다.';
+    return;
+  }
+  resetAnswerInputs();
+  fb.style.color = '#8a6d1b';
+  fb.textContent = '🏳️ 문제를 포기하고 새 문제를 받았습니다. (연속 초기화)';
+}
+
+function handleShopResult(action, res) {
+  if (!res) return;
+  if (!res.ok) {
+    if (res.reason === 'no_gold') showToast(`🪙 골드가 부족합니다! (${res.cost}G 필요)`);
+    else if (res.reason === 'full_hp') showToast('🏰 성채 체력이 이미 가득 찼습니다!');
+    else if (res.reason === 'max_level') showToast('✨ 이미 최대 레벨입니다!');
+    else if (res.reason === 'not_playing') showToast('전투 진행 중에만 사용할 수 있습니다.');
+    return;
+  }
+  if (action === 'potion') {
+    showToast(`🧪 성채 회복 포션 사용! 우리 성채 체력 +${res.healed} HP!`);
+  } else if (action === 'stat') {
+    const names = { atk: '⚔️ 공격력', spd: '⚡ 공격속도', def: '🛡️ 방어력' };
+    showToast(`${names[res.stat] || res.stat} Lv.${res.level} 강화 완료!`);
+  }
+}
+
 function handleAnswerResult(res) {
   const fb = document.getElementById('feedback');
   if (!res.ok) {
@@ -360,18 +411,43 @@ function handleAnswerResult(res) {
     resetAnswerInputs();
     fb.style.color = '#1e7e34';
     const eliteTxt = res.elites > 0 ? ` + 정예 ${res.elites}` : '';
-    fb.textContent = `✅ 정답! ${LANE_LABELS[res.lane]}에 병사 ${res.soldiers}${eliteTxt} 출격! (+${res.gold}G)`;
+    fb.textContent = `✅ 정답! ${LANE_LABELS[res.lane]} 병사 ${res.soldiers}${eliteTxt} 출격! (+${res.gold}G · +${res.exp} EXP)`;
   } else {
     fb.style.color = '#c92a2a';
-    fb.textContent = `❌ 오답! ${res.cooldown}초 뒤 다시 도전하세요.`;
+    fb.textContent = `❌ 오답! 성채 체력 -${res.hpPenalty || 5} · ${res.cooldown}초 뒤 다시 도전하세요.`;
   }
 }
 
 function renderPlayerState() {
   if (!playerState) return;
+  const myGold = playerState.gold ?? 0;
   document.getElementById('st-streak').textContent = `🔥 ${playerState.streak}연속`;
   document.getElementById('st-solved').textContent = `✅ ${playerState.solved}문제`;
-  document.getElementById('st-gold').textContent = `🪙 ${playerState.goldEarned}G`;
+  document.getElementById('st-gold').textContent = `🪙 ${myGold}G`;
+  const shopGoldEl = document.getElementById('shop-gold-label');
+  if (shopGoldEl) shopGoldEl.textContent = `보유 ${myGold}G`;
+
+  // Update personal gold shop buttons
+  const maxLv = playerState.maxStatLevel ?? 10;
+  for (const [stat, lvKey, costKey] of [
+    ['atk', 'atkLevel', 'atkCost'],
+    ['spd', 'spdLevel', 'spdCost'],
+    ['def', 'defLevel', 'defCost'],
+  ]) {
+    const lv = playerState[lvKey] ?? 0;
+    const cost = playerState[costKey] ?? 30;
+    const btn = document.getElementById(`btn-up-${stat}`);
+    const lvEl = document.getElementById(`lv-${stat}`);
+    const costEl = document.getElementById(`cost-${stat}`);
+    if (lvEl) lvEl.textContent = `Lv.${lv}`;
+    if (costEl) costEl.textContent = lv >= maxLv ? 'MAX' : `${cost}G`;
+    if (btn) btn.disabled = lv >= maxLv || myGold < cost;
+  }
+  const potionCost = playerState.potionCost ?? 150;
+  const potionBtn = document.getElementById('btn-potion');
+  const potionCostEl = document.getElementById('cost-potion');
+  if (potionCostEl) potionCostEl.textContent = `${potionCost}G`;
+  if (potionBtn) potionBtn.disabled = myGold < potionCost;
 
   document.querySelectorAll('.tier-btn').forEach((b) => b.classList.toggle('active', b.dataset.tier === playerState.tier));
 
@@ -428,8 +504,9 @@ function renderSnapshot(snap) {
       `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
     const tm = snap.teams[profile.team];
     document.getElementById('stu-plan-base').textContent = `우리 반 성채 Lv${tm.baseLevel} (체력 ${tm.baseHp}/${tm.baseMaxHp})`;
+    const teamExp = tm.exp ?? 0;
     document.getElementById('stu-plan-upg').textContent = tm.nextUpgrade
-      ? `다음 자동 업그레이드: ${tm.nextUpgrade.label} (${tm.gold.toFixed(1)}/${tm.nextUpgrade.cost}G)`
+      ? `다음 자동 업그레이드: ${tm.nextUpgrade.label} (${teamExp} / ${tm.nextUpgrade.cost} EXP)`
       : '모든 자동 업그레이드 완료!';
     const slots = profile.team === 'A' ? [0, 1] : [3, 2];
     document.getElementById('stu-plan-lanes').innerHTML = LANE_IDS.map((id) => {
