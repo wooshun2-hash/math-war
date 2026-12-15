@@ -25,7 +25,7 @@ export class BattleScene {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       context: gl,
-      antialias: true,
+      antialias: false,
       powerPreference: 'high-performance',
     });
     this.renderer.shadowMap.enabled = true;
@@ -222,9 +222,9 @@ export class BattleScene {
       this.avgFrameMs = sum / this.frameTimes.length;
 
       if (!this.manualQuality && this.frameTimes.length === 60) {
-        if (this.avgFrameMs > 38) {
+        if (this.avgFrameMs > 24) {
           this.lowFpsStreak++;
-          if (this.lowFpsStreak > 120) {
+          if (this.lowFpsStreak > 45) {
             this.lowFpsStreak = 0;
             if (this.quality === 'high') this.setQuality('medium');
             else if (this.quality === 'medium') this.setQuality('low');

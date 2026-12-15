@@ -38,8 +38,8 @@ export class TerrainBuilder {
   }
 
   _buildTerrainMesh() {
-    const segX = 200;
-    const segZ = 128;
+    const segX = 110;
+    const segZ = 72;
     const geo = new THREE.PlaneGeometry(MAP_WIDTH + 30, MAP_DEPTH + 30, segX, segZ);
     geo.rotateX(-Math.PI / 2);
 
@@ -188,33 +188,33 @@ export class TerrainBuilder {
         .replace(
           '#include <map_fragment>',
           `
+          // Fast single-tap texture sample with conditional splat branching (7x fewer fetches)
           vec2 wp = vWorldPos.xz;
-          float macro = vnoise(wp * 0.032) * 0.65 + vnoise(wp * 0.085) * 0.35;
-          vec2 uvGrass = wp * 0.085;
-          vec2 uvDirt  = wp * 0.095;
-          vec2 uvRock  = wp * 0.068;
-          vec2 uvRoad  = wp * 0.145;
-          vec2 uvSnow  = wp * 0.08;
-
-          vec3 colGrass = sampleAntiTile(uGrassDiff, uvGrass, macro) * vec3(0.68, 1.08, 0.52);
-          // Warm sunlit meadow color variation (Civ VI / LoL palette)
-          colGrass *= mix(vec3(0.76, 0.94, 0.62), vec3(1.18, 1.08, 0.72), macro);
-
-          vec3 colDirt = sampleAntiTile(uDirtDiff, uvDirt, macro) * vec3(1.06, 0.86, 0.64);
-          vec3 colRock = sampleAntiTile(uRockDiff, uvRock, macro) * vec3(0.78, 0.75, 0.72);
-          vec3 colRoad = sampleAntiTile(uRoadDiff, uvRoad, macro) * vec3(1.22, 1.08, 0.84);
-          vec3 colSnow = texture2D(uSnowDiff, uvSnow).rgb * vec3(0.95, 0.98, 1.04);
-
+          float macro = vnoise(wp * 0.036);
           float wRoad = clamp(vSplat.x, 0.0, 1.0);
           float wDirt = clamp(vSplat.y, 0.0, 1.0);
           float wRock = clamp(vSplat.z, 0.0, 1.0);
           float wSnow = clamp(vSplat.w, 0.0, 1.0);
 
-          vec3 baseCol = colGrass;
-          baseCol = mix(baseCol, colDirt, wDirt * 0.85);
-          baseCol = mix(baseCol, colRock, wRock);
-          baseCol = mix(baseCol, colSnow, wSnow);
-          baseCol = mix(baseCol, colRoad, wRoad);
+          vec3 baseCol = texture2D(uGrassDiff, wp * 0.085).rgb * vec3(0.68, 1.08, 0.52);
+          baseCol *= mix(vec3(0.78, 0.94, 0.64), vec3(1.16, 1.08, 0.74), macro);
+
+          if (wDirt > 0.02) {
+            vec3 colDirt = texture2D(uDirtDiff, wp * 0.095).rgb * vec3(1.06, 0.86, 0.64);
+            baseCol = mix(baseCol, colDirt, wDirt * 0.85);
+          }
+          if (wRock > 0.02) {
+            vec3 colRock = texture2D(uRockDiff, wp * 0.068).rgb * vec3(0.78, 0.75, 0.72);
+            baseCol = mix(baseCol, colRock, wRock);
+          }
+          if (wSnow > 0.02) {
+            vec3 colSnow = texture2D(uSnowDiff, wp * 0.08).rgb * vec3(0.95, 0.98, 1.04);
+            baseCol = mix(baseCol, colSnow, wSnow);
+          }
+          if (wRoad > 0.02) {
+            vec3 colRoad = texture2D(uRoadDiff, wp * 0.145).rgb * vec3(1.22, 1.08, 0.84);
+            baseCol = mix(baseCol, colRoad, wRoad);
+          }
 
           // Darken subtle wheel tracks on road
           baseCol *= (1.0 - vDetail.x * 0.24);

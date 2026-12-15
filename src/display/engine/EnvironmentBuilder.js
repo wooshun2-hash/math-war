@@ -162,9 +162,9 @@ export class EnvironmentBuilder {
 
     const dummy = new THREE.Object3D();
 
-    // 1. Place ~320 lush stylized trees (normalized height ~7..13 units)
+    // 1. Place ~150 lush stylized trees (optimized for classroom integrated GPUs)
     let tries = 0;
-    while (tries < 2400 && treeTransforms.pineTree.length + treeTransforms.tree1.length + treeTransforms.tree2.length < 320) {
+    while (tries < 1400 && treeTransforms.pineTree.length + treeTransforms.tree1.length + treeTransforms.tree2.length < 150) {
       tries++;
       const x = (rng() - 0.5) * (MAP_WIDTH + 8);
       const z = (rng() - 0.5) * (MAP_DEPTH + 8);
@@ -190,9 +190,9 @@ export class EnvironmentBuilder {
       treeTransforms[key].push(dummy.matrix.clone());
     }
 
-    // 2. Place ~110 rocks along riverbanks, cliffs, and jungle clearings
+    // 2. Place ~55 rocks along riverbanks, cliffs, and jungle clearings
     tries = 0;
-    while (tries < 900 && rockTransforms.rock1.length + rockTransforms.rock2.length + rockTransforms.rock3.length < 110) {
+    while (tries < 550 && rockTransforms.rock1.length + rockTransforms.rock2.length + rockTransforms.rock3.length < 55) {
       tries++;
       const x = (rng() - 0.5) * (MAP_WIDTH + 6);
       const z = (rng() - 0.5) * (MAP_DEPTH + 6);
@@ -270,7 +270,7 @@ export class EnvironmentBuilder {
 
   _buildAmbientParticles() {
     // Floating sunlit dust/pollen motes drifting gently above the battlefield
-    const count = 260;
+    const count = 70;
     const positions = new Float32Array(count * 3);
     const phases = new Float32Array(count);
     const rng = seededRng(909);

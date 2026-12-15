@@ -155,7 +155,7 @@ export class UnitManager {
     this.knightGltf = assets.models.knight;
     this.sharedMats = this.knightGltf ? buildSharedUnitMaterials(this.knightGltf) : null;
     this.effects = effects;
-    this.maxUnits = quality === 'high' ? 54 : quality === 'medium' ? 36 : 24;
+    this.maxUnits = quality === 'high' ? 38 : quality === 'medium' ? 26 : 18;
     this.pools = {
       A_reg: [],
       A_elite: [],
@@ -169,7 +169,7 @@ export class UnitManager {
   }
 
   setQuality(quality) {
-    this.maxUnits = quality === 'high' ? 54 : quality === 'medium' ? 36 : 24;
+    this.maxUnits = quality === 'high' ? 38 : quality === 'medium' ? 26 : 18;
   }
 
   _acquire(team, isElite) {
