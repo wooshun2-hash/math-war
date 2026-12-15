@@ -340,7 +340,7 @@ export class BuildingManager {
     }
 
     if (level <= 0) {
-      twState.padGroup.visible = true;
+      twState.padGroup.visible = false;
       twState.hpRing.visible = false;
       return;
     }
@@ -391,10 +391,10 @@ export class BuildingManager {
           this.effects.spawnExplosion(tw.spot.x, tw.spot.y + 3.0, tw.spot.z, 1.35);
           this.onCameraShake(1.6, 0.55);
         }
-      } else if (ev.type === 'base_upgrade') {
+      } else if (ev.type === 'base_upgrade' || ev.type === 'army_upgrade') {
         const pos = BASE_POS[ev.team];
         const y = getTerrainHeight(pos.x, pos.z);
-        this.effects.spawnGoldAura(pos.x, y + 3.0, pos.z, 55);
+        this.effects.spawnGoldAura(pos.x, y + 3.0, pos.z, 45);
       } else if (ev.type === 'noise_bonus') {
         const s = sampleLane(ev.lane, ev.team === 'A' ? 28 : 220);
         const y = getTerrainHeight(s.x, s.z);
@@ -443,14 +443,6 @@ export class BuildingManager {
         } else {
           if (st.destroyAnim <= 0) this._setTowerLevelModel(st, 0);
           st.shooting = false;
-          this.emptyLabels.push({
-            key: st.key,
-            team: st.team,
-            x: st.spot.x,
-            y: st.spot.y + 3.2,
-            z: st.spot.z,
-            destroyed: tw.destroyed,
-          });
         }
       }
     }

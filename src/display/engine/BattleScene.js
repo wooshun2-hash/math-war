@@ -398,7 +398,7 @@ export class BattleScene {
         b.lastHp = tw.hp;
         b.lastLv = tw.level;
         const pct = Math.max(0, Math.min(100, (tw.hp / Math.max(1, tw.maxHp)) * 100));
-        b.lv.textContent = `Lv${tw.level}`;
+        b.lv.textContent = tw.level >= 2 ? '2차' : '1차';
         b.num.textContent = `${tw.hp}`;
         b.fill.style.width = `${pct}%`;
       }

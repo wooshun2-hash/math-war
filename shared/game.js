@@ -16,6 +16,12 @@ export function statUpgradeCost(level) {
   return STAT_UPGRADE_COSTS[level] ?? 9999;
 }
 
+export const ARMY_UPGRADE_COSTS = [400, 700, 1100, 1600, 2200, 2900, 3700, 4600, 5600, 6800];
+export function armyUpgradeCost(level) {
+  if (level < ARMY_UPGRADE_COSTS.length) return ARMY_UPGRADE_COSTS[level];
+  return 6800 + (level - ARMY_UPGRADE_COSTS.length + 1) * 1500;
+}
+
 export const TIMELINE = [
   { id: 'battle', type: 'phase', phase: 1, duration: 1800, spawnMult: 1.0, label: '전투 진행 중 (30분)' },
 ];
@@ -23,7 +29,7 @@ export const TIMELINE = [
 export const DEFAULT_CONFIG = {
   noiseThreshold: 45,
   timeScale: 1.0,
-  baseMaxHp: 8000,
+  baseMaxHp: 12000,
   mode: 'vs', // 'vs' (two classes) | 'intra' (single class)
   teamNames: { A: '5반', B: '6반' },
   topics: [...ALL_TOPIC_IDS],
@@ -32,9 +38,9 @@ export const DEFAULT_CONFIG = {
   combatLossRate: 0.25,
   combatFrontCap: 20,
   frontMoveSpeed: 7,
-  baseDamageRate: 0.08,
+  baseDamageRate: 0.055,
   baseDamageCap: 18,
-  towerDamageRate: 0.20,
+  towerDamageRate: 0.14,
   towerDamageCap: 18,
   towerRange: 18,
   towerStopMargin: 6,
@@ -86,16 +92,19 @@ export class Game {
         marching: [], // { id, team, n, e, pos, source }
         towers: TOWER_FRACTIONS.map((frac, slot) => {
           const team = slot < 2 ? 'A' : 'B';
-          // Innermost tower (slot 0 for A, slot 3 for B) starts built at Lv1
-          const built = slot === 0 || slot === 3;
+          // LoL-style default towers: all 4 towers per lane start built (outer=Lv1, inner=Lv2)
+          const isInner = slot === 0 || slot === 3;
+          const level = isInner ? 2 : 1;
+          const maxHp = isInner ? 3000 : 2000;
           return {
             slot,
             team,
+            tier: isInner ? 2 : 1,
             frac,
             dist: frac * total,
-            level: built ? 1 : 0,
-            hp: built ? 1600 : 0,
-            maxHp: built ? 1600 : 0,
+            level,
+            hp: maxHp,
+            maxHp,
             destroyed: false,
             shooting: false,
           };
@@ -120,7 +129,8 @@ export class Game {
       team,
       baseHp: this.cfg.baseMaxHp,
       baseMaxHp: this.cfg.baseMaxHp,
-      baseLevel: 0, // 0..3
+      baseLevel: 0, // 0..3 visual keep tier synced with armyLevel
+      armyLevel: 0, // team-wide army enhancement level from EXP
       exp: 0,
       totalExp: 0,
       totalSolved: 0,
@@ -653,162 +663,47 @@ export class Game {
     }
   }
 
-  // ---- Auto Upgrade System (No Voting) ----
+  // ---- Team EXP -> Whole-Army Enhancement ----
+  _getArmyBuffs(team) {
+    const lv = this.teams[team]?.armyLevel || 0;
+    return {
+      atk: 1 + lv * 0.12,
+      def: 1 + lv * 0.12,
+      spd: 1 + lv * 0.04,
+    };
+  }
+
   getNextUpgradeTarget(team) {
     const tm = this.teams[team];
-    const threatOf = (laneId) => {
-      const l = this.lanes[laneId];
-      return team === 'A' ? 1 - l.front / l.total : l.front / l.total;
+    const nextLv = (tm.armyLevel || 0) + 1;
+    const cost = armyUpgradeCost(tm.armyLevel || 0);
+    return {
+      kind: 'army_upgrade',
+      targetLevel: nextLv,
+      cost,
+      label: `병력 전체 강화 Lv${nextLv}`,
     };
-    const sortedLanes = [...LANE_IDS].sort((a, b) => threatOf(b) - threatOf(a));
-    const teamSlots = team === 'A' ? [0, 1] : [3, 2]; // inner first
-
-    // (a) Build empty or destroyed tower slot (new: 1200 EXP, rebuild: 1000 EXP)
-    for (const laneId of sortedLanes) {
-      const lane = this.lanes[laneId];
-      for (const slot of teamSlots) {
-        const tw = lane.towers[slot];
-        if (tw.level === 0) {
-          const cost = tw.destroyed ? 1000 : 1200;
-          return {
-            kind: 'build_tower',
-            lane: laneId,
-            slot,
-            cost,
-            label: `${this._laneKo(laneId)} 거점 ${tw.destroyed ? '재건' : '건설'}`,
-          };
-        }
-      }
-    }
-
-    // (b) Repair tower with HP < 50% (cost 800 EXP)
-    for (const laneId of sortedLanes) {
-      const lane = this.lanes[laneId];
-      for (const slot of teamSlots) {
-        const tw = lane.towers[slot];
-        if (tw.level > 0 && tw.hp < tw.maxHp * 0.5) {
-          return {
-            kind: 'repair_tower',
-            lane: laneId,
-            slot,
-            cost: 800,
-            label: `${this._laneKo(laneId)} 거점 긴급 수리`,
-          };
-        }
-      }
-    }
-
-    // (c) All towers Lv2 -> Base Lv1 -> All towers Lv3 -> Base Lv2 -> Base Lv3
-    // c1: any tower Lv1 -> Lv2 (cost 1600 EXP)
-    for (const laneId of sortedLanes) {
-      const lane = this.lanes[laneId];
-      for (const slot of teamSlots) {
-        const tw = lane.towers[slot];
-        if (tw.level === 1) {
-          return {
-            kind: 'upgrade_tower',
-            lane: laneId,
-            slot,
-            targetLevel: 2,
-            cost: 1600,
-            label: `${this._laneKo(laneId)} 거점 Lv2 강화`,
-          };
-        }
-      }
-    }
-    // c2: Base Lv0 -> Lv1 (cost 2400 EXP)
-    if (tm.baseLevel < 1) {
-      return { kind: 'upgrade_base', targetLevel: 1, cost: 2400, label: '성채 Lv1 강화' };
-    }
-    // c3: any tower Lv2 -> Lv3 (cost 3200 EXP)
-    for (const laneId of sortedLanes) {
-      const lane = this.lanes[laneId];
-      for (const slot of teamSlots) {
-        const tw = lane.towers[slot];
-        if (tw.level === 2) {
-          return {
-            kind: 'upgrade_tower',
-            lane: laneId,
-            slot,
-            targetLevel: 3,
-            cost: 3200,
-            label: `${this._laneKo(laneId)} 거점 Lv3 강화`,
-          };
-        }
-      }
-    }
-    // c4: Base Lv1 -> Lv2 (cost 4800 EXP)
-    if (tm.baseLevel < 2) {
-      return { kind: 'upgrade_base', targetLevel: 2, cost: 4800, label: '성채 Lv2 강화' };
-    }
-    // c5: Base Lv2 -> Lv3 (cost 7200 EXP)
-    if (tm.baseLevel < 3) {
-      return { kind: 'upgrade_base', targetLevel: 3, cost: 7200, label: '성채 Lv3 강화' };
-    }
-
-    // (d) Repair any damaged tower (cost 800 EXP)
-    for (const laneId of sortedLanes) {
-      const lane = this.lanes[laneId];
-      for (const slot of teamSlots) {
-        const tw = lane.towers[slot];
-        if (tw.level > 0 && tw.hp < tw.maxHp) {
-          return {
-            kind: 'repair_tower',
-            lane: laneId,
-            slot,
-            cost: 800,
-            label: `${this._laneKo(laneId)} 거점 수리`,
-          };
-        }
-      }
-    }
-
-    return null;
   }
 
   _tryAutoUpgrades(team) {
     const tm = this.teams[team];
     let guard = 0;
-    while (guard++ < 6) {
+    while (guard++ < 8) {
       const target = this.getNextUpgradeTarget(team);
       if (!target || tm.exp < target.cost) break;
 
       tm.exp = Math.round(tm.exp - target.cost);
+      tm.armyLevel = target.targetLevel;
+      tm.baseLevel = Math.min(3, Math.floor(tm.armyLevel / 3));
       const tName = this.cfg.teamNames[team];
-
-      if (target.kind === 'build_tower') {
-        const tw = this.lanes[target.lane].towers[target.slot];
-        tw.level = 1;
-        tw.maxHp = 1600;
-        tw.hp = 1600;
-        tw.destroyed = false;
-        this._addLog('upgrade', `🏰 ${tName} ${target.label} 완료!`, team);
-        this._pushEvent('tower_build', { team, lane: target.lane, slot: target.slot, level: 1, label: target.label });
-      } else if (target.kind === 'repair_tower') {
-        const tw = this.lanes[target.lane].towers[target.slot];
-        tw.hp = tw.maxHp;
-        this._addLog('upgrade', `🔧 ${tName} ${target.label} 완료!`, team);
-        this._pushEvent('tower_repair', { team, lane: target.lane, slot: target.slot, label: target.label });
-      } else if (target.kind === 'upgrade_tower') {
-        const tw = this.lanes[target.lane].towers[target.slot];
-        tw.level = target.targetLevel;
-        tw.maxHp = 1600 * tw.level;
-        tw.hp = Math.min(tw.maxHp, tw.hp + 1600);
-        this._addLog('upgrade', `⬆️ ${tName} ${target.label} 완료!`, team);
-        this._pushEvent('tower_upgrade', {
-          team,
-          lane: target.lane,
-          slot: target.slot,
-          level: tw.level,
-          label: target.label,
-        });
-      } else if (target.kind === 'upgrade_base') {
-        tm.baseLevel = target.targetLevel;
-        tm.baseMaxHp += 1000;
-        tm.baseHp = Math.min(tm.baseMaxHp, tm.baseHp + 1500);
-        this._addLog('upgrade', `👑 ${tName} ${target.label}! (성채 체력 회복 + 병력 보너스)`, team);
-        this._pushEvent('base_upgrade', { team, level: tm.baseLevel, label: target.label });
-      }
+      const pct = tm.armyLevel * 12;
+      this._addLog('upgrade', `⚔️ ${tName} 병력 전체 강화 Lv${tm.armyLevel} 달성! (전 병력 공·방 +${pct}%)`, team);
+      this._pushEvent('army_upgrade', {
+        team,
+        level: tm.armyLevel,
+        label: target.label,
+        pct,
+      });
     }
   }
 
@@ -903,10 +798,34 @@ export class Game {
   }
 
   _tickLane(lane, dt) {
+    const buffA = this._getArmyBuffs('A');
+    const buffB = this._getArmyBuffs('B');
+
+    // 0. LoL-style time decay on towers (gradually weakens over the 30-min match so games always progress)
+    for (const tw of lane.towers) {
+      if (tw.level <= 0 || tw.hp <= 0) continue;
+      const isInner = tw.slot === 0 || tw.slot === 3;
+      const outerSlot = tw.team === 'A' ? 1 : 2;
+      const outerDown = lane.towers[outerSlot].level <= 0;
+      let decayPerSec = 0;
+      if (!isInner && this.elapsed >= 120) {
+        decayPerSec = 1.0; // 1st outer tower decays starting at 2 min
+      } else if (isInner && (outerDown || this.elapsed >= 600)) {
+        decayPerSec = 1.1; // 2nd inner tower decays once outer falls or after 10 min
+      }
+      if (decayPerSec > 0) {
+        tw.hp = Math.max(0, tw.hp - decayPerSec * dt);
+        if (tw.hp <= 0) {
+          this._destroyTower(lane, tw, true);
+        }
+      }
+    }
+
     // 1. Advance marching squads toward front
     const remainingMarch = [];
     for (const m of lane.marching) {
-      const spd = this.cfg.marchSpeed * (m.spdMult || 1.0);
+      const armySpd = m.team === 'A' ? buffA.spd : buffB.spd;
+      const spd = this.cfg.marchSpeed * (m.spdMult || 1.0) * armySpd;
       if (m.team === 'A') {
         m.pos += spd * dt;
         if (m.pos >= lane.front) {
@@ -926,12 +845,12 @@ export class Game {
 
     const pA = lane.pool.A.n + 8 * lane.pool.A.e;
     const pB = lane.pool.B.n + 8 * lane.pool.B.e;
-    const offA = (lane.pool.A.atkMult || 1) * (1 + ((lane.pool.A.spdMult || 1) - 1) * 0.5);
-    const offB = (lane.pool.B.atkMult || 1) * (1 + ((lane.pool.B.spdMult || 1) - 1) * 0.5);
-    const defA = lane.pool.A.defMult || 1;
-    const defB = lane.pool.B.defMult || 1;
+    const offA = (lane.pool.A.atkMult || 1) * (1 + ((lane.pool.A.spdMult || 1) - 1) * 0.5) * buffA.atk * (1 + (buffA.spd - 1) * 0.5);
+    const offB = (lane.pool.B.atkMult || 1) * (1 + ((lane.pool.B.spdMult || 1) - 1) * 0.5) * buffB.atk * (1 + (buffB.spd - 1) * 0.5);
+    const defA = (lane.pool.A.defMult || 1) * buffA.def;
+    const defB = (lane.pool.B.defMult || 1) * buffB.def;
 
-    // 2. Frontline combat between A and B (scaled by each squad's ATK/SPD/DEF)
+    // 2. Frontline combat between A and B (scaled by student RPG stats + team EXP army buffs)
     lane.clashing = pA > 0.1 && pB > 0.1;
     if (lane.clashing) {
       const lossA = (this.cfg.combatLossRate * Math.min(pB, this.cfg.combatFrontCap) * offB * dt) / defA;
@@ -940,7 +859,7 @@ export class Game {
       this._applyPoolLoss(lane.pool.B, lossB);
     }
 
-    // 3. Towers shoot enemies in range (mitigated by squad's own DEF)
+    // 3. Towers shoot enemies in range (mitigated by squad DEF + team army DEF)
     for (const tw of lane.towers) {
       tw.shooting = false;
       if (tw.level <= 0 || tw.hp <= 0) continue;
@@ -950,7 +869,9 @@ export class Game {
       if (enemyPower > 0.1 && Math.abs(lane.front - tw.dist) <= this.cfg.towerRange) {
         tw.shooting = true;
         const hpRatio = tw.hp / tw.maxHp;
-        const kills = (0.40 * tw.level * (0.5 + 0.5 * hpRatio) * dt) / (enemyPool.defMult || 1);
+        const enemyDef = enemyTeam === 'A' ? defA : defB;
+        const baseDps = 0.24 + 0.10 * tw.level;
+        const kills = (baseDps * (0.45 + 0.55 * hpRatio) * dt) / enemyDef;
         this._applyPoolLoss(enemyPool, kills);
       }
     }
@@ -1049,13 +970,17 @@ export class Game {
     }
   }
 
-  _destroyTower(lane, tw) {
+  _destroyTower(lane, tw, decayed = false) {
+    const tierLabel = tw.slot === 0 || tw.slot === 3 ? '2차 포탑' : '1차 포탑';
     tw.hp = 0;
     tw.level = 0;
     tw.destroyed = true;
     tw.shooting = false;
     const ownerName = this.cfg.teamNames[tw.team];
-    this._addLog('destroy', `💥 ${ownerName} ${this._laneKo(lane.id)} 방어 거점이 파괴되었습니다!`, tw.team);
+    const msg = decayed
+      ? `🏚️ ${ownerName} ${this._laneKo(lane.id)} ${tierLabel}이 노후화되어 붕괴했습니다!`
+      : `💥 ${ownerName} ${this._laneKo(lane.id)} ${tierLabel}이 파괴되었습니다!`;
+    this._addLog('destroy', msg, tw.team);
     this._pushEvent('tower_destroy', { team: tw.team, lane: lane.id, slot: tw.slot });
   }
 
@@ -1199,6 +1124,7 @@ export class Game {
         baseHp: Math.round(tm.baseHp),
         baseMaxHp: tm.baseMaxHp,
         baseLevel: tm.baseLevel,
+        armyLevel: tm.armyLevel || 0,
         exp: Math.round(tm.exp),
         totalExp: Math.round(tm.totalExp),
         gold: Math.round(tm.exp), // legacy alias for backwards compatibility
@@ -1231,12 +1157,12 @@ export class Game {
           A: {
             n: Number(l.pool.A.n.toFixed(1)),
             e: Number(l.pool.A.e.toFixed(2)),
-            pwr: Number((((l.pool.A.atkMult || 1) + (l.pool.A.defMult || 1)) * 0.5).toFixed(2)),
+            pwr: Number((((l.pool.A.atkMult || 1) + (l.pool.A.defMult || 1)) * 0.5 * this._getArmyBuffs('A').atk).toFixed(2)),
           },
           B: {
             n: Number(l.pool.B.n.toFixed(1)),
             e: Number(l.pool.B.e.toFixed(2)),
-            pwr: Number((((l.pool.B.atkMult || 1) + (l.pool.B.defMult || 1)) * 0.5).toFixed(2)),
+            pwr: Number((((l.pool.B.atkMult || 1) + (l.pool.B.defMult || 1)) * 0.5 * this._getArmyBuffs('B').atk).toFixed(2)),
           },
         },
         marching: l.marching.map((m) => ({
@@ -1246,8 +1172,8 @@ export class Game {
           e: m.e,
           pos: Number(m.pos.toFixed(1)),
           frac: Number((m.pos / l.total).toFixed(4)),
-          spdMult: Number((m.spdMult || 1).toFixed(2)),
-          pwr: Number((((m.atkMult || 1) + (m.defMult || 1)) * 0.5).toFixed(2)),
+          spdMult: Number(((m.spdMult || 1) * this._getArmyBuffs(m.team).spd).toFixed(2)),
+          pwr: Number((((m.atkMult || 1) + (m.defMult || 1)) * 0.5 * this._getArmyBuffs(m.team).atk).toFixed(2)),
           source: m.source,
         })),
         towers: l.towers.map((tw) => ({

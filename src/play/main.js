@@ -496,7 +496,9 @@ function renderSnapshot(snap) {
     if (seenEvents.has(ev.id)) continue;
     seenEvents.add(ev.id);
     if (ev.team === profile.team) {
-      if (ev.type === 'tower_build' || ev.type === 'tower_upgrade' || ev.type === 'base_upgrade') {
+      if (ev.type === 'army_upgrade') {
+        showToast(`⚔️ ${ev.label} 달성! (전 병력 공·방 +${ev.pct || ev.level * 12}%)`);
+      } else if (ev.type === 'tower_build' || ev.type === 'tower_upgrade' || ev.type === 'base_upgrade') {
         showToast(`🏰 자동 업그레이드 완료: ${ev.label}!`);
       } else if (ev.type === 'noise_bonus') {
         showToast(`🤫 정숙 보너스! 지원군 +${ev.n} 출격!`);
@@ -561,16 +563,16 @@ function renderSnapshot(snap) {
     document.getElementById('stu-plan-sec').textContent =
       `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
     const tm = snap.teams[profile.team];
-    document.getElementById('stu-plan-base').textContent = `우리 반 성채 Lv${tm.baseLevel} (체력 ${tm.baseHp}/${tm.baseMaxHp})`;
+    document.getElementById('stu-plan-base').textContent = `우리 반 군단 Lv${tm.armyLevel ?? 0} (공·방 +${(tm.armyLevel ?? 0) * 12}%) · 성채 ${tm.baseHp}/${tm.baseMaxHp}`;
     const teamExp = tm.exp ?? 0;
     document.getElementById('stu-plan-upg').textContent = tm.nextUpgrade
-      ? `다음 자동 업그레이드: ${tm.nextUpgrade.label} (${teamExp} / ${tm.nextUpgrade.cost} EXP)`
-      : '모든 자동 업그레이드 완료!';
+      ? `다음 전체 강화: ${tm.nextUpgrade.label} (${teamExp} / ${tm.nextUpgrade.cost} EXP)`
+      : '최대 강화 달성!';
     const slots = profile.team === 'A' ? [0, 1] : [3, 2];
     document.getElementById('stu-plan-lanes').innerHTML = LANE_IDS.map((id) => {
       const l = snap.lanes[id];
-      const txt = slots.map((s) => (l.towers[s].level > 0 ? `Lv${l.towers[s].level}` : '빈 슬롯')).join(' / ');
-      return `<div>• ${LANE_LABELS[id]}: 거점 [${txt}]</div>`;
+      const txt = slots.map((s) => (l.towers[s].level > 0 ? `${l.towers[s].level}차` : '파괴됨')).join(' / ');
+      return `<div>• ${LANE_LABELS[id]}: 포탑 [${txt}]</div>`;
     }).join('');
   } else {
     lobbyEl?.classList.add('hidden');

@@ -358,7 +358,7 @@ function renderSnap(snap) {
     const pct = Math.max(0, Math.min(100, (tm.baseHp / Math.max(1, tm.baseMaxHp)) * 100));
     document.getElementById(`t-name-${lc}`).textContent = tm.name;
     const lvEl = document.getElementById(`t-lv-${lc}`);
-    if (lvEl) lvEl.textContent = `Lv${tm.baseLevel}`;
+    if (lvEl) lvEl.textContent = `군단 Lv${tm.armyLevel ?? 0}`;
     const barEl = document.getElementById(`t-bar-${lc}`);
     if (barEl) barEl.style.width = `${pct}%`;
 
@@ -368,7 +368,7 @@ function renderSnap(snap) {
     if (kHp) kHp.textContent = `${tm.baseHp} / ${tm.baseMaxHp}`;
     const kSub = document.getElementById(`kpi-sub-${lc}`);
     if (kSub) {
-      const readyTxt = snap.status === 'lobby' ? (tm.ready ? ' · ✅ 준비완료' : ' · ⏳ 대기중') : ` · 기지 Lv${tm.baseLevel}`;
+      const readyTxt = snap.status === 'lobby' ? (tm.ready ? ' · ✅ 준비완료' : ' · ⏳ 대기중') : ` · 군단 Lv${tm.armyLevel ?? 0}`;
       kSub.textContent = `접속 ${tm.players}명${readyTxt}`;
     }
 

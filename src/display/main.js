@@ -247,7 +247,7 @@ function updateHUD(snap) {
     const lc = t.toLowerCase();
     const tm = snap.teams[t];
     document.getElementById(`name-${lc}`).textContent = tm.name;
-    document.getElementById(`lv-${lc}`).textContent = `기지 Lv${tm.baseLevel}`;
+    document.getElementById(`lv-${lc}`).textContent = `군단 Lv${tm.armyLevel ?? 0}`;
     document.getElementById(`players-${lc}`).textContent = `${tm.players}명 참전`;
     const pct = Math.max(0, Math.min(100, (tm.baseHp / Math.max(1, tm.baseMaxHp)) * 100));
     document.getElementById(`hp-fill-${lc}`).style.width = `${pct}%`;
@@ -369,10 +369,10 @@ function updateHUD(snap) {
     }
     document.getElementById('plan-team-title').textContent = `${myTm.name} 전략 현황`;
     document.getElementById('plan-base-info').textContent =
-      `성채: Lv${myTm.baseLevel} (체력 ${myTm.baseHp}/${myTm.baseMaxHp}) · 누적 정답 ${myTm.totalSolved}문제`;
+      `군단 Lv${myTm.armyLevel ?? 0} (전 병력 공·방 +${(myTm.armyLevel ?? 0) * 12}%) · 성채 ${myTm.baseHp}/${myTm.baseMaxHp} · 정답 ${myTm.totalSolved}문제`;
     document.getElementById('plan-upgrade-info').textContent = myTm.nextUpgrade
-      ? `다음 자동 업그레이드: ${myTm.nextUpgrade.label} (${teamExp} / ${myTm.nextUpgrade.cost} EXP)`
-      : '모든 자동 업그레이드 완료!';
+      ? `다음 전체 강화: ${myTm.nextUpgrade.label} (${teamExp} / ${myTm.nextUpgrade.cost} EXP)`
+      : '최대 강화 달성!';
 
     const slots = myTeam === 'A' ? [0, 1] : [3, 2];
     document.getElementById('plan-lanes-list').innerHTML = LANE_IDS.map((id) => {
@@ -380,11 +380,11 @@ function updateHUD(snap) {
       const twTxt = slots
         .map((s) => {
           const tw = l.towers[s];
-          return tw.level > 0 ? `Lv${tw.level} (${Math.round((tw.hp / tw.maxHp) * 100)}%)` : tw.destroyed ? '파괴됨' : '빈 슬롯';
+          return tw.level > 0 ? `${tw.level}차 (${Math.round((tw.hp / tw.maxHp) * 100)}%)` : '파괴됨';
         })
         .join(' / ');
       const pct = Math.round((myTeam === 'A' ? l.frontFrac : 1 - l.frontFrac) * 100);
-      return `<div><strong>${LANE_LABELS[id]}</strong> · 전선 ${pct}% · 거점: ${twTxt}</div>`;
+      return `<div><strong>${LANE_LABELS[id]}</strong> · 전선 ${pct}% · 포탑: ${twTxt}</div>`;
     }).join('');
   } else {
     planOverlay.classList.add('hidden');
