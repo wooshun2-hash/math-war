@@ -554,6 +554,17 @@ if (roomCode && !demoMode) {
       gateOverlay.classList.add('hidden');
     }
 
+    if (qualityBadge) {
+      qualityBadge.style.pointerEvents = 'auto';
+      qualityBadge.style.cursor = 'pointer';
+      qualityBadge.title = '클릭하여 화질/프레임 모드 전환 (HIGH / MEDIUM / LOW)';
+      qualityBadge.addEventListener('click', () => {
+        const next = battleScene.quality === 'high' ? 'medium' : battleScene.quality === 'medium' ? 'low' : 'high';
+        battleScene.manualQuality = true;
+        battleScene.setQuality(next);
+      });
+    }
+
     setInterval(() => {
       const fps = Math.round(1000 / Math.max(1, battleScene.avgFrameMs));
       qualityBadge.textContent = `${battleScene.quality.toUpperCase()} · ${fps} FPS (${battleScene.avgFrameMs.toFixed(1)}ms)`;

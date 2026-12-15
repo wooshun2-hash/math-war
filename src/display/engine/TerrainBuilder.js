@@ -105,10 +105,8 @@ export class TerrainBuilder {
     geo.setAttribute('aSplat', new THREE.BufferAttribute(splatArr, 4));
     geo.setAttribute('aDetail', new THREE.BufferAttribute(detailArr, 2));
 
-    const mat = new THREE.MeshStandardMaterial({
+    const mat = new THREE.MeshLambertMaterial({
       color: 0xffffff,
-      roughness: 0.86,
-      metalness: 0.04,
     });
 
     const tex = this.textures;
@@ -226,21 +224,7 @@ export class TerrainBuilder {
           float sideTint = smoothstep(-90.0, 90.0, vWorldPos.x - vWorldPos.z * 0.45);
           baseCol *= mix(vec3(0.95, 1.0, 1.04), vec3(1.05, 0.99, 0.94), sideTint);
 
-          // Drifting soft cloud shadows across battlefield
-          vec2 cloudUv = wp * 0.011 + vec2(uTime * 0.018, uTime * 0.009);
-          float cloud = vnoise(cloudUv) * 0.65 + vnoise(cloudUv * 2.1 + 3.1) * 0.35;
-          float cloudShade = mix(0.82, 1.04, smoothstep(0.32, 0.74, cloud));
-          baseCol *= cloudShade;
-
           diffuseColor.rgb *= baseCol;
-          `
-        )
-        .replace(
-          '#include <roughnessmap_fragment>',
-          `#include <roughnessmap_fragment>
-          float wetR = smoothstep(0.5, -0.45, vWorldPos.y);
-          roughnessFactor = mix(roughnessFactor, 0.25, wetR);
-          roughnessFactor = mix(roughnessFactor, 0.68, clamp(vSplat.x, 0.0, 1.0));
           `
         );
     };
@@ -255,7 +239,7 @@ export class TerrainBuilder {
   _buildWater() {
     // River plane covering the carved river bed with animated dual-layer normal ripples,
     // shore foam, and sky Fresnel reflection.
-    const geo = new THREE.PlaneGeometry(MAP_WIDTH + 20, MAP_DEPTH + 20, 110, 80);
+    const geo = new THREE.PlaneGeometry(MAP_WIDTH + 20, MAP_DEPTH + 20, 40, 30);
     geo.rotateX(-Math.PI / 2);
 
     const pos = geo.attributes.position;

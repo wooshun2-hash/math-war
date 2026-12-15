@@ -20,17 +20,15 @@ function buildSharedUnitMaterials(knightGltf) {
     }
   });
   const make = (team, isElite) => {
-    const c = baseMat ? baseMat.clone() : new THREE.MeshStandardMaterial();
+    const c = new THREE.MeshLambertMaterial({
+      map: baseMat?.map || null,
+    });
     if (isElite) {
       c.color.copy(GOLD_ARMOR);
-      c.metalness = 0.65;
-      c.roughness = 0.28;
-      c.emissive = TEAM_TINT[team].clone().multiplyScalar(0.28);
+      c.emissive = TEAM_TINT[team].clone().multiplyScalar(0.32);
     } else {
       c.color.setHex(0xffffff).lerp(TEAM_TINT[team], 0.68);
-      c.roughness = 0.48;
-      c.metalness = 0.22;
-      c.emissive = TEAM_TINT[team].clone().multiplyScalar(0.18);
+      c.emissive = TEAM_TINT[team].clone().multiplyScalar(0.2);
     }
     return c;
   };
@@ -166,6 +164,8 @@ export class UnitManager {
     this.prevCounts = {}; // `${laneId}_${team}` -> visible count for death trigger
     this.marchInterp = new Map(); // marchId -> smooth 60fps distance along lane
     this.sparkTimer = 0;
+    this.animFrame = 0;
+    this.animAccumDt = 0;
   }
 
   setQuality(quality) {
@@ -343,13 +343,19 @@ export class UnitManager {
       if (!seenMarchIds.has(id)) this.marchInterp.delete(id);
     }
 
-    // Hide unused pooled units & advance animation mixers
+    // Hide unused pooled units & advance animation mixers at 30Hz (halves CPU skeletal skinning)
+    this.animFrame++;
+    this.animAccumDt += dt;
+    const doSkinUpdate = this.animFrame % 2 === 0;
+    const skinDt = doSkinUpdate ? this.animAccumDt : 0;
+    if (doSkinUpdate) this.animAccumDt = 0;
+
     for (const arr of Object.values(this.pools)) {
       for (const u of arr) {
         if (!u.active && !u.dying) {
           u.root.visible = false;
-        } else {
-          u.mixer.update(dt);
+        } else if (doSkinUpdate) {
+          u.mixer.update(skinDt);
         }
       }
     }

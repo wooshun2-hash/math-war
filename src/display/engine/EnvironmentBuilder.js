@@ -50,11 +50,7 @@ export class EnvironmentBuilder {
   }
 
   _setupSkyAndFog() {
-    if (this.assets.envMap) {
-      this.scene.environment = this.assets.envMap;
-      this.scene.environmentIntensity = 0.55;
-    }
-
+    // Skip heavy HDR IBL cubemap reflections for classroom integrated GPU performance
     // Crisp atmospheric depth haze (low density so battlefield stays vivid & sharp)
     this.scene.fog = new THREE.FogExp2(0xd8e6f4, 0.00055);
 
@@ -111,8 +107,8 @@ export class EnvironmentBuilder {
     this.scene.add(sun);
     this.sunLight = sun;
 
-    // Sky-ground hemisphere fill for rich shadowed valleys
-    const hemi = new THREE.HemisphereLight(0x9ac8ff, 0x3b3d28, 0.72);
+    // Sky-ground hemisphere fill for rich shadowed valleys (boosted slightly since HDR IBL is off)
+    const hemi = new THREE.HemisphereLight(0xaad2ff, 0x4b4d36, 1.05);
     this.scene.add(hemi);
 
     // Cool rim light from NW to separate silhouettes
@@ -248,7 +244,7 @@ export class EnvironmentBuilder {
       }
     };
 
-    for (const [k, mats] of Object.entries(treeTransforms)) addInstanced(k, mats, true);
+    for (const [k, mats] of Object.entries(treeTransforms)) addInstanced(k, mats, false);
     for (const [k, mats] of Object.entries(rockTransforms)) addInstanced(k, mats, false);
     addInstanced('mountain', mountainTransforms, false);
 
