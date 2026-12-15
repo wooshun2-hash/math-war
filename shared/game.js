@@ -4,15 +4,16 @@ import { ALL_TOPIC_IDS, normalizeTopics, generateProblem, checkAnswer } from './
 
 export const TIER_REWARDS = {
   easy: { soldiers: 5, elites: 0, exp: 10, gold: 10 },
-  mid: { soldiers: 12, elites: 0, exp: 20, gold: 25 },
-  hard: { soldiers: 25, elites: 1, exp: 40, gold: 50 },
+  mid: { soldiers: 12, elites: 0, exp: 25, gold: 25 },
+  hard: { soldiers: 25, elites: 1, exp: 60, gold: 60 },
 };
 
 export const POTION_COST = 150;
 export const POTION_HEAL = 60;
 export const MAX_STAT_LEVEL = 10;
+export const STAT_UPGRADE_COSTS = [30, 50, 80, 120, 180, 260, 370, 510, 690, 920];
 export function statUpgradeCost(level) {
-  return 30 + level * 20;
+  return STAT_UPGRADE_COSTS[level] ?? 9999;
 }
 
 export const TIMELINE = [
