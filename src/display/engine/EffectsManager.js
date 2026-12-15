@@ -367,11 +367,16 @@ export class EffectsManager {
     const alphaAttr = this.points.geometry.attributes.aAlpha;
     const posAttr = this.points.geometry.attributes.position;
 
+    let anyChanged = false;
     for (let i = 0; i < MAX_PARTICLES; i++) {
       if (this.life[i] <= 0) {
-        alphaAttr.array[i] = 0;
+        if (alphaAttr.array[i] !== 0) {
+          alphaAttr.array[i] = 0;
+          anyChanged = true;
+        }
         continue;
       }
+      anyChanged = true;
       this.life[i] -= dt;
       if (this.life[i] <= 0) {
         alphaAttr.array[i] = 0;
@@ -385,12 +390,18 @@ export class EffectsManager {
       alphaAttr.array[i] = Math.min(1, this.life[i] / this.maxLife[i]);
     }
 
-    posAttr.needsUpdate = true;
-    alphaAttr.needsUpdate = true;
-    this.points.geometry.attributes.aColor.needsUpdate = true;
-    this.points.geometry.attributes.aSize.needsUpdate = true;
+    if (anyChanged) {
+      posAttr.needsUpdate = true;
+      alphaAttr.needsUpdate = true;
+      this.points.geometry.attributes.aColor.needsUpdate = true;
+      this.points.geometry.attributes.aSize.needsUpdate = true;
+    }
 
-    // Update parabolic arrows
+    // Update parabolic arrows (zero-allocation scratch vectors)
+    if (!this._tmpP) {
+      this._tmpP = new THREE.Vector3();
+      this._tmpNext = new THREE.Vector3();
+    }
     for (let i = this.arrows.length - 1; i >= 0; i--) {
       const a = this.arrows[i];
       a.t += dt / a.duration;
@@ -400,14 +411,14 @@ export class EffectsManager {
         this.arrows.splice(i, 1);
         continue;
       }
-      const p = new THREE.Vector3().lerpVectors(a.start, a.end, a.t);
-      p.y += Math.sin(a.t * Math.PI) * a.arcHeight;
+      this._tmpP.lerpVectors(a.start, a.end, a.t);
+      this._tmpP.y += Math.sin(a.t * Math.PI) * a.arcHeight;
       const nextT = Math.min(1, a.t + 0.05);
-      const nextP = new THREE.Vector3().lerpVectors(a.start, a.end, nextT);
-      nextP.y += Math.sin(nextT * Math.PI) * a.arcHeight;
+      this._tmpNext.lerpVectors(a.start, a.end, nextT);
+      this._tmpNext.y += Math.sin(nextT * Math.PI) * a.arcHeight;
 
-      a.mesh.position.copy(p);
-      a.mesh.lookAt(nextP);
+      a.mesh.position.copy(this._tmpP);
+      a.mesh.lookAt(this._tmpNext);
     }
   }
 }

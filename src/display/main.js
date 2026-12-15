@@ -76,7 +76,14 @@ const roomCode = params.get('code') || '';
 const myTeam = params.get('team') === 'B' ? 'B' : 'A';
 let isIntraMode = params.get('mode') === 'intra';
 const reqQuality = params.get('quality');
-const initialQuality = ['high', 'medium', 'low'].includes(reqQuality) ? reqQuality : 'low';
+const savedQuality = (() => {
+  try { return localStorage.getItem('mathwar_quality'); } catch { return null; }
+})();
+const initialQuality = ['high', 'medium', 'low'].includes(reqQuality)
+  ? reqQuality
+  : ['high', 'medium', 'low'].includes(savedQuality)
+    ? savedQuality
+    : 'medium';
 const demoMode = params.get('demo') === '1';
 const simMode = params.get('sim') === '1';
 
@@ -89,7 +96,8 @@ const loadBar = document.getElementById('load-bar');
 const loadText = document.getElementById('load-text');
 const gateActions = document.getElementById('gate-actions');
 const webglErrorEl = document.getElementById('webgl-error');
-const qualityBadge = document.getElementById('quality-badge');
+const qualitySwitch = document.getElementById('quality-switch');
+const qualityFps = document.getElementById('quality-fps');
 const lobbyOverlay = document.getElementById('lobby-overlay');
 const lobbyLoadPill = document.getElementById('lobby-load-pill');
 const btnLobbyMic = document.getElementById('btn-lobby-mic');
@@ -1034,20 +1042,48 @@ if (simMode) {
       startLocalSim();
     }
 
-    if (qualityBadge) {
-      qualityBadge.style.pointerEvents = 'auto';
-      qualityBadge.style.cursor = 'pointer';
-      qualityBadge.title = L('클릭하여 화질/프레임 모드 전환 (HIGH / MEDIUM / LOW)', 'Click to cycle graphics quality (HIGH / MEDIUM / LOW)');
-      qualityBadge.addEventListener('click', () => {
-        const next = battleScene.quality === 'high' ? 'medium' : battleScene.quality === 'medium' ? 'low' : 'high';
+    const syncQualitySwitch = () => {
+      if (!qualitySwitch) return;
+      for (const btn of qualitySwitch.querySelectorAll('.q-opt')) {
+        const active = btn.dataset.q === battleScene.quality;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-checked', active ? 'true' : 'false');
+      }
+    };
+
+    if (qualitySwitch) {
+      if (IS_EN) {
+        const mapEn = { low: 'Low', medium: 'Med', high: 'High' };
+        for (const btn of qualitySwitch.querySelectorAll('.q-opt')) {
+          if (mapEn[btn.dataset.q]) btn.textContent = mapEn[btn.dataset.q];
+        }
+        qualitySwitch.setAttribute('aria-label', 'Graphics quality');
+      }
+      qualitySwitch.title = L(
+        '그래픽 화질 전환: 저(30FPS·저사양) / 중(균형) / 고(고화질)',
+        'Graphics quality: Low (30FPS) / Med (Balanced) / High'
+      );
+      qualitySwitch.addEventListener('click', (e) => {
+        const btn = e.target.closest('.q-opt');
+        if (!btn) return;
+        const q = btn.dataset.q;
+        if (!['low', 'medium', 'high'].includes(q)) return;
         battleScene.manualQuality = true;
-        battleScene.setQuality(next);
+        battleScene.setQuality(q);
+        try { localStorage.setItem('mathwar_quality', q); } catch {}
+        syncQualitySwitch();
       });
+      syncQualitySwitch();
     }
 
     setInterval(() => {
-      const fps = Math.round(1000 / Math.max(1, battleScene.avgFrameMs));
-      qualityBadge.textContent = `${battleScene.quality.toUpperCase()} · ${fps} FPS (${battleScene.avgFrameMs.toFixed(1)}ms)`;
+      if (!battleScene) return;
+      syncQualitySwitch();
+      if (qualityFps) {
+        const cap = battleScene.quality === 'low' ? 30 : 60;
+        const rawFps = Math.round(1000 / Math.max(1, battleScene.avgFrameMs));
+        qualityFps.textContent = `${Math.min(cap, rawFps)} FPS`;
+      }
     }, 800);
   } catch (err) {
     console.error(err);

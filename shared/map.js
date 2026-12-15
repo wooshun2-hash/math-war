@@ -250,11 +250,16 @@ export function getTerrainHeight(x, z) {
   const jungleMask = smoothstep(8.5, 19.0, laneInfo.dist) * smoothstep(20.0, 32.0, baseD);
   h += jungleMask * (4.2 + n1 * 7.5);
 
-  // Dramatic mountain rim around outer edges
-  const edgeX = smoothstep(86, 108, Math.abs(x));
-  const edgeZ = smoothstep(49, 66, Math.abs(z));
-  const rim = Math.max(edgeX, edgeZ);
+  // Dramatic mountain rim around NORTH, WEST, and EAST backdrop;
+  // keep SOUTH foreground (z > 0) a low, gentle slope so bottom-lane towers stay 100% unobstructed.
+  const southFade = 1 - smoothstep(26, 46, z);
+  const edgeX = smoothstep(86, 108, Math.abs(x)) * (0.35 + 0.65 * southFade);
+  const edgeZNorth = smoothstep(49, 66, Math.max(0, -z));
+  const rim = Math.max(edgeX, edgeZNorth);
   h += rim * (9.0 + n1 * 11.0);
+
+  const edgeZSouth = smoothstep(56, 78, Math.max(0, z));
+  h += edgeZSouth * (2.0 + n1 * 2.2);
 
   // Flatten lanes into smooth carved roads
   const laneBlend = smoothstep(4.2, 11.5, laneInfo.dist);

@@ -212,10 +212,11 @@ function createUnitInstance(knightGltf, sharedMats, team, kind) {
   const baseScale = isElite ? 3.15 : isCavalry ? 2.45 : isArcher ? 2.05 : 2.25;
   container.scale.setScalar(baseScale);
 
-  // Ground team halo ring under feet
-  const disc = new THREE.Mesh(
-    isCavalry ? SHARED_CAV_RING_GEO : SHARED_RING_GEO,
-    new THREE.MeshBasicMaterial({
+  // Ground team halo ring under feet (shared material per team/kind)
+  const ringKey = `${team}_${kind}`;
+  if (!sharedMats._rings) sharedMats._rings = {};
+  if (!sharedMats._rings[ringKey]) {
+    sharedMats._rings[ringKey] = new THREE.MeshBasicMaterial({
       color: isElite ? 0xffd24c : isArcher ? ARCHER_TINT[team] : TEAM_TINT[team],
       side: THREE.DoubleSide,
       transparent: true,
@@ -223,7 +224,11 @@ function createUnitInstance(knightGltf, sharedMats, team, kind) {
       polygonOffset: true,
       polygonOffsetFactor: -4,
       opacity: isElite ? 0.92 : 0.72,
-    })
+    });
+  }
+  const disc = new THREE.Mesh(
+    isCavalry ? SHARED_CAV_RING_GEO : SHARED_RING_GEO,
+    sharedMats._rings[ringKey]
   );
   disc.rotation.x = -Math.PI / 2;
   disc.position.y = 0.14;
@@ -317,7 +322,7 @@ export class UnitManager {
     this.knightGltf = assets.models.knight;
     this.sharedMats = this.knightGltf ? buildSharedUnitMaterials(this.knightGltf) : null;
     this.effects = effects;
-    this.maxUnits = quality === 'high' ? 44 : quality === 'medium' ? 36 : 30;
+    this.maxUnits = quality === 'high' ? 44 : quality === 'medium' ? 32 : 20;
     this.pools = {};
     for (const team of ['A', 'B']) {
       for (const kind of UNIT_KINDS) {
@@ -332,7 +337,7 @@ export class UnitManager {
   }
 
   setQuality(quality) {
-    this.maxUnits = quality === 'high' ? 44 : quality === 'medium' ? 36 : 30;
+    this.maxUnits = quality === 'high' ? 44 : quality === 'medium' ? 32 : 20;
   }
 
   _acquire(team, kind = 'warrior') {

@@ -88,22 +88,11 @@ export class EnvironmentBuilder {
   }
 
   _setupLights(quality) {
-    // Warm Civ6 / LoL golden sunlight with crisp deep shadows
+    this.quality = quality;
+    // Warm Civ6 / LoL golden sunlight (shadows off for classroom integrated GPU performance)
     const sun = new THREE.DirectionalLight(0xffe8bf, 3.25);
     sun.position.set(82, 112, 62);
-    sun.castShadow = true;
-
-    const shadowRes = 1024;
-    sun.shadow.mapSize.set(shadowRes, shadowRes);
-    sun.shadow.camera.near = 25;
-    sun.shadow.camera.far = 320;
-    const d = 132;
-    sun.shadow.camera.left = -d;
-    sun.shadow.camera.right = d;
-    sun.shadow.camera.top = d * 0.85;
-    sun.shadow.camera.bottom = -d * 0.85;
-    sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = 0.05;
+    sun.castShadow = false;
     this.scene.add(sun);
     this.sunLight = sun;
 
@@ -118,14 +107,9 @@ export class EnvironmentBuilder {
   }
 
   setShadowQuality(quality) {
-    if (!this.sunLight) return;
-    const res = quality === 'low' ? 1024 : 2048;
-    if (this.sunLight.shadow.mapSize.x !== res) {
-      this.sunLight.shadow.mapSize.set(res, res);
-      if (this.sunLight.shadow.map) {
-        this.sunLight.shadow.map.dispose();
-        this.sunLight.shadow.map = null;
-      }
+    this.quality = quality;
+    if (this.pollenPoints) {
+      this.pollenPoints.visible = quality !== 'low';
     }
   }
 
@@ -314,10 +298,13 @@ export class EnvironmentBuilder {
     });
 
     this.pollenPoints = new THREE.Points(geo, mat);
+    this.pollenPoints.visible = this.quality !== 'low';
     this.scene.add(this.pollenPoints);
   }
 
   update(dt) {
-    this.windUniform.value += dt;
+    if (this.quality !== 'low') {
+      this.windUniform.value += dt;
+    }
   }
 }

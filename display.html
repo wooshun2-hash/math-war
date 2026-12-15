@@ -213,7 +213,14 @@
           <div class="cmd-seg seg-log">
             <div class="seg-top">
               <span class="seg-label">전령 소식</span>
-              <span id="quality-badge" class="quality-pill">HIGH</span>
+              <div class="quality-ctrl">
+                <div id="quality-switch" class="quality-switch" role="radiogroup" aria-label="그래픽 화질">
+                  <button type="button" class="q-opt" data-q="low">저</button>
+                  <button type="button" class="q-opt" data-q="medium">중</button>
+                  <button type="button" class="q-opt" data-q="high">고</button>
+                </div>
+                <span id="quality-fps" class="quality-fps">-- FPS</span>
+              </div>
             </div>
             <div id="herald-logs" class="herald-logs"></div>
           </div>

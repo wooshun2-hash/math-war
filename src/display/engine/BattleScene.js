@@ -7,7 +7,7 @@ import { EnvironmentBuilder } from './EnvironmentBuilder.js';
 import { EffectsManager } from './EffectsManager.js';
 import { BuildingManager } from './BuildingManager.js';
 import { UnitManager } from './UnitManager.js';
-import { PostFX } from './PostFX.js';
+import { PostFX, QUALITY_PRESETS } from './PostFX.js';
 
 export class BattleScene {
   constructor(canvas, worldOverlayEl, { quality = 'high', manualQuality = false } = {}) {
@@ -53,11 +53,15 @@ export class BattleScene {
     this.interpFronts = { top: 0, mid: 0, bot: 0 };
     this.initializedFronts = false;
 
-    // Performance & adaptive quality monitor
-    this.frameTimes = [];
+    // Performance & adaptive quality monitor (zero-allocation ring buffer)
+    this._frameBuf = new Float32Array(60);
+    this._frameIdx = 0;
+    this._frameCount = 0;
+    this._frameSum = 0;
     this.avgFrameMs = 16.6;
     this.lowFpsStreak = 0;
     this.lastRafMs = 0;
+    this.lastRenderMs = 0;
     this.running = false;
     this.ready = false;
 
@@ -66,6 +70,8 @@ export class BattleScene {
     this.slotBadges = new Map();
     this.towerBadges = new Map();
     this._projVec = new THREE.Vector3();
+    this._projOut = { x: 0, y: 0, visible: false };
+    this._badgeTick = 0;
   }
 
   async init(onProgress) {
@@ -212,9 +218,25 @@ export class BattleScene {
     if (this.running) return;
     this.running = true;
     this.lastRafMs = performance.now();
+    this.lastRenderMs = this.lastRafMs;
     const step = (now) => {
       if (!this.running) return;
       requestAnimationFrame(step);
+
+      // Pause 3D rendering completely while tab is hidden
+      if (document.hidden) {
+        this.lastRafMs = now;
+        this.lastRenderMs = now;
+        return;
+      }
+
+      // Apply 30fps frame limiter in 'low' quality mode to keep classroom laptops cool
+      const fpsCap = QUALITY_PRESETS[this.quality]?.fpsCap || 60;
+      if (fpsCap < 55 && now - this.lastRenderMs < 1000 / (fpsCap + 2)) {
+        return;
+      }
+      this.lastRenderMs = now;
+
       const rawDt = Math.max(0.001, (now - this.lastRafMs) / 1000);
       this.lastRafMs = now;
       const dt = Math.min(0.1, rawDt);
@@ -224,13 +246,15 @@ export class BattleScene {
       this.postfx.render(dt);
       const renderMs = performance.now() - t0;
 
-      // Track rolling frame time for adaptive quality & diagnostics
-      this.frameTimes.push(renderMs);
-      if (this.frameTimes.length > 60) this.frameTimes.shift();
-      const sum = this.frameTimes.reduce((a, b) => a + b, 0);
-      this.avgFrameMs = sum / this.frameTimes.length;
+      // Zero-allocation rolling 60-frame average
+      const prev = this._frameBuf[this._frameIdx];
+      this._frameBuf[this._frameIdx] = renderMs;
+      this._frameSum += renderMs - prev;
+      this._frameIdx = (this._frameIdx + 1) % 60;
+      if (this._frameCount < 60) this._frameCount++;
+      this.avgFrameMs = this._frameSum / this._frameCount;
 
-      if (!this.manualQuality && this.frameTimes.length === 60) {
+      if (!this.manualQuality && this._frameCount === 60) {
         if (this.avgFrameMs > 24) {
           this.lowFpsStreak++;
           if (this.lowFpsStreak > 45) {
@@ -294,15 +318,16 @@ export class BattleScene {
 
   _projectToScreen(x, y, z) {
     this._projVec.set(x, y, z).project(this.camera);
-    return {
-      x: (this._projVec.x * 0.5 + 0.5) * this.viewW,
-      y: (-this._projVec.y * 0.5 + 0.5) * this.viewH,
-      visible: this._projVec.z < 1,
-    };
+    this._projOut.x = (this._projVec.x * 0.5 + 0.5) * this.viewW;
+    this._projOut.y = (-this._projVec.y * 0.5 + 0.5) * this.viewH;
+    this._projOut.visible = this._projVec.z < 1;
+    return this._projOut;
   }
 
   _updateWorldBadges() {
     if (!this.worldOverlayEl || !this.snapshot) return;
+    this._badgeTick++;
+    if (this.quality !== 'high' && (this._badgeTick & 1) === 1) return;
 
     // 1. Frontline troop ratio bars & clash/breakthrough tags (cached refs, zero forced reflow)
     for (const laneId of LANE_IDS) {
@@ -326,7 +351,13 @@ export class BattleScene {
       }
 
       if (b.el.style.display !== 'flex') b.el.style.display = 'flex';
-      b.el.style.transform = `translate3d(${Math.round(scr.x)}px, ${Math.round(scr.y)}px, 0) translate(-50%, -100%)`;
+      const rx = Math.round(scr.x);
+      const ry = Math.round(scr.y);
+      if (b.lastX !== rx || b.lastY !== ry) {
+        b.lastX = rx;
+        b.lastY = ry;
+        b.el.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -100%)`;
+      }
 
       if (b.lastPowA !== powA || b.lastPowB !== powB) {
         b.lastPowA = powA;
@@ -366,12 +397,22 @@ export class BattleScene {
         this.worldOverlayEl.appendChild(el);
         this.slotBadges.set(slot.key, el);
       }
-      el.textContent = slot.destroyed ? '재건 가능' : '건설 가능';
+      const nextLabel = slot.destroyed ? '재건 가능' : '건설 가능';
+      if (el._lastText !== nextLabel) {
+        el._lastText = nextLabel;
+        el.textContent = nextLabel;
+      }
       const scr = this._projectToScreen(slot.x, slot.y, slot.z);
       if (scr.visible) {
-        el.style.display = 'block';
-        el.style.transform = `translate(${Math.round(scr.x)}px, ${Math.round(scr.y)}px) translate(-50%, -100%)`;
-      } else {
+        if (el.style.display !== 'block') el.style.display = 'block';
+        const rx = Math.round(scr.x);
+        const ry = Math.round(scr.y);
+        if (el._lastX !== rx || el._lastY !== ry) {
+          el._lastX = rx;
+          el._lastY = ry;
+          el.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -100%)`;
+        }
+      } else if (el.style.display !== 'none') {
         el.style.display = 'none';
       }
     }
@@ -402,6 +443,8 @@ export class BattleScene {
           fill: el.querySelector('.wth-fill'),
           lastHp: -1,
           lastLv: -1,
+          lastX: -9999,
+          lastY: -9999,
         };
         this.towerBadges.set(tw.key, b);
       }
@@ -416,7 +459,13 @@ export class BattleScene {
       const scr = this._projectToScreen(tw.x, tw.y, tw.z);
       if (scr.visible) {
         if (b.el.style.display !== 'flex') b.el.style.display = 'flex';
-        b.el.style.transform = `translate3d(${Math.round(scr.x)}px, ${Math.round(scr.y)}px, 0) translate(-50%, -100%)`;
+        const rx = Math.round(scr.x);
+        const ry = Math.round(scr.y);
+        if (b.lastX !== rx || b.lastY !== ry) {
+          b.lastX = rx;
+          b.lastY = ry;
+          b.el.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -100%)`;
+        }
       } else {
         if (b.el.style.display !== 'none') b.el.style.display = 'none';
       }
