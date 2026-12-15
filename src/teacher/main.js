@@ -1,5 +1,5 @@
 // Teacher Control Dashboard Logic
-import { MATH_TOPICS } from '../../shared/problems.js';
+import { CURRICULUM, MATH_TOPICS, DEFAULT_TOPIC_IDS } from '../../shared/problems.js';
 
 const STORAGE_KEY = 'mathwar_teacher_room';
 
@@ -11,56 +11,161 @@ const dash = document.getElementById('dash');
 const connStatus = document.getElementById('conn-status');
 const setupMsg = document.getElementById('setup-msg');
 const btnResumeSaved = document.getElementById('btn-resume-saved');
-const topicGrid = document.getElementById('topic-grid');
+const topicTree = document.getElementById('topic-tree');
+const topicCountEl = document.getElementById('topic-selected-count');
 const btnToggleTopics = document.getElementById('btn-toggle-topics');
 const activeTopicsBar = document.getElementById('active-topics-bar');
 
 const TOPIC_LABEL_MAP = Object.fromEntries(MATH_TOPICS.map((t) => [t.id, t.label]));
+const DEFAULT_SET = new Set(DEFAULT_TOPIC_IDS);
 
-// Render topic checkboxes (all checked by default)
-if (topicGrid) {
-  topicGrid.innerHTML = MATH_TOPICS.map(
-    (t) => `
-      <label class="topic-item checked" data-topic="${t.id}">
-        <input type="checkbox" value="${t.id}" checked />
-        <span>${t.label}</span>
-      </label>
-    `
-  ).join('');
+// Render 3-level collapsible folder tree: Grade -> Semester -> Unit
+if (topicTree) {
+  topicTree.innerHTML = CURRICULUM.map((g) => {
+    const isExpanded = g.grade === 6; // Default expand 6th grade
+    const semHtml = g.semesters
+      .map((s) => {
+        const semKey = `g${g.grade}s${s.semester}`;
+        const unitsHtml = s.units
+          .map((u) => {
+            const isChecked = DEFAULT_SET.has(u.id);
+            return `
+              <label class="tree-row unit-row ${isChecked ? 'checked' : ''}" data-unit="${u.id}">
+                <input type="checkbox" class="tree-cb cb-unit" data-grade="${g.grade}" data-sem="${semKey}" value="${u.id}" ${isChecked ? 'checked' : ''} />
+                <span class="tree-label">${u.label}</span>
+              </label>
+            `;
+          })
+          .join('');
+        return `
+          <div class="tree-sem" data-sem="${semKey}">
+            <div class="tree-row sem-row">
+              <button type="button" class="tree-expander" data-target="sem-body-${semKey}" aria-label="펼치기/접기">${isExpanded ? '▾' : '▸'}</button>
+              <input type="checkbox" class="tree-cb cb-sem" data-grade="${g.grade}" data-sem="${semKey}" />
+              <span class="tree-label" data-toggle-cb="cb-sem">📂 ${g.grade}학년 ${s.label}</span>
+              <span class="tree-cnt" id="cnt-${semKey}"></span>
+            </div>
+            <div id="sem-body-${semKey}" class="tree-children ${isExpanded ? '' : 'collapsed'}">
+              ${unitsHtml}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+    return `
+      <div class="tree-grade" data-grade="${g.grade}">
+        <div class="tree-row grade-row">
+          <button type="button" class="tree-expander" data-target="grade-body-${g.grade}" aria-label="펼치기/접기">${isExpanded ? '▾' : '▸'}</button>
+          <input type="checkbox" class="tree-cb cb-grade" data-grade="${g.grade}" />
+          <span class="tree-label" data-toggle-cb="cb-grade">📁 ${g.label}</span>
+          <span class="tree-cnt" id="cnt-g${g.grade}"></span>
+        </div>
+        <div id="grade-body-${g.grade}" class="tree-children ${isExpanded ? '' : 'collapsed'}">
+          ${semHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
 
-  const syncTopicStyles = () => {
-    const boxes = [...topicGrid.querySelectorAll('input[type="checkbox"]')];
-    let checkedCount = 0;
-    for (const cb of boxes) {
-      if (cb.checked) checkedCount++;
-      cb.closest('.topic-item')?.classList.toggle('checked', cb.checked);
+  const syncTreeStates = () => {
+    const allUnits = [...topicTree.querySelectorAll('.cb-unit')];
+    let totalChecked = 0;
+
+    for (const ucb of allUnits) {
+      if (ucb.checked) totalChecked++;
+      ucb.closest('.unit-row')?.classList.toggle('checked', ucb.checked);
     }
+
+    // Sync semester checkboxes (tri-state)
+    for (const scb of topicTree.querySelectorAll('.cb-sem')) {
+      const semKey = scb.dataset.sem;
+      const kids = [...topicTree.querySelectorAll(`.cb-unit[data-sem="${semKey}"]`)];
+      const checkedKids = kids.filter((k) => k.checked).length;
+      scb.checked = checkedKids === kids.length && kids.length > 0;
+      scb.indeterminate = checkedKids > 0 && checkedKids < kids.length;
+      const cntEl = document.getElementById(`cnt-${semKey}`);
+      if (cntEl) cntEl.textContent = `${checkedKids}/${kids.length}`;
+    }
+
+    // Sync grade checkboxes (tri-state)
+    for (const gcb of topicTree.querySelectorAll('.cb-grade')) {
+      const gr = gcb.dataset.grade;
+      const kids = [...topicTree.querySelectorAll(`.cb-unit[data-grade="${gr}"]`)];
+      const checkedKids = kids.filter((k) => k.checked).length;
+      gcb.checked = checkedKids === kids.length && kids.length > 0;
+      gcb.indeterminate = checkedKids > 0 && checkedKids < kids.length;
+      const cntEl = document.getElementById(`cnt-g${gr}`);
+      if (cntEl) cntEl.textContent = `${checkedKids}/${kids.length}`;
+    }
+
+    if (topicCountEl) topicCountEl.textContent = `${totalChecked}개 단원 선택`;
     if (btnToggleTopics) {
-      btnToggleTopics.textContent = checkedCount === boxes.length ? '전체 해제' : '전체 선택';
+      btnToggleTopics.textContent = totalChecked === allUnits.length ? '전체 해제' : '전체 선택';
     }
   };
 
-  topicGrid.addEventListener('change', syncTopicStyles);
+  topicTree.addEventListener('click', (e) => {
+    const exp = e.target.closest('.tree-expander');
+    if (exp) {
+      const targetEl = document.getElementById(exp.dataset.target);
+      if (targetEl) {
+        const collapsed = targetEl.classList.toggle('collapsed');
+        exp.textContent = collapsed ? '▸' : '▾';
+      }
+      return;
+    }
+    const lbl = e.target.closest('.tree-label[data-toggle-cb]');
+    if (lbl) {
+      const row = lbl.closest('.tree-row');
+      const cb = row?.querySelector(`.${lbl.dataset.toggleCb}`);
+      if (cb) {
+        cb.checked = !cb.checked;
+        cb.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
+  });
+
+  topicTree.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.classList.contains('cb-grade')) {
+      const gr = t.dataset.grade;
+      for (const u of topicTree.querySelectorAll(`.cb-unit[data-grade="${gr}"]`)) {
+        u.checked = t.checked;
+      }
+    } else if (t.classList.contains('cb-sem')) {
+      const semKey = t.dataset.sem;
+      for (const u of topicTree.querySelectorAll(`.cb-unit[data-sem="${semKey}"]`)) {
+        u.checked = t.checked;
+      }
+    }
+    syncTreeStates();
+  });
+
   if (btnToggleTopics) {
     btnToggleTopics.addEventListener('click', () => {
-      const boxes = [...topicGrid.querySelectorAll('input[type="checkbox"]')];
-      const allChecked = boxes.every((cb) => cb.checked);
-      for (const cb of boxes) cb.checked = !allChecked;
-      syncTopicStyles();
+      const allUnits = [...topicTree.querySelectorAll('.cb-unit')];
+      const allChecked = allUnits.every((cb) => cb.checked);
+      for (const cb of allUnits) cb.checked = !allChecked;
+      syncTreeStates();
     });
   }
+
+  syncTreeStates();
 }
 
 function getSelectedTopics() {
-  if (!topicGrid) return MATH_TOPICS.map((t) => t.id);
-  return [...topicGrid.querySelectorAll('input[type="checkbox"]:checked')].map((cb) => cb.value);
+  if (!topicTree) return [...DEFAULT_TOPIC_IDS];
+  return [...topicTree.querySelectorAll('.cb-unit:checked')].map((cb) => cb.value);
 }
 
 function renderActiveTopics(topics) {
   if (!activeTopicsBar || !Array.isArray(topics)) return;
+  const shown = topics.slice(0, 8);
+  const more = topics.length > 8 ? `<span class="active-topic-chip">외 ${topics.length - 8}개 단원</span>` : '';
   activeTopicsBar.innerHTML =
-    '<span style="font-size:11.5px;color:var(--text-muted);align-self:center;margin-right:2px;">출제 영역:</span>' +
-    topics.map((id) => `<span class="active-topic-chip">${TOPIC_LABEL_MAP[id] || id}</span>`).join('');
+    '<span style="font-size:11.5px;color:var(--text-muted);align-self:center;margin-right:2px;">출제 단원:</span>' +
+    shown.map((id) => `<span class="active-topic-chip">${TOPIC_LABEL_MAP[id] || id}</span>`).join('') +
+    more;
 }
 
 function formatClock(sec) {

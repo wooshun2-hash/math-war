@@ -76,39 +76,76 @@
     .setup-actions { display: flex; flex-direction: column; gap: 10px; }
     .setup-actions .mw-btn { width: 100%; padding: 14px 18px; font-size: 15.5px; }
 
-    /* Topic Selection Checkboxes */
+    /* Collapsible Folder-Tree Unit Selector */
     .topic-section { margin-bottom: 18px; }
     .topic-head {
       display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 8px;
+      margin-bottom: 8px; gap: 8px; flex-wrap: wrap;
     }
     .topic-head label { font-size: 12.5px; font-weight: 700; color: var(--gold-accent); }
+    .topic-head-right { display: flex; align-items: center; gap: 8px; }
+    .topic-selected-count {
+      font-size: 11.5px; font-weight: 800; color: #ffe8a3;
+      background: rgba(200, 155, 60, 0.18); border: 1px solid rgba(200, 155, 60, 0.45);
+      padding: 2px 9px; border-radius: 999px;
+    }
     .topic-toggle-btn {
       background: transparent; border: 1px solid rgba(200, 155, 60, 0.45);
       color: var(--gold-bright); border-radius: 999px;
       padding: 3px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
     }
     .topic-toggle-btn:hover { background: rgba(200, 155, 60, 0.16); }
-    .topic-grid {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+
+    .tree-wrap {
+      max-height: 290px; overflow-y: auto;
+      background: rgba(6, 9, 14, 0.72);
+      border: 1.5px solid rgba(200, 155, 60, 0.28);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex; flex-direction: column; gap: 6px;
     }
-    @media (max-width: 520px) { .topic-grid { grid-template-columns: 1fr; } }
-    .topic-item {
-      display: flex; align-items: center; gap: 8px;
-      padding: 9px 12px; border-radius: 7px;
-      background: rgba(6, 9, 14, 0.65);
-      border: 1.5px solid rgba(200, 155, 60, 0.22);
-      cursor: pointer; font-size: 13px; font-weight: 700; color: #cbd5e7;
-      user-select: none; transition: border-color 0.15s, background 0.15s;
+    .tree-grade {
+      border: 1px solid rgba(200, 155, 60, 0.2);
+      border-radius: 7px;
+      background: rgba(14, 20, 32, 0.72);
+      overflow: hidden;
     }
-    .topic-item.checked {
-      border-color: var(--gold);
-      background: rgba(200, 155, 60, 0.14);
-      color: #fff8e6;
+    .tree-row {
+      display: flex; align-items: center; gap: 7px;
+      padding: 7px 10px; user-select: none;
     }
-    .topic-item input[type="checkbox"] {
-      width: 16px; height: 16px; accent-color: var(--gold-accent); cursor: pointer;
+    .tree-row.grade-row {
+      background: rgba(24, 34, 52, 0.78);
+      font-weight: 800; font-size: 13.5px; color: #fff6dc;
     }
+    .tree-row.sem-row {
+      padding: 6px 10px 6px 24px;
+      background: rgba(12, 17, 27, 0.55);
+      font-weight: 700; font-size: 12.5px; color: #dbe6f8;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .tree-row.unit-row {
+      padding: 5px 10px 5px 44px;
+      font-size: 12.5px; font-weight: 600; color: #b8c5dc;
+      border-top: 1px solid rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+    }
+    .tree-row.unit-row:hover { background: rgba(200, 155, 60, 0.08); color: #fff; }
+    .tree-row.unit-row.checked { color: #fff8e6; background: rgba(200, 155, 60, 0.1); }
+    .tree-expander {
+      width: 20px; height: 20px; border: none; background: transparent;
+      color: var(--gold-accent); font-size: 11px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 4px; flex-shrink: 0;
+    }
+    .tree-expander:hover { background: rgba(200, 155, 60, 0.18); }
+    .tree-cb {
+      width: 15px; height: 15px; accent-color: var(--gold-accent); cursor: pointer; flex-shrink: 0;
+    }
+    .tree-label { flex: 1; cursor: pointer; }
+    .tree-cnt { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+    .tree-children.collapsed { display: none; }
+
     .active-topics-bar {
       display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;
     }
@@ -237,10 +274,13 @@
         </div>
         <div class="topic-section">
           <div class="topic-head">
-            <label>문제 출제 영역 (한국 초등 교육과정)</label>
-            <button type="button" id="btn-toggle-topics" class="topic-toggle-btn">전체 해제</button>
+            <label>출제 단원 선택 (학년 · 학기 · 단원)</label>
+            <div class="topic-head-right">
+              <span id="topic-selected-count" class="topic-selected-count">10개 단원 선택</span>
+              <button type="button" id="btn-toggle-topics" class="topic-toggle-btn">전체 선택</button>
+            </div>
           </div>
-          <div id="topic-grid" class="topic-grid"></div>
+          <div id="topic-tree" class="tree-wrap"></div>
         </div>
         <div class="setup-actions">
           <button id="btn-create" class="mw-btn mw-btn-gold">새 전장 방 만들기</button>
