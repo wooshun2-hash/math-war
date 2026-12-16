@@ -132,11 +132,8 @@ export class BuildingManager {
     flame.position.y = 3.55;
     group.add(flame);
 
-    const light = new THREE.PointLight(0xff8c2b, 14, 24, 1.6);
-    light.position.y = 4.2;
-    group.add(light);
-
-    return { group, flame, light, worldPos: new THREE.Vector3(x, y + 3.6, z) };
+    // Keep visual flame & embers without per-pixel PointLight cost (saves significant GPU shader load on classroom PCs)
+    return { group, flame, light: null, worldPos: new THREE.Vector3(x, y + 3.6, z) };
   }
 
   _initBases() {
@@ -458,7 +455,7 @@ export class BuildingManager {
       for (const torch of b.torches) {
         const flicker = 0.85 + 0.3 * Math.sin(this.time * 13 + torch.worldPos.x);
         torch.flame.scale.set(1, flicker, 1);
-        torch.light.intensity = 12 * flicker;
+        if (torch.light) torch.light.intensity = 12 * flicker;
         if (Math.random() < dt * 9) {
           this.effects.spawnTorchEmber(torch.worldPos.x, torch.worldPos.y, torch.worldPos.z);
         }

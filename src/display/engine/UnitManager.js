@@ -2,6 +2,7 @@
 // Uses KayKit Adventurers (CC0) + stylized low-poly 3D bows, quivers, lances, and animated warhorses.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LANE_IDS, TOWER_SPOTS, BASE_POS, sampleLane, getTerrainHeight } from '../../../shared/map.js';
 
 const TEAM_TINT = {
@@ -76,11 +77,21 @@ const BOW_STR_GEO = new THREE.CylinderGeometry(0.015, 0.015, 1.08, 4);
 const QUIVER_GEO = new THREE.CylinderGeometry(0.14, 0.11, 0.68, 6);
 const HOOD_GEO = new THREE.ConeGeometry(0.36, 0.42, 6);
 
-// Cavalry warhorse & lance
-const HORSE_BODY_GEO = new THREE.BoxGeometry(0.66, 0.56, 1.48);
+// Cavalry warhorse & lance (merge static body+neck+head into 1 draw call!)
+const _hBody = new THREE.BoxGeometry(0.66, 0.56, 1.48);
+_hBody.translate(0, 0.88, 0);
+const _hNeck = new THREE.BoxGeometry(0.34, 0.64, 0.42);
+_hNeck.rotateX(0.42);
+_hNeck.translate(0, 1.32, 0.62);
+const _hHead = new THREE.BoxGeometry(0.30, 0.30, 0.62);
+_hHead.rotateX(0.25);
+_hHead.translate(0, 1.56, 0.90);
+const HORSE_MERGED_BODY_GEO = mergeGeometries([_hBody, _hNeck, _hHead]);
+_hBody.dispose();
+_hNeck.dispose();
+_hHead.dispose();
+
 const HORSE_BARDING_GEO = new THREE.BoxGeometry(0.74, 0.44, 1.12);
-const HORSE_NECK_GEO = new THREE.BoxGeometry(0.34, 0.64, 0.42);
-const HORSE_HEAD_GEO = new THREE.BoxGeometry(0.30, 0.30, 0.62);
 const HORSE_LEG_GEO = new THREE.BoxGeometry(0.16, 0.66, 0.18);
 const HORSE_TAIL_GEO = new THREE.BoxGeometry(0.12, 0.52, 0.14);
 const LANCE_SHAFT_GEO = new THREE.CylinderGeometry(0.045, 0.075, 2.75, 6);
@@ -121,24 +132,13 @@ function createWarhorseMount(team, sharedMats) {
   const bodyMat = team === 'A' ? sharedMats.horseA : sharedMats.horseB;
   const bardMat = team === 'A' ? sharedMats.bardingA : sharedMats.bardingB;
 
-  const body = new THREE.Mesh(HORSE_BODY_GEO, bodyMat);
-  body.position.set(0, 0.88, 0);
+  const body = new THREE.Mesh(HORSE_MERGED_BODY_GEO, bodyMat);
   horse.add(body);
 
   // Armored caparison / saddle cloth
   const barding = new THREE.Mesh(HORSE_BARDING_GEO, bardMat);
   barding.position.set(0, 0.90, -0.02);
   horse.add(barding);
-
-  const neck = new THREE.Mesh(HORSE_NECK_GEO, bodyMat);
-  neck.position.set(0, 1.32, 0.62);
-  neck.rotation.x = 0.42;
-  horse.add(neck);
-
-  const head = new THREE.Mesh(HORSE_HEAD_GEO, bodyMat);
-  head.position.set(0, 1.56, 0.90);
-  head.rotation.x = 0.25;
-  horse.add(head);
 
   const tail = new THREE.Mesh(HORSE_TAIL_GEO, sharedMats.mane);
   tail.position.set(0, 0.82, -0.82);
@@ -286,15 +286,20 @@ function createUnitInstance(knightGltf, sharedMats, team, kind) {
   let currentAnim = null;
   const play = (name, phaseOffset = 0) => {
     if (currentAnim === name || !actions[name]) return;
-    if (currentAnim && actions[currentAnim]) {
-      actions[currentAnim].fadeOut(0.18);
-    }
+    const prev = currentAnim ? actions[currentAnim] : null;
     const next = actions[name];
+    next.enabled = true;
+    next.setEffectiveWeight(1);
     next.reset();
     if (phaseOffset > 0 && name !== 'death') {
       next.time = phaseOffset % (next.getClip().duration || 1);
     }
-    next.fadeIn(0.18).play();
+    if (prev) {
+      next.play();
+      prev.crossFadeTo(next, 0.2, false);
+    } else {
+      next.fadeIn(0.18).play();
+    }
     currentAnim = name;
   };
 
@@ -320,6 +325,13 @@ function createUnitInstance(knightGltf, sharedMats, team, kind) {
 }
 
 const UNIT_KINDS = ['warrior', 'archer', 'cavalry', 'elite'];
+
+function lerpAngle(cur, target, t) {
+  let diff = target - cur;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return cur + diff * t;
+}
 
 export class UnitManager {
   constructor(scene, assets, effects, quality = 'high') {
@@ -400,19 +412,7 @@ export class UnitManager {
       }
     }
 
-    // Compute total power across all lanes to proportionally allocate up to maxUnits
-    let totalWeight = 0;
-    for (const laneId of LANE_IDS) {
-      const l = snap.lanes[laneId];
-      for (const team of ['A', 'B']) {
-        const p = l.pool[team];
-        const mCount = l.marching.filter((m) => m.team === team).length;
-        const w = Math.min(30, Math.ceil(p.n / 4)) + Math.min(8, Math.ceil(p.e)) + Math.min(8, mCount * 2);
-        totalWeight += w;
-      }
-    }
-
-    const scaleCap = totalWeight > this.maxUnits ? this.maxUnits / totalWeight : 1;
+    // Stable per-lane formation counts (no global scaleCap oscillation that causes units to blink in/out!)
     const seenMarchIds = new Set();
 
     // Place frontline & marching formations per lane
@@ -424,19 +424,19 @@ export class UnitManager {
         const dir = team === 'A' ? 1 : -1;
         const pool = lane.pool[team];
 
-        // Split visible frontline pool by class: Elites, Cavalry, Warriors (frontline), Archers (backline)
+        // 1:1 soldier mapping (if 2 soldiers arrive, 2 stay visible; never halve on arrival!)
         const rawW = pool.w ?? pool.n;
         const rawA = pool.a ?? 0;
         const rawC = pool.c ?? 0;
         const qCaps = this.quality === 'low'
-          ? { e: 2, c: 2, w: 4, a: 2 }
+          ? { e: 3, c: 4, w: 6, a: 4 }
           : this.quality === 'medium'
-            ? { e: 3, c: 3, w: 5, a: 3 }
-            : { e: 4, c: 5, w: 6, a: 5 };
-        const visElite = pool.e > 0.1 ? Math.max(1, Math.min(qCaps.e, Math.round(pool.e * scaleCap))) : 0;
-        const visCav = rawC > 0.2 ? Math.max(1, Math.min(qCaps.c, Math.round(rawC * scaleCap))) : 0;
-        const visWar = rawW > 0.2 ? Math.max(1, Math.min(qCaps.w, Math.round(rawW * scaleCap))) : 0;
-        const visArch = rawA > 0.2 ? Math.max(1, Math.min(qCaps.a, Math.round(rawA * scaleCap))) : 0;
+            ? { e: 4, c: 5, w: 8, a: 5 }
+            : { e: 5, c: 6, w: 10, a: 6 };
+        const visElite = pool.e > 0.1 ? Math.max(1, Math.min(qCaps.e, Math.ceil(pool.e))) : 0;
+        const visCav = rawC > 0.25 ? Math.max(1, Math.min(qCaps.c, Math.ceil(rawC))) : 0;
+        const visWar = rawW > 0.25 ? Math.max(1, Math.min(qCaps.w, Math.ceil(rawW))) : 0;
+        const visArch = rawA > 0.25 ? Math.max(1, Math.min(qCaps.a, Math.ceil(rawA))) : 0;
 
         // Ordered tactical formation: Elites & Cavalry & Warriors up front, Archers in ranged backline!
         const frontList = [];
@@ -510,13 +510,15 @@ export class UnitManager {
           const pwrBoost = Math.min(1.32, 1 + Math.max(0, (pool.pwr || 1) - 1) * 0.14);
           u.root.scale.setScalar(u.baseScale * pwrBoost);
 
+          const desiredYaw = Math.atan2(s.tx * dir, s.tz * dir);
           u.targetPos.set(wx, wy, wz);
           if (u.justBound || u.root.position.distanceToSquared(u.targetPos) > 400) {
             u.root.position.copy(u.targetPos);
+            u.root.rotation.y = desiredYaw;
           } else {
             u.root.position.lerp(u.targetPos, Math.min(1, dt * 8));
+            u.root.rotation.y = lerpAngle(u.root.rotation.y, desiredYaw, Math.min(1, dt * 10));
           }
-          u.root.rotation.y = Math.atan2(s.tx * dir, s.tz * dir);
 
           // Choose animation & ranged archer arrow volleys
           const isMoving = snap.status === 'playing' && !lane.inCombat;
@@ -530,8 +532,9 @@ export class UnitManager {
               const aim = enemyUnitPositions.length > 0
                 ? enemyUnitPositions[idx % enemyUnitPositions.length]
                 : fallbackTarget;
-              // Face the actual target (enemy unit, tower, or castle)
-              u.root.rotation.y = Math.atan2(aim.x - u.root.position.x, aim.z - u.root.position.z);
+              // Face the actual target smoothly (enemy unit, tower, or castle)
+              const aimYaw = Math.atan2(aim.x - u.root.position.x, aim.z - u.root.position.z);
+              u.root.rotation.y = lerpAngle(u.root.rotation.y, aimYaw, Math.min(1, dt * 12));
               u.arrowCd -= dt;
               if (u.arrowCd <= 0) {
                 u.arrowCd = 1.05 + Math.random() * 0.75;
@@ -566,29 +569,29 @@ export class UnitManager {
           }
         }
 
-        // Place marching squads running smoothly at 60fps along the lane toward front
-        // Show both leading & newly-spawned squads (never hide fresh castle spawns behind a strict 1-squad cap)
-        const maxMarchSquads = this.quality === 'low' ? 5 : this.quality === 'medium' ? 7 : 9;
-        const maxSquadVis = 2;
+        // Place marching squads running smoothly along the lane toward front
+        // Sticky selection + exact 1:1 squad count (2 solved -> 2 march, 5-streak -> 1 elite + 2 soldiers)
+        const maxMarchSquads = this.quality === 'low' ? 10 : this.quality === 'medium' ? 14 : 18;
         const allMyMarch = lane.marching.filter((m) => m.team === team);
         let myMarch;
         if (allMyMarch.length <= maxMarchSquads) {
           myMarch = allMyMarch;
         } else {
-          // Always include Golden Elite Knight squads (m.e > 0) first, then sample remaining squads evenly
-          const eliteSquads = allMyMarch.filter((m) => m.e > 0);
-          const regSquads = allMyMarch.filter((m) => !(m.e > 0));
-          myMarch = eliteSquads.slice(0, maxMarchSquads);
-          const slotsLeft = maxMarchSquads - myMarch.length;
-          if (slotsLeft > 0 && regSquads.length > 0) {
-            for (let i = 0; i < Math.min(slotsLeft, regSquads.length); i++) {
-              const pickIdx =
-                slotsLeft === 1
-                  ? regSquads.length - 1
-                  : Math.round((i * (regSquads.length - 1)) / Math.max(1, Math.min(slotsLeft, regSquads.length) - 1));
-              myMarch.push(regSquads[pickIdx]);
+          const picked = [];
+          const pickedIds = new Set();
+          const addSquad = (m) => {
+            if (picked.length < maxMarchSquads && !pickedIds.has(m.id)) {
+              picked.push(m);
+              pickedIds.add(m.id);
             }
-          }
+          };
+          // 1. Always show Golden Elite Knight squads first
+          for (const m of allMyMarch) if (m.e > 0) addSquad(m);
+          // 2. Keep already-visible squads sticky until they finish marching
+          for (const m of allMyMarch) if (this.marchInterp.has(m.id)) addSquad(m);
+          // 3. Fill remaining slots with newest squads exiting the castle
+          for (let i = allMyMarch.length - 1; i >= 0; i--) addSquad(allMyMarch[i]);
+          myMarch = picked;
         }
         for (const m of myMarch) {
           seenMarchIds.add(m.id);
@@ -596,18 +599,24 @@ export class UnitManager {
           if (smoothPos === undefined) {
             smoothPos = m.pos;
           } else if (snap.status === 'playing') {
+            const prevPos = smoothPos;
             const predicted = smoothPos + dir * 10 * (m.spdMult || 1) * (snap.cfg?.timeScale || 1) * dt;
-            smoothPos = THREE.MathUtils.lerp(predicted, m.pos, Math.min(1, dt * 8));
-            smoothPos = team === 'A' ? Math.min(frontDist, smoothPos) : Math.max(frontDist, smoothPos);
+            smoothPos = THREE.MathUtils.lerp(predicted, m.pos, Math.min(1, dt * 6));
+            // Never jitter backwards during march, and never overshoot the frontline
+            smoothPos = team === 'A'
+              ? Math.min(frontDist, Math.max(prevPos, smoothPos))
+              : Math.max(frontDist, Math.min(prevPos, smoothPos));
           } else {
             smoothPos = m.pos;
           }
           this.marchInterp.set(m.id, smoothPos);
 
-          const squadVis = Math.max(1, Math.min(maxSquadVis, Math.max(m.e || 0, Math.round(m.n))));
+          const eliteN = Math.round(m.e || 0);
+          const regN = Math.round(m.n || 0);
+          const squadVis = Math.max(1, Math.min(4, eliteN + regN));
           const marchKind = m.unitType || 'warrior';
           for (let k = 0; k < squadVis; k++) {
-            const kind = m.e > 0 && k < m.e ? 'elite' : marchKind;
+            const kind = k < eliteN ? 'elite' : marchKind;
             const u = this._acquireForSlot(`m_${m.id}_${k}`, team, kind);
             const pwrBoost = Math.min(1.3, 1 + Math.max(0, (m.pwr || 1) - 1) * 0.14);
             u.root.scale.setScalar(u.baseScale * pwrBoost);
@@ -619,8 +628,11 @@ export class UnitManager {
             const wx = s.x - s.tz * lat;
             const wz = s.z + s.tx * lat;
             const wy = Math.max(0.55, getTerrainHeight(wx, wz));
+            const desiredYaw = Math.atan2(s.tx * dir, s.tz * dir);
             u.root.position.set(wx, wy, wz);
-            u.root.rotation.y = Math.atan2(s.tx * dir, s.tz * dir);
+            u.root.rotation.y = u.justBound
+              ? desiredYaw
+              : lerpAngle(u.root.rotation.y, desiredYaw, Math.min(1, dt * 12));
             u.play(snap.status === 'playing' ? 'run' : 'idle', u.phase);
 
             if (u.horseRig && snap.status === 'playing') {
@@ -670,16 +682,13 @@ export class UnitManager {
       }
     }
 
-    // Hide unused pooled units & advance animation mixers (halved rate in low quality mode)
-    this._animTick++;
-    const stepAnim = this.quality !== 'low' || (this._animTick & 1) === 0;
-    const animDt = this.quality === 'low' ? dt * 2 : dt;
+    // Hide unused pooled units & advance animation mixers smoothly every rendered frame
     for (const arr of Object.values(this.pools)) {
       for (const u of arr) {
         if (!u.active && !u.dying) {
           u.root.visible = false;
-        } else if (stepAnim) {
-          u.mixer.update(animDt);
+        } else {
+          u.mixer.update(dt);
         }
       }
     }

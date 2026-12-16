@@ -363,6 +363,20 @@ export class Game {
     this._finish(reason);
   }
 
+  endMatchBySolved() {
+    if (this.status === 'ended') return { ok: false, reason: 'already_ended' };
+    const sA = this.teams.A.totalSolved;
+    const sB = this.teams.B.totalSolved;
+    if (sA !== sB) {
+      const winner = sA > sB ? 'A' : 'B';
+      const winReason = this._t(`정답 수 우세 (${sA} vs ${sB})`, `Problems Solved Lead (${sA} vs ${sB})`);
+      this._finish('manual_solved', winner, winReason);
+    } else {
+      this._finish('manual_solved');
+    }
+    return { ok: true, result: this.result };
+  }
+
   surrender(team) {
     if (this.status === 'ended' || this.status === 'lobby') return { ok: false, reason: 'not_active' };
     const cleanTeam = team === 'B' ? 'B' : 'A';

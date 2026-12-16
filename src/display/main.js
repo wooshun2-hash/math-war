@@ -108,6 +108,7 @@ const btnPauseToggle = document.getElementById('btn-pause-toggle');
 const btnTimeout = document.getElementById('btn-timeout');
 const btnUlt = document.getElementById('btn-ult');
 const btnSurrender = document.getElementById('btn-surrender');
+const btnEndMatch = document.getElementById('btn-end-match');
 const btnSfx = document.getElementById('btn-sfx');
 const btnEndTimeout = document.getElementById('btn-end-timeout');
 const sfx = new SoundFX();
@@ -523,6 +524,11 @@ function updateHUD(snap) {
       btnTimeout.disabled = snap.status !== 'playing' || tLeft <= 0;
       btnTimeout.innerHTML = `${L('⏱️ 1분 타임아웃', '⏱️ 1m Timeout')} <span class="dock-badge">${tLeft}/2</span>`;
 
+      if (btnEndMatch) {
+        btnEndMatch.textContent = L('🏁 경기 종료', '🏁 End Match');
+        btnEndMatch.disabled = snap.status !== 'playing' && snap.status !== 'paused';
+      }
+
       if (snap.mode === 'intra') {
         btnUlt.classList.add('hidden');
         btnSurrender?.classList.add('hidden');
@@ -835,6 +841,18 @@ btnSurrender?.addEventListener('click', () => {
   );
   if (!ok) return;
   ws.send(JSON.stringify({ type: 'surrender' }));
+});
+
+btnEndMatch?.addEventListener('click', () => {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  const ok = confirm(
+    L(
+      '지금 경기를 종료하시겠습니까?\n현재까지 푼 문제 수로 승패가 결정됩니다.',
+      'End the match now?\nThe winner will be decided by total problems solved.'
+    )
+  );
+  if (!ok) return;
+  ws.send(JSON.stringify({ type: 'end_match' }));
 });
 
 function syncSfxButton() {

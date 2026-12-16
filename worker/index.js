@@ -616,6 +616,13 @@ export class MatchRoom {
           this._sendAllPlayerStates();
           this._sendTeacherReport();
         }
+      } else if (msg.type === 'end_match') {
+        const res = this.game.endMatchBySolved();
+        if (res.ok) {
+          this._broadcastSnapshot();
+          this._sendAllPlayerStates();
+          this._sendTeacherReport();
+        }
       }
       return;
     }
@@ -640,7 +647,7 @@ export class MatchRoom {
             this.game.skipPhase();
             break;
           case 'end':
-            this.game.endMatch('teacher');
+            this.game.endMatchBySolved();
             this._sendAllPlayerStates();
             break;
           case 'cfg':

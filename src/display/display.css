@@ -1286,6 +1286,15 @@ html, body {
   background: linear-gradient(180deg, rgba(153, 27, 27, 0.98), rgba(95, 16, 22, 0.98));
   border-color: #fca5a5;
 }
+.dock-end {
+  background: linear-gradient(180deg, rgba(38, 52, 78, 0.95), rgba(20, 29, 46, 0.97));
+  border-color: rgba(226, 185, 92, 0.72);
+  color: #fff3cc;
+}
+.dock-end:hover {
+  background: linear-gradient(180deg, rgba(56, 76, 112, 0.98), rgba(30, 42, 66, 0.98));
+  border-color: #ffe382;
+}
 
 .plan-end-btn {
   margin-top: 18px;

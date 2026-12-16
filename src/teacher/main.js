@@ -129,7 +129,7 @@ function applyTeacherStaticI18n() {
   if (dashH2s[5]?.querySelector('span')) dashH2s[5].querySelector('span').textContent = 'Live Student Monitor & Export';
 
   const btnCsv = document.getElementById('btn-export-csv');
-  if (btnCsv) btnCsv.textContent = '📥 Download CSV';
+  if (btnCsv) btnCsv.textContent = '📄 Save PDF Report';
   const allTab = document.querySelector('.filter-tab[data-filter="all"]');
   if (allTab) allTab.innerHTML = 'All (<span id="cnt-stu-all">0</span>)';
   const ths = document.querySelectorAll('.student-table thead th');
@@ -778,72 +778,315 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
   const r = latestReport;
   const snap = latestSnap;
   const teamNames = r.teamNames || { A: L('A팀', 'Team A'), B: L('B팀', 'Team B') };
-  const lines = [];
+  const players = r.players || [];
+  const dateStr = new Date().toLocaleDateString(IS_EN ? 'en-US' : 'ko-KR', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
 
-  // 1. Match summary
-  lines.push([L('[경기 요약]', '[Match Summary]')].map(csvCell).join(','));
-  lines.push(
-    [L('방코드', 'Room Code'), room?.code || '', L('경기시간', 'Duration'), formatClock(r.elapsed || 0), L('상태', 'Status'), r.status || '']
-      .map(csvCell)
-      .join(',')
-  );
-  if (snap?.result) {
-    const wName = snap.result.winner === 'draw' ? L('무승부', 'Draw') : teamNames[snap.result.winner] || snap.result.winner;
-    lines.push([L('승리팀', 'Winner'), wName, L('승리사유', 'Win Reason'), snap.result.winReason || ''].map(csvCell).join(','));
+  const winnerText = snap?.result
+    ? snap.result.winner === 'draw'
+      ? L('🤝 무승부', '🤝 Draw')
+      : L(`🏆 ${teamNames[snap.result.winner] || snap.result.winner} 승리!`, `🏆 ${teamNames[snap.result.winner] || snap.result.winner} Victory!`)
+    : L('📊 경기 진행 중 중간 집계', '📊 Live Match Report');
+  const reasonText = snap?.result?.winReason ? ` · ${snap.result.winReason}` : '';
+
+  const buildTeamSummary = (t) => {
+    const tPlayers = players.filter((p) => p.team === t);
+    const totalSolved = tPlayers.reduce((a, p) => a + (p.solved || 0), 0);
+    const totalWrong = tPlayers.reduce((a, p) => a + (p.wrong || 0), 0);
+    const attempts = totalSolved + totalWrong;
+    const avgAcc = attempts > 0 ? Math.round((totalSolved / attempts) * 100) : 0;
+    const tm = snap?.teams?.[t];
+    const hpTxt = tm ? `${tm.baseHp} / ${tm.baseMaxHp}` : '-';
+    const lvTxt = tm ? `Lv.${tm.armyLevel ?? 0}` : 'Lv.0';
+    const mvps = [...tPlayers]
+      .sort((a, b) => (b.solved || 0) - (a.solved || 0) || (b.soldiersSpawned || 0) - (a.soldiersSpawned || 0))
+      .slice(0, 3);
+    return { name: teamNames[t] || t, count: tPlayers.length, totalSolved, avgAcc, hpTxt, lvTxt, mvps };
+  };
+
+  const sumA = buildTeamSummary('A');
+  const sumB = buildTeamSummary('B');
+  const medals = ['🥇', '🥈', '🥉'];
+
+  const renderMvpList = (mvps) =>
+    mvps.length
+      ? mvps
+          .map(
+            (p, idx) => `
+          <div class="mvp-row">
+            <span class="mvp-medal">${medals[idx] || '⭐'}</span>
+            <strong class="mvp-name">${escapeHtml(p.name)}</strong>
+            <span class="mvp-meta">${p.solved}${L('문제', ' solved')} · ${p.accuracy ?? 0}% · ${L('최대', 'Max')} ${p.maxStreak}${L('연승', ' streak')}</span>
+          </div>`
+          )
+          .join('')
+      : `<div class="mvp-empty">${L('참여 기록 없음', 'No participants')}</div>`;
+
+  const topicEntries = Object.entries(r.topicStats || {})
+    .map(([tid, st]) => {
+      const attempts = (st.correct || 0) + (st.wrong || 0);
+      const acc = attempts > 0 ? Math.round((st.correct / attempts) * 100) : null;
+      return { label: TOPIC_LABEL_MAP[tid] || tid, correct: st.correct || 0, wrong: st.wrong || 0, giveup: st.giveup || 0, attempts, acc };
+    })
+    .filter((e) => e.attempts > 0 || e.giveup > 0)
+    .sort((a, b) => (a.acc ?? 101) - (b.acc ?? 101));
+
+  const topicCardsHtml = topicEntries.length
+    ? topicEntries
+        .map((e) => {
+          const cls = e.acc !== null && e.acc < 60 ? 'weak' : e.acc !== null && e.acc >= 85 ? 'good' : '';
+          return `
+            <div class="topic-card ${cls}">
+              <div class="tc-name">${escapeHtml(e.label)}</div>
+              <div class="tc-stat"><strong>${e.acc === null ? '-' : `${e.acc}%`}</strong> (${e.correct}/${e.attempts}${e.giveup ? `, ${L('포기', 'skip')} ${e.giveup}` : ''})</div>
+            </div>`;
+        })
+        .join('')
+    : `<div class="empty-note">${L('풀이된 단원 기록이 아직 없습니다.', 'No unit statistics recorded yet.')}</div>`;
+
+  const sortedPlayers = [...players].sort((a, b) => {
+    if (a.team !== b.team) return a.team === 'A' ? -1 : 1;
+    return (b.solved || 0) - (a.solved || 0) || (b.accuracy || 0) - (a.accuracy || 0);
+  });
+
+  const rowsHtml = sortedPlayers.length
+    ? sortedPlayers
+        .map((p, idx) => {
+          const accCls = p.accuracy === null ? '' : p.accuracy >= 80 ? 'badge-good' : p.accuracy >= 50 ? 'badge-mid' : 'badge-low';
+          const teamCls = p.team === 'B' ? 'team-b' : 'team-a';
+          return `
+            <tr>
+              <td class="num">${idx + 1}</td>
+              <td><span class="team-pill ${teamCls}">${escapeHtml(teamNames[p.team] || p.team)}</span></td>
+              <td class="name-cell"><strong>${escapeHtml(p.name)}</strong></td>
+              <td class="num"><strong>${p.solved}</strong></td>
+              <td class="num">${p.wrong}</td>
+              <td class="num">${p.giveups}</td>
+              <td class="num"><span class="acc-badge ${accCls}">${p.accuracy === null ? '-' : `${p.accuracy}%`}</span></td>
+              <td class="num">${p.maxStreak}</td>
+              <td class="num">${p.soldiersSpawned}</td>
+              <td class="num">${p.atkLevel}/${p.spdLevel}/${p.defLevel}</td>
+            </tr>`;
+        })
+        .join('')
+    : `<tr><td colspan="10" style="text-align:center;padding:24px;color:#64748b;">${L('참여한 학생 데이터가 없습니다.', 'No student records.')}</td></tr>`;
+
+  const html = `<!doctype html>
+<html lang="${IS_EN ? 'en' : 'ko'}">
+<head>
+  <meta charset="UTF-8" />
+  <title>${L('수학전쟁 경기 결과 보고서', 'Math War Match Report')} (${room?.code || ''})</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <style>
+    @page { size: A4 portrait; margin: 14mm 14mm 16mm 14mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      color: #0f172a;
+      background: #f1f5f9;
+      line-height: 1.45;
+      letter-spacing: -0.02em;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .print-bar {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 24px;
+      background: #0f172a; color: #f8fafc;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
+    }
+    .print-bar .pb-hint { font-size: 13px; color: #cbd5e1; }
+    .print-bar button {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #fff; border: none; border-radius: 8px;
+      padding: 9px 18px; font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+    .sheet {
+      max-width: 820px; margin: 22px auto 40px;
+      background: #ffffff; border-radius: 14px;
+      padding: 32px 34px 36px;
+      box-shadow: 0 12px 36px rgba(15, 23, 42, 0.1);
+    }
+    .report-head {
+      display: flex; justify-content: space-between; align-items: flex-end;
+      padding-bottom: 16px; border-bottom: 2.5px solid #1e293b; margin-bottom: 20px;
+    }
+    .rh-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: #b45309; text-transform: uppercase; }
+    .rh-title { font-size: 26px; font-weight: 900; color: #0f172a; margin-top: 2px; letter-spacing: -0.04em; }
+    .rh-meta { text-align: right; font-size: 12.5px; color: #475569; line-height: 1.6; }
+    .winner-banner {
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      color: #fef3c7; border-radius: 12px;
+      padding: 14px 20px; margin-bottom: 18px;
+      display: flex; justify-content: space-between; align-items: center;
+      border: 1.5px solid #d97706;
+    }
+    .wb-main { font-size: 20px; font-weight: 900; }
+    .wb-sub { font-size: 13px; color: #fde68a; font-weight: 700; }
+    .team-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+    .t-card {
+      border-radius: 10px; padding: 14px 16px; border: 1.5px solid #e2e8f0; background: #f8fafc;
+      break-inside: avoid;
+    }
+    .t-card.a { border-top: 4px solid #2563eb; }
+    .t-card.b { border-top: 4px solid #dc2626; }
+    .tc-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .tc-title { font-size: 17px; font-weight: 900; }
+    .t-card.a .tc-title { color: #1d4ed8; }
+    .t-card.b .tc-title { color: #b91c1c; }
+    .tc-lv { font-size: 12px; font-weight: 800; background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 999px; }
+    .tc-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .metric { background: #fff; border: 1px solid #e2e8f0; border-radius: 7px; padding: 6px 8px; text-align: center; }
+    .metric span { display: block; font-size: 10.5px; color: #64748b; font-weight: 600; }
+    .metric strong { font-size: 15px; color: #0f172a; font-weight: 900; }
+    .mvp-box { border-top: 1px dashed #cbd5e1; padding-top: 8px; }
+    .mvp-label { font-size: 11px; font-weight: 800; color: #475569; margin-bottom: 5px; }
+    .mvp-row { display: flex; align-items: center; gap: 6px; font-size: 12.5px; margin-bottom: 3px; }
+    .mvp-name { min-width: 58px; }
+    .mvp-meta { color: #475569; font-size: 11.5px; }
+    .mvp-empty { font-size: 12px; color: #94a3b8; }
+    .sec-title { font-size: 15px; font-weight: 900; color: #0f172a; margin: 18px 0 10px; display: flex; align-items: center; gap: 6px; }
+    .topic-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+    .topic-card {
+      border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; background: #f8fafc;
+      break-inside: avoid;
+    }
+    .topic-card.weak { background: #fef2f2; border-color: #fecaca; }
+    .topic-card.weak .tc-stat strong { color: #dc2626; }
+    .topic-card.good { background: #f0fdf4; border-color: #bbf7d0; }
+    .topic-card.good .tc-stat strong { color: #16a34a; }
+    .tc-name { font-size: 12px; font-weight: 700; color: #1e293b; }
+    .tc-stat { font-size: 11.5px; color: #475569; margin-top: 2px; }
+    .empty-note { font-size: 12.5px; color: #94a3b8; padding: 8px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    thead th {
+      background: #1e293b; color: #f8fafc; font-weight: 700;
+      padding: 8px 6px; text-align: left; font-size: 11.5px;
+    }
+    thead th.num, tbody td.num { text-align: center; }
+    tbody td { padding: 7px 6px; border-bottom: 1px solid #e2e8f0; }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    .team-pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 800;
+    }
+    .team-pill.team-a { background: #dbeafe; color: #1d4ed8; }
+    .team-pill.team-b { background: #fee2e2; color: #b91c1c; }
+    .acc-badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-weight: 800; font-size: 11.5px; }
+    .badge-good { background: #dcfce7; color: #15803d; }
+    .badge-mid { background: #fef3c7; color: #b45309; }
+    .badge-low { background: #fee2e2; color: #b91c1c; }
+    .report-foot {
+      margin-top: 22px; padding-top: 10px; border-top: 1px solid #e2e8f0;
+      display: flex; justify-content: space-between; font-size: 11px; color: #64748b;
+    }
+    @media print {
+      body { background: #fff; }
+      .print-bar { display: none !important; }
+      .sheet { margin: 0; padding: 0; box-shadow: none; border-radius: 0; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-bar">
+    <span class="pb-hint">${L('인쇄 창에서 대상 프린터를 [PDF로 저장]으로 선택하면 깔끔한 A4 PDF 파일로 저장됩니다.', 'Choose "Save as PDF" in the print dialog to save a crisp A4 PDF report.')}</span>
+    <button type="button" onclick="window.print()">🖨️ ${L('PDF로 저장 / 인쇄', 'Save as PDF / Print')}</button>
+  </div>
+  <main class="sheet">
+    <header class="report-head">
+      <div>
+        <div class="rh-eyebrow">MATH WAR · CLASSROOM BATTLE REPORT</div>
+        <h1 class="rh-title">${L('수학전쟁 경기 결과 보고서', 'Math War Match Report')}</h1>
+      </div>
+      <div class="rh-meta">
+        <div><strong>${L('일자', 'Date')}:</strong> ${escapeHtml(dateStr)}</div>
+        <div><strong>${L('방 코드', 'Room')}:</strong> ${escapeHtml(room?.code || '-')} · <strong>${L('경기 시간', 'Duration')}:</strong> ${formatClock(r.elapsed || 0)}</div>
+      </div>
+    </header>
+
+    <section class="winner-banner">
+      <div class="wb-main">${escapeHtml(winnerText)}</div>
+      <div class="wb-sub">${escapeHtml(sumA.name)} ${sumA.totalSolved}${L('문제', '')} vs ${escapeHtml(sumB.name)} ${sumB.totalSolved}${L('문제', '')}${escapeHtml(reasonText)}</div>
+    </section>
+
+    <section class="team-cards">
+      <div class="t-card a">
+        <div class="tc-head">
+          <span class="tc-title">🔵 ${escapeHtml(sumA.name)} (${sumA.count}${L('명', '')})</span>
+          <span class="tc-lv">${L('군단', 'Army')} ${sumA.lvTxt}</span>
+        </div>
+        <div class="tc-metrics">
+          <div class="metric"><span>${L('총 정답', 'Solved')}</span><strong>${sumA.totalSolved}</strong></div>
+          <div class="metric"><span>${L('평균 정답률', 'Accuracy')}</span><strong>${sumA.avgAcc}%</strong></div>
+          <div class="metric"><span>${L('성채 체력', 'Citadel')}</span><strong>${sumA.hpTxt}</strong></div>
+        </div>
+        <div class="mvp-box">
+          <div class="mvp-label">🏆 ${escapeHtml(sumA.name)} MVP TOP 3</div>
+          ${renderMvpList(sumA.mvps)}
+        </div>
+      </div>
+      <div class="t-card b">
+        <div class="tc-head">
+          <span class="tc-title">🔴 ${escapeHtml(sumB.name)} (${sumB.count}${L('명', '')})</span>
+          <span class="tc-lv">${L('군단', 'Army')} ${sumB.lvTxt}</span>
+        </div>
+        <div class="tc-metrics">
+          <div class="metric"><span>${L('총 정답', 'Solved')}</span><strong>${sumB.totalSolved}</strong></div>
+          <div class="metric"><span>${L('평균 정답률', 'Accuracy')}</span><strong>${sumB.avgAcc}%</strong></div>
+          <div class="metric"><span>${L('성채 체력', 'Citadel')}</span><strong>${sumB.hpTxt}</strong></div>
+        </div>
+        <div class="mvp-box">
+          <div class="mvp-label">🏆 ${escapeHtml(sumB.name)} MVP TOP 3</div>
+          ${renderMvpList(sumB.mvps)}
+        </div>
+      </div>
+    </section>
+
+    <h2 class="sec-title">📚 ${L('단원별 정답률 분석 (낮은 순)', 'Unit Accuracy Breakdown (Lowest First)')}</h2>
+    <div class="topic-grid">${topicCardsHtml}</div>
+
+    <h2 class="sec-title">📋 ${L('전체 학생별 상세 성적표', 'Student Performance Table')}</h2>
+    <table>
+      <thead>
+        <tr>
+          <th class="num">#</th>
+          <th>${L('소속', 'Team')}</th>
+          <th>${L('이름', 'Name')}</th>
+          <th class="num">${L('정답', 'Solved')}</th>
+          <th class="num">${L('오답', 'Wrong')}</th>
+          <th class="num">${L('포기', 'Skip')}</th>
+          <th class="num">${L('정답률', 'Acc.')}</th>
+          <th class="num">${L('최대연승', 'Streak')}</th>
+          <th class="num">${L('출격병력', 'Troops')}</th>
+          <th class="num">${L('강화(공/속/방)', 'Upgrades')}</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+
+    <footer class="report-foot">
+      <span>Math War · mathwar.chubbyedu.com</span>
+      <span>${L('총 참여 학생', 'Total Students')}: ${players.length}${L('명', '')}</span>
+    </footer>
+  </main>
+  <script>
+    window.addEventListener('load', () => {
+      setTimeout(() => window.print(), 350);
+    });
+  </script>
+</body>
+</html>`;
+
+  const w = window.open('', '_blank', 'width=960,height=900');
+  if (!w) {
+    alert(L('팝업 차단을 해제한 뒤 다시 눌러주세요.', 'Please allow pop-ups and try again.'));
+    return;
   }
-  lines.push('');
-
-  // 2. Per-student results
-  lines.push(L('[학생별 성적]', '[Student Results]'));
-  lines.push(
-    (IS_EN
-      ? ['Team', 'Name', 'Status', 'Solved', 'Wrong', 'Skipped', 'Accuracy(%)', 'Max Streak', 'Knights', 'Gold Earned', 'ATK Lv', 'SPD Lv', 'DEF Lv']
-      : ['팀', '이름', '접속상태', '정답수', '오답수', '포기수', '정답률(%)', '최대연속정답', '출격병력', '누적골드', '공격력Lv', '공격속도Lv', '방어력Lv']
-    )
-      .map(csvCell)
-      .join(',')
-  );
-  for (const p of r.players || []) {
-    lines.push(
-      [
-        teamNames[p.team] || p.team,
-        p.name,
-        p.connected ? L('접속', 'Online') : L('이탈', 'Offline'),
-        p.solved,
-        p.wrong,
-        p.giveups,
-        p.accuracy === null ? '' : p.accuracy,
-        p.maxStreak,
-        p.soldiersSpawned,
-        p.goldEarned,
-        p.atkLevel,
-        p.spdLevel,
-        p.defLevel,
-      ]
-        .map(csvCell)
-        .join(',')
-    );
-  }
-  lines.push('');
-
-  // 3. Per-topic stats
-  lines.push(L('[단원별 통계]', '[Unit Statistics]'));
-  lines.push((IS_EN ? ['Unit', 'Correct', 'Wrong', 'Skipped', 'Accuracy(%)'] : ['단원명', '정답수', '오답수', '포기수', '정답률(%)']).map(csvCell).join(','));
-  for (const [tid, st] of Object.entries(r.topicStats || {})) {
-    const attempts = (st.correct || 0) + (st.wrong || 0);
-    const acc = attempts > 0 ? Math.round((st.correct / attempts) * 100) : '';
-    lines.push([TOPIC_LABEL_MAP[tid] || tid, st.correct || 0, st.wrong || 0, st.giveup || 0, acc].map(csvCell).join(','));
-  }
-
-  const bom = '\uFEFF';
-  const blob = new Blob([bom + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  const dateStr = new Date().toISOString().slice(0, 10);
-  a.href = url;
-  a.download = `mathwar_${room?.code || 'result'}_${dateStr}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
 });

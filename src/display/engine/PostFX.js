@@ -4,7 +4,7 @@
 export const QUALITY_PRESETS = {
   high: { pixelRatioCap: 1.2, fpsCap: 60 },
   medium: { pixelRatioCap: 0.92, fpsCap: 60 },
-  low: { pixelRatioCap: 0.72, fpsCap: 30 },
+  low: { pixelRatioCap: 0.72, fpsCap: 60 },
 };
 
 export class PostFX {
