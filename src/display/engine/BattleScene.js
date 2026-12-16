@@ -186,6 +186,16 @@ export class BattleScene {
             const cy = getTerrainHeight(0, 0);
             this.effects.spawnGoldAura(0, cy + 2.5, 0, 55);
             this.effects.spawnUltShockwave(0, cy + 0.5, 0, ev.team || 'A');
+            if (ev.type === 'obj_win' && ev.objType === 'dragon') {
+              // Dramatic flame purge shockwaves sweeping all 3 lanes
+              for (const laneId of LANE_IDS) {
+                for (const frac of [0.25, 0.5, 0.75]) {
+                  const pt = sampleLane(laneId, frac);
+                  const y = getTerrainHeight(pt.x, pt.z);
+                  this.effects.spawnUltShockwave(pt.x, y, pt.z, ev.team || 'A');
+                }
+              }
+            }
             this.triggerCameraShake(1.4, 0.45);
           }
           if (ev.type === 'hero_summon' && this.effects) {

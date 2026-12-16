@@ -52,9 +52,9 @@ function applyPlayStaticI18n() {
   if (heroSpan) heroSpan.textContent = '✨ Golden Knight';
 
   const tierBtns = document.querySelectorAll('.tier-btn');
-  if (tierBtns[0]) tierBtns[0].innerHTML = 'Easy · 🛡️ Warrior<small>2 Warriors · 10G · 10XP</small>';
-  if (tierBtns[1]) tierBtns[1].innerHTML = 'Med · 🏹 Archer<small>2 Archers · 25G · 25XP</small>';
-  if (tierBtns[2]) tierBtns[2].innerHTML = 'Hard · 🐎 Cavalry<small>2 Cavalry · 60G · 60XP</small>';
+  if (tierBtns[0]) tierBtns[0].innerHTML = 'Easy · 🛡️ Warrior<small>1 unit · 8G · vs Cavalry</small>';
+  if (tierBtns[1]) tierBtns[1].innerHTML = 'Med · 🏹 Archer<small>2 units · 30G · vs Warrior</small>';
+  if (tierBtns[2]) tierBtns[2].innerHTML = 'Hard · 🐎 Cavalry<small>3 units · 75G · vs Archer</small>';
 
   setText('#btn-giveup', '🏳️ Skip');
   const fiW = document.getElementById('fi-whole');

@@ -3,9 +3,9 @@ import { LANE_IDS, LANES, TOWER_FRACTIONS, getLaneLength } from './map.js';
 import { ALL_TOPIC_IDS, normalizeTopics, generateProblem, checkAnswer } from './problems.js';
 
 export const TIER_REWARDS = {
-  easy: { unitType: 'warrior', soldiers: 2, elites: 0, exp: 10, gold: 10, baseAtk: 1.0, baseDef: 1.2, baseSpd: 1.0 },
-  mid: { unitType: 'archer', soldiers: 2, elites: 0, exp: 25, gold: 25, baseAtk: 1.3, baseDef: 0.85, baseSpd: 1.05 },
-  hard: { unitType: 'cavalry', soldiers: 2, elites: 0, exp: 60, gold: 60, baseAtk: 1.55, baseDef: 1.45, baseSpd: 1.35 },
+  easy: { unitType: 'warrior', soldiers: 1, elites: 0, exp: 8, gold: 8, baseAtk: 0.90, baseDef: 1.15, baseSpd: 1.0 },
+  mid: { unitType: 'archer', soldiers: 2, elites: 0, exp: 30, gold: 30, baseAtk: 1.45, baseDef: 0.90, baseSpd: 1.05 },
+  hard: { unitType: 'cavalry', soldiers: 3, elites: 0, exp: 75, gold: 75, baseAtk: 1.85, baseDef: 1.55, baseSpd: 1.40 },
 };
 
 export const POTION_COST = 150;
@@ -41,7 +41,7 @@ export const DEFAULT_CONFIG = {
   frontMoveSpeed: 7,
   baseDamageRate: 0.22,
   baseDamageCap: 40,
-  towerDamageRate: 0.085,
+  towerDamageRate: 0.04,
   towerDamageCap: 18,
   towerRange: 18,
   towerStopMargin: 6,
@@ -120,7 +120,7 @@ export class Game {
           // LoL-style default towers: all 4 towers per lane start built (outer=Lv1, inner=Lv2)
           const isInner = slot === 0 || slot === 3;
           const level = isInner ? 2 : 1;
-          const maxHp = isInner ? 5200 : 3400;
+          const maxHp = isInner ? 3200 : 2000;
           return {
             slot,
             team,
@@ -929,8 +929,8 @@ export class Game {
                 '👑 [Baron Nashor!] Score higher in 60s for Baron Buff + 2 Elite Knights!'
               )
             : this._t(
-                '🐉 [화염 드래곤 출현!] 60초 동안 더 많은 점수를 얻은 반에게 광폭화 + 정예 기사 출격!',
-                '🐉 [Infernal Dragon!] Score higher in 60s for Fury Buff + Elite Knight!'
+                '🐉 [화염 드래곤 출현!] 60초 동안 더 많은 점수를 얻은 반에게 상대 전 병력 소멸 + 광폭화 + 정예 기사!',
+                '🐉 [Infernal Dragon!] Score higher in 60s to WIPE all enemy troops + Fury Buff + Elite Knight!'
               )
         );
         this._pushEvent('obj_start', {
@@ -959,6 +959,27 @@ export class Game {
         tm.buffAtkMult = isBaron ? 1.60 : 1.45;
         tm.buffSpdMult = isBaron ? 1.25 : 1.0;
 
+        // Infernal Dragon Slain: Flame Purge wipes all enemy frontline & marching troops across all 3 lanes!
+        let wipedCount = 0;
+        if (!isBaron) {
+          const loser = winner === 'A' ? 'B' : 'A';
+          for (const id of LANE_IDS) {
+            const ln = this.lanes[id];
+            const lp = ln.pool[loser];
+            wipedCount += Math.round((lp.n || 0) + (lp.e || 0));
+            ln.pool[loser] = { n: 0, w: 0, a: 0, c: 0, e: 0, atkMult: 1, spdMult: 1, defMult: 1 };
+            const kept = [];
+            for (const m of ln.marching) {
+              if (m.team === loser) {
+                wipedCount += Math.round((m.n || 0) + (m.e || 0));
+              } else {
+                kept.push(m);
+              }
+            }
+            ln.marching = kept;
+          }
+        }
+
         const eliteCount = isBaron ? 2 : 1;
         const targetLane = this._mostThreatenedLane(winner);
         this._spawnMarching(winner, targetLane, 0, eliteCount, 'objective', {
@@ -976,8 +997,8 @@ export class Game {
                 `👑 ${wName} slayed Baron Nashor! (${obj.scoreA}:${obj.scoreB}) 1.6x ATK · 1.25x SPD + 2 Elite Knights!`
               )
             : this._t(
-                `🔥 ${wName} 화염 드래곤 처치! (${obj.scoreA}:${obj.scoreB}) 40초 광폭화(공 1.45배) + 거대 정예 기사 출격!`,
-                `🔥 ${wName} slayed Infernal Dragon! (${obj.scoreA}:${obj.scoreB}) 40s Fury (1.45x ATK) + Elite Knight!`
+                `🔥 ${wName} 화염 드래곤 처치! (${obj.scoreA}:${obj.scoreB}) 상대 전 병력 ${wipedCount}명 화염 소멸 + 40초 광폭화 + 정예 기사!`,
+                `🔥 ${wName} slayed Infernal Dragon! (${obj.scoreA}:${obj.scoreB}) Wiped ${wipedCount} enemy troops + 40s Fury + Elite Knight!`
               ),
           winner
         );
@@ -989,6 +1010,7 @@ export class Game {
           scoreB: obj.scoreB,
           lane: targetLane,
           elites: eliteCount,
+          wiped: wipedCount,
         });
       } else {
         this._addLog(
@@ -1159,9 +1181,9 @@ export class Game {
       const outerDown = lane.towers[outerSlot].level <= 0;
       let decayPerSec = 0;
       if (!isInner && this.elapsed >= 120) {
-        decayPerSec = 1.1; // 1st outer tower decays starting at 2 min
+        decayPerSec = 0.40; // 1st outer tower decays starting at 2 min
       } else if (isInner && (outerDown || this.elapsed >= 600)) {
-        decayPerSec = 1.3; // 2nd inner tower decays once outer falls or after 10 min
+        decayPerSec = 0.50; // 2nd inner tower decays once outer falls or after 10 min
       }
       if (decayPerSec > 0) {
         tw.hp = Math.max(0, tw.hp - decayPerSec * dt);
@@ -1200,11 +1222,13 @@ export class Game {
     const defA = (lane.pool.A.defMult || 1) * buffA.def;
     const defB = (lane.pool.B.defMult || 1) * buffB.def;
 
-    // 2. Frontline combat between A and B (scaled by student RPG stats + team EXP army buffs)
+    // 2. Frontline combat between A and B (scaled by student RPG stats + team EXP army buffs + 3-class RPS matchup)
     lane.clashing = pA > 0.1 && pB > 0.1;
     if (lane.clashing) {
-      const lossA = (this.cfg.combatLossRate * Math.min(pB, this.cfg.combatFrontCap) * offB * dt) / defA;
-      const lossB = (this.cfg.combatLossRate * Math.min(pA, this.cfg.combatFrontCap) * offA * dt) / defB;
+      const rpsA = this._calcClassMatchupMult(lane.pool.A, lane.pool.B);
+      const rpsB = this._calcClassMatchupMult(lane.pool.B, lane.pool.A);
+      const lossA = (this.cfg.combatLossRate * Math.min(pB, this.cfg.combatFrontCap) * offB * rpsB * dt) / defA;
+      const lossB = (this.cfg.combatLossRate * Math.min(pA, this.cfg.combatFrontCap) * offA * rpsA * dt) / defB;
       this._applyPoolLoss(lane.pool.A, lossA);
       this._applyPoolLoss(lane.pool.B, lossB);
     }
@@ -1220,7 +1244,7 @@ export class Game {
         tw.shooting = true;
         const hpRatio = tw.hp / tw.maxHp;
         const enemyDef = enemyTeam === 'A' ? defA : defB;
-        const baseDps = 0.24 + 0.10 * tw.level;
+        const baseDps = 0.90 + 0.45 * tw.level;
         const kills = (baseDps * (0.45 + 0.55 * hpRatio) * dt) / enemyDef;
         this._applyPoolLoss(enemyPool, kills);
       }
@@ -1302,6 +1326,35 @@ export class Game {
     lane.inCombat = lane.clashing || lane.blockedBy !== null ||
       (lane.front >= maxFront - 0.5 && powA > 0.05) ||
       (lane.front <= minFront + 0.5 && powB > 0.05);
+  }
+
+  _calcClassMatchupMult(myPool, oppPool) {
+    const myW = myPool.w || 0;
+    const myA = myPool.a || 0;
+    const myC = myPool.c || 0;
+    const myTot = myW + myA + myC;
+    const opW = oppPool.w || 0;
+    const opA = oppPool.a || 0;
+    const opC = oppPool.c || 0;
+    const opTot = opW + opA + opC;
+    if (myTot <= 0.05 || opTot <= 0.05) return 1.0;
+
+    const rw = myW / myTot;
+    const ra = myA / myTot;
+    const rc = myC / myTot;
+    const ow = opW / opTot;
+    const oa = opA / opTot;
+    const oc = opC / opTot;
+
+    // Archer(mid) > Warrior(easy) +45%, Cavalry(hard) > Archer(mid) +45%, Warrior(easy) > Cavalry(hard) +35%
+    const bonus =
+      ra * ow * 0.45 +
+      rc * oa * 0.45 +
+      rw * oc * 0.35 -
+      rw * oa * 0.15 -
+      ra * oc * 0.15 -
+      rc * ow * 0.10;
+    return Math.max(0.85, Math.min(1.45, 1.0 + bonus));
   }
 
   _applyPoolLoss(pool, powerLoss) {
