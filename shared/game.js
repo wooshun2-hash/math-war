@@ -23,7 +23,7 @@ export function armyUpgradeCost(level) {
 }
 
 export const TIMELINE = [
-  { id: 'battle', type: 'phase', phase: 1, duration: 1800, spawnMult: 1.0, label: '전투 진행 중 (30분)' },
+  { id: 'battle', type: 'phase', phase: 1, duration: 2400, spawnMult: 1.0, label: '전투 진행 중 (40분)' },
 ];
 
 export const DEFAULT_CONFIG = {
@@ -174,7 +174,7 @@ export class Game {
       lastNoiseAt: 0,
       ready: false,
       timeoutsLeft: 2,
-      ultCharges: this.cfg.mode === 'intra' ? 0 : 1,
+      ultCharges: this.cfg.mode === 'intra' ? 0 : 3,
       buffType: null, // 'dragon' | 'baron' | null
       buffRemaining: 0,
       buffAtkMult: 1.0,
@@ -361,6 +361,24 @@ export class Game {
   endMatch(reason = 'manual') {
     if (this.status === 'ended') return;
     this._finish(reason);
+  }
+
+  surrender(team) {
+    if (this.status === 'ended' || this.status === 'lobby') return { ok: false, reason: 'not_active' };
+    const cleanTeam = team === 'B' ? 'B' : 'A';
+    const winner = cleanTeam === 'A' ? 'B' : 'A';
+    const loserName = this.cfg.teamNames[cleanTeam];
+    const winnerName = this.cfg.teamNames[winner];
+    this._addLog(
+      'end',
+      this._t(
+        `🏳️ ${loserName}이(가) 항복했습니다! ${winnerName}의 승리!`,
+        `🏳️ ${loserName} surrendered! ${winnerName} wins!`
+      ),
+      winner
+    );
+    this._finish('surrender', winner, this._t(`${loserName} 항복`, `${loserName} Surrendered`));
+    return { ok: true, winner };
   }
 
   restartMatch() {
@@ -1333,7 +1351,7 @@ export class Game {
     });
   }
 
-  _finish(reason) {
+  _finish(reason, forcedWinner = null, forcedWinReason = null) {
     this.status = 'ended';
     const ratioA = this.teams.A.baseHp / this.teams.A.baseMaxHp;
     const ratioB = this.teams.B.baseHp / this.teams.B.baseMaxHp;
@@ -1349,7 +1367,10 @@ export class Game {
     let winner = 'draw';
     let winReason = this._t('무승부', 'Draw');
 
-    if (this.teams.A.baseHp <= 0 && this.teams.B.baseHp > 0) {
+    if (forcedWinner === 'A' || forcedWinner === 'B') {
+      winner = forcedWinner;
+      winReason = forcedWinReason || this._t('상대 항복', 'Opponent Surrendered');
+    } else if (this.teams.A.baseHp <= 0 && this.teams.B.baseHp > 0) {
       winner = 'B';
       winReason = this._t('성채 함락', 'Citadel Destroyed');
     } else if (this.teams.B.baseHp <= 0 && this.teams.A.baseHp > 0) {
@@ -1617,7 +1638,7 @@ export class Game {
           ? this.planCallerTeam
             ? this._t(`${this.cfg.teamNames[this.planCallerTeam]} 작전타임`, `${this.cfg.teamNames[this.planCallerTeam]} Timeout`)
             : this._t('작전타임', 'Tactical Timeout')
-          : this._t(stage.label, 'Battle in Progress (30m)'),
+          : this._t(stage.label, 'Battle in Progress (40m)'),
       stageRemaining:
         this.status === 'plan'
           ? Math.max(0, Math.ceil(this.manualPlanRemaining))

@@ -2,6 +2,7 @@
 import QRCode from 'qrcode';
 import { BattleScene } from './engine/BattleScene.js';
 import { MicMonitor } from './mic.js';
+import { SoundFX } from './sfx.js';
 import { LANE_IDS, LANE_LABELS } from '../../shared/map.js';
 import { Game, statUpgradeCost } from '../../shared/game.js';
 import { LANG, IS_EN, L, withLangPrefix } from '../../shared/i18n.js';
@@ -106,7 +107,10 @@ const teacherDock = document.getElementById('teacher-dock');
 const btnPauseToggle = document.getElementById('btn-pause-toggle');
 const btnTimeout = document.getElementById('btn-timeout');
 const btnUlt = document.getElementById('btn-ult');
+const btnSurrender = document.getElementById('btn-surrender');
+const btnSfx = document.getElementById('btn-sfx');
 const btnEndTimeout = document.getElementById('btn-end-timeout');
+const sfx = new SoundFX();
 const ultBannerEl = document.getElementById('ult-banner');
 const displayToastEl = document.getElementById('display-toast');
 const eventCutinEl = document.getElementById('event-cutin');
@@ -521,31 +525,39 @@ function updateHUD(snap) {
 
       if (snap.mode === 'intra') {
         btnUlt.classList.add('hidden');
+        btnSurrender?.classList.add('hidden');
       } else {
         btnUlt.classList.remove('hidden');
+        btnSurrender?.classList.remove('hidden');
+        if (btnSurrender) {
+          btnSurrender.textContent = L('🏳️ 항복하고 나가기', '🏳️ Surrender & Exit');
+          btnSurrender.disabled = snap.status !== 'playing' && snap.status !== 'paused';
+        }
         btnUlt.disabled = snap.status !== 'playing' || uLeft <= 0;
         btnUlt.classList.toggle('alert', snap.status === 'playing' && uLeft > 0 && enemiesIn > 0);
         if (uLeft <= 0) {
-          btnUlt.innerHTML = `${L('⚡ 궁극기 사용 완료', '⚡ Ultimate Used')} <span class="dock-badge">0/1</span>`;
+          btnUlt.innerHTML = `${L('⚡ 궁극기 사용 완료', '⚡ Ultimate Used')} <span class="dock-badge">0/3</span>`;
         } else if (enemiesIn > 0) {
-          btnUlt.innerHTML = `${L(`⚡ 궁극기 발동! (침입 ${enemiesIn}명 전멸)`, `⚡ Cast Purge! (Wipe ${enemiesIn})`)} <span class="dock-badge">${uLeft}/1</span>`;
+          btnUlt.innerHTML = `${L(`⚡ 궁극기 발동! (침입 ${enemiesIn}명 전멸)`, `⚡ Cast Purge! (Wipe ${enemiesIn})`)} <span class="dock-badge">${uLeft}/3</span>`;
         } else {
-          btnUlt.innerHTML = `${L('⚡ 궁극기 · 진영 수호', '⚡ Ultimate · Purge')} <span class="dock-badge">${uLeft}/1</span>`;
+          btnUlt.innerHTML = `${L('⚡ 궁극기 · 진영 수호', '⚡ Ultimate · Purge')} <span class="dock-badge">${uLeft}/3</span>`;
         }
       }
     }
   }
 
-  // Trigger dramatic banners on ult_purge, objective, & 5-streak hero summon
+  // Trigger dramatic banners & SFX on game events
   for (const ev of snap.events || []) {
     if (seenUltEvents.has(ev.id)) continue;
     if (ev.type === 'ult_purge') {
       seenUltEvents.add(ev.id);
+      sfx.playUltimate();
       const casterName = snap.teams[ev.team]?.name || ev.team;
       showUltBanner(casterName, ev.wiped || 0);
     } else if (ev.type === 'obj_start') {
       seenUltEvents.add(ev.id);
       const isBaron = ev.objType === 'baron';
+      sfx.playObjStart(isBaron);
       showEventCutin({
         icon: isBaron ? '👑' : '🐉',
         eyebrow: isBaron ? 'BARON NASHOR APPEARED' : 'INFERNAL DRAGON APPEARED',
@@ -559,6 +571,7 @@ function updateHUD(snap) {
     } else if (ev.type === 'obj_win') {
       seenUltEvents.add(ev.id);
       const isBaron = ev.objType === 'baron';
+      sfx.playObjWin(isBaron);
       const wName = snap.teams[ev.team]?.name || ev.team;
       showEventCutin({
         icon: isBaron ? '👑' : '🔥',
@@ -572,6 +585,7 @@ function updateHUD(snap) {
       });
     } else if (ev.type === 'hero_summon') {
       seenUltEvents.add(ev.id);
+      sfx.playHeroSummon();
       const tName = snap.teams[ev.team]?.name || ev.team;
       showEventCutin({
         icon: '✨',
@@ -584,6 +598,18 @@ function updateHUD(snap) {
         theme: 'gold',
         duration: 3200,
       });
+    } else if (ev.type === 'tower_destroy') {
+      seenUltEvents.add(ev.id);
+      sfx.playTowerDestroy();
+    } else if (ev.type === 'army_upgrade') {
+      seenUltEvents.add(ev.id);
+      sfx.playArmyUpgrade();
+    } else if (ev.type === 'phase_change') {
+      seenUltEvents.add(ev.id);
+      sfx.playMatchStart();
+    } else if (ev.type === 'match_end') {
+      seenUltEvents.add(ev.id);
+      sfx.playMatchEnd();
     }
   }
 
@@ -797,6 +823,29 @@ btnEndTimeout?.addEventListener('click', () => {
 btnUlt?.addEventListener('click', () => {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   ws.send(JSON.stringify({ type: 'ultimate' }));
+});
+
+btnSurrender?.addEventListener('click', () => {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  const ok = confirm(
+    L(
+      '정말 항복하고 경기를 종료하시겠습니까?\n상대 반의 승리로 즉시 처리됩니다.',
+      'Are you sure you want to surrender?\nThe opposing class will win immediately.'
+    )
+  );
+  if (!ok) return;
+  ws.send(JSON.stringify({ type: 'surrender' }));
+});
+
+function syncSfxButton() {
+  if (!btnSfx) return;
+  btnSfx.classList.toggle('muted', sfx.muted);
+  btnSfx.textContent = sfx.muted ? L('🔇 음소거', '🔇 Muted') : L('🔊 효과음', '🔊 SFX');
+}
+syncSfxButton();
+btnSfx?.addEventListener('click', () => {
+  sfx.toggleMute();
+  syncSfxButton();
 });
 
 document.getElementById('btn-end-restart')?.addEventListener('click', () => {

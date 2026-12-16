@@ -645,9 +645,10 @@ function renderSnap(snap) {
       if (snap.mode === 'intra') {
         skillsEl.textContent = L('한 반 대결 모드 · 담임 궁극기 비활성', 'Single-class mode · Ultimate disabled');
       } else {
+        const uLeft = tm.ultCharges ?? 3;
         skillsEl.textContent = L(
-          `타임아웃: ${tm.timeoutsLeft ?? 2}회 남음 · 궁극기: ${(tm.ultCharges ?? 1) > 0 ? '⚡ 준비됨' : '사용 완료'}`,
-          `Timeouts: ${tm.timeoutsLeft ?? 2} left · Ultimate: ${(tm.ultCharges ?? 1) > 0 ? '⚡ Ready' : 'Used'}`
+          `타임아웃: ${tm.timeoutsLeft ?? 2}회 남음 · 궁극기: ${uLeft > 0 ? `⚡ ${uLeft}회 남음` : '사용 완료'}`,
+          `Timeouts: ${tm.timeoutsLeft ?? 2} left · Ultimate: ${uLeft > 0 ? `⚡ ${uLeft} left` : 'Used'}`
         );
       }
     }

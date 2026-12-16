@@ -12,6 +12,7 @@
     <div id="stage-16x9">
       <canvas id="gl-canvas"></canvas>
       <div id="world-overlay"></div>
+      <button id="btn-sfx" class="mw-btn sfx-btn" type="button" title="효과음 켜기/끄기">🔊 효과음</button>
       <button id="btn-fullscreen" class="mw-btn fs-btn" type="button" title="전체화면 전환">⛶ 전체화면</button>
 
       <!-- Top HUD: Team A Citadel | Medallion Clock | Team B Citadel -->
@@ -41,7 +42,7 @@
 
         <div class="timer-card mw-panel">
           <div id="phase-label" class="phase-label">전투 대기 중</div>
-          <div id="timer-clock" class="timer-clock">30:00</div>
+          <div id="timer-clock" class="timer-clock">40:00</div>
           <div id="room-code-pill" class="room-pill">ROOM · ------</div>
         </div>
 
@@ -123,7 +124,10 @@
           ⏱️ 1분 타임아웃 <span id="timeout-count" class="dock-badge">2/2</span>
         </button>
         <button id="btn-ult" class="mw-btn dock-btn dock-ult" type="button">
-          ⚡ 궁극기 · 진영 수호 <span id="ult-count" class="dock-badge">1/1</span>
+          ⚡ 궁극기 · 진영 수호 <span id="ult-count" class="dock-badge">3/3</span>
+        </button>
+        <button id="btn-surrender" class="mw-btn dock-btn dock-surrender" type="button">
+          🏳️ 항복하고 나가기
         </button>
       </div>
 

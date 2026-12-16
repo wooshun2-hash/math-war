@@ -609,6 +609,13 @@ export class MatchRoom {
         } else {
           this._broadcastSnapshot();
         }
+      } else if (msg.type === 'surrender') {
+        const res = this.game.surrender(info.team);
+        if (res.ok) {
+          this._broadcastSnapshot();
+          this._sendAllPlayerStates();
+          this._sendTeacherReport();
+        }
       }
       return;
     }

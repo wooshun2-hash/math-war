@@ -1133,7 +1133,22 @@ html, body {
   padding-left: 4px;
 }
 
-/* Floating Fullscreen Toggle Button */
+/* Floating Fullscreen & SFX Toggle Buttons */
+#btn-sfx {
+  position: absolute !important;
+  bottom: 54px;
+  right: 16px;
+  z-index: 26;
+  padding: 7px 12px;
+  font-size: 12px;
+  border-radius: 999px;
+  pointer-events: auto;
+}
+#btn-sfx.muted {
+  opacity: 0.65;
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
 #btn-fullscreen {
   position: absolute !important;
   bottom: 14px;
@@ -1262,6 +1277,16 @@ html, body {
   color: #ffe382;
   margin-top: 4px;
 }
+.dock-surrender {
+  background: linear-gradient(180deg, rgba(110, 24, 30, 0.94), rgba(66, 14, 18, 0.96));
+  border-color: rgba(248, 113, 113, 0.72);
+  color: #ffe4e6;
+}
+.dock-surrender:hover {
+  background: linear-gradient(180deg, rgba(153, 27, 27, 0.98), rgba(95, 16, 22, 0.98));
+  border-color: #fca5a5;
+}
+
 .plan-end-btn {
   margin-top: 18px;
   padding: 11px 24px;

@@ -28,7 +28,8 @@ function buildSharedUnitMaterials(knightGltf) {
     });
     if (kind === 'elite') {
       c.color.copy(GOLD_ARMOR);
-      c.emissive = TEAM_TINT[team].clone().multiplyScalar(0.32);
+      // Warm gold emissive for both teams so Blue's blue emissive doesn't cancel gold into dull gray-green!
+      c.emissive = GOLD_ARMOR.clone().multiplyScalar(0.42);
     } else if (kind === 'archer') {
       c.color.setHex(0xffffff).lerp(ARCHER_TINT[team], 0.58);
       c.emissive = ARCHER_TINT[team].clone().multiplyScalar(0.18);
@@ -213,7 +214,7 @@ function createUnitInstance(knightGltf, sharedMats, team, kind) {
     container.add(rider);
   }
 
-  const baseScale = isElite ? 3.15 : isCavalry ? 2.45 : isArcher ? 2.05 : 2.25;
+  const baseScale = isElite ? 3.35 : isCavalry ? 2.45 : isArcher ? 2.05 : 2.25;
   container.scale.setScalar(baseScale);
 
   // Ground team halo ring under feet (shared material per team/kind)
@@ -327,7 +328,7 @@ export class UnitManager {
     this.sharedMats = this.knightGltf ? buildSharedUnitMaterials(this.knightGltf) : null;
     this.effects = effects;
     this.quality = quality;
-    this.maxUnits = quality === 'high' ? 40 : quality === 'medium' ? 28 : 16;
+    this.maxUnits = quality === 'high' ? 64 : quality === 'medium' ? 48 : 36;
     this.pools = {};
     for (const team of ['A', 'B']) {
       for (const kind of UNIT_KINDS) {
@@ -344,7 +345,7 @@ export class UnitManager {
 
   setQuality(quality) {
     this.quality = quality;
-    this.maxUnits = quality === 'high' ? 40 : quality === 'medium' ? 28 : 16;
+    this.maxUnits = quality === 'high' ? 64 : quality === 'medium' ? 48 : 36;
   }
 
   _acquire(team, kind = 'warrior') {
@@ -428,10 +429,10 @@ export class UnitManager {
         const rawA = pool.a ?? 0;
         const rawC = pool.c ?? 0;
         const qCaps = this.quality === 'low'
-          ? { e: 1, c: 1, w: 2, a: 1 }
+          ? { e: 2, c: 2, w: 4, a: 2 }
           : this.quality === 'medium'
-            ? { e: 2, c: 2, w: 3, a: 2 }
-            : { e: 3, c: 4, w: 5, a: 4 };
+            ? { e: 3, c: 3, w: 5, a: 3 }
+            : { e: 4, c: 5, w: 6, a: 5 };
         const visElite = pool.e > 0.1 ? Math.max(1, Math.min(qCaps.e, Math.round(pool.e * scaleCap))) : 0;
         const visCav = rawC > 0.2 ? Math.max(1, Math.min(qCaps.c, Math.round(rawC * scaleCap))) : 0;
         const visWar = rawW > 0.2 ? Math.max(1, Math.min(qCaps.w, Math.round(rawW * scaleCap))) : 0;
@@ -566,9 +567,29 @@ export class UnitManager {
         }
 
         // Place marching squads running smoothly at 60fps along the lane toward front
-        const maxMarchSquads = this.quality === 'low' ? 1 : this.quality === 'medium' ? 2 : 3;
-        const maxSquadVis = this.quality === 'high' ? 2 : 1;
-        const myMarch = lane.marching.filter((m) => m.team === team).slice(0, maxMarchSquads);
+        // Show both leading & newly-spawned squads (never hide fresh castle spawns behind a strict 1-squad cap)
+        const maxMarchSquads = this.quality === 'low' ? 5 : this.quality === 'medium' ? 7 : 9;
+        const maxSquadVis = 2;
+        const allMyMarch = lane.marching.filter((m) => m.team === team);
+        let myMarch;
+        if (allMyMarch.length <= maxMarchSquads) {
+          myMarch = allMyMarch;
+        } else {
+          // Always include Golden Elite Knight squads (m.e > 0) first, then sample remaining squads evenly
+          const eliteSquads = allMyMarch.filter((m) => m.e > 0);
+          const regSquads = allMyMarch.filter((m) => !(m.e > 0));
+          myMarch = eliteSquads.slice(0, maxMarchSquads);
+          const slotsLeft = maxMarchSquads - myMarch.length;
+          if (slotsLeft > 0 && regSquads.length > 0) {
+            for (let i = 0; i < Math.min(slotsLeft, regSquads.length); i++) {
+              const pickIdx =
+                slotsLeft === 1
+                  ? regSquads.length - 1
+                  : Math.round((i * (regSquads.length - 1)) / Math.max(1, Math.min(slotsLeft, regSquads.length) - 1));
+              myMarch.push(regSquads[pickIdx]);
+            }
+          }
+        }
         for (const m of myMarch) {
           seenMarchIds.add(m.id);
           let smoothPos = this.marchInterp.get(m.id);
@@ -583,14 +604,16 @@ export class UnitManager {
           }
           this.marchInterp.set(m.id, smoothPos);
 
-          const squadVis = Math.max(1, Math.min(maxSquadVis, Math.round(m.n)));
+          const squadVis = Math.max(1, Math.min(maxSquadVis, Math.max(m.e || 0, Math.round(m.n))));
           const marchKind = m.unitType || 'warrior';
           for (let k = 0; k < squadVis; k++) {
-            const kind = m.e > 0 && k === 0 ? 'elite' : marchKind;
+            const kind = m.e > 0 && k < m.e ? 'elite' : marchKind;
             const u = this._acquireForSlot(`m_${m.id}_${k}`, team, kind);
             const pwrBoost = Math.min(1.3, 1 + Math.max(0, (m.pwr || 1) - 1) * 0.14);
             u.root.scale.setScalar(u.baseScale * pwrBoost);
-            const dist = Math.max(4, Math.min(lane.total - 4, smoothPos - dir * k * (kind === 'cavalry' ? 3.2 : 2.2)));
+            // Clamp start distance cleanly outside citadel plinth/gate (radius ~18) so newly spawned Blue/Red units appear immediately on the road
+            const rawDist = smoothPos - dir * k * (kind === 'cavalry' ? 3.2 : 2.2);
+            const dist = Math.max(18, Math.min(lane.total - 18, rawDist));
             const s = sampleLane(laneId, dist);
             const lat = ((k % 3) - 1) * 1.75;
             const wx = s.x - s.tz * lat;
