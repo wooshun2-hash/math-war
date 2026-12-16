@@ -1,0 +1,8 @@
+# Large game assets change rarely; let browsers and school proxies reuse them for a week
+# instead of revalidating (and often re-downloading) on every visit.
+/assets/audio/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+/assets/models/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+/assets/textures/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400

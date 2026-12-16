@@ -114,6 +114,13 @@ const btnSfx = document.getElementById('btn-sfx');
 const btnEndTimeout = document.getElementById('btn-end-timeout');
 const sfx = new SoundFX();
 const bgm = new BgmPlayer();
+// The home-page AI simulation is mostly opened on student devices; keep BGM off there
+// unless this browser chose otherwise, so the tracks are not downloaded on every device.
+if (simMode) {
+  let savedBgmPref = null;
+  try { savedBgmPref = localStorage.getItem('mathwar_bgm_muted'); } catch { /* ignore */ }
+  if (savedBgmPref === null) bgm.muted = true;
+}
 sfx.attachBgm(bgm);
 const ultBannerEl = document.getElementById('ult-banner');
 const displayToastEl = document.getElementById('display-toast');
