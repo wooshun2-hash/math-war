@@ -118,14 +118,17 @@ async function main() {
 
     await sleep(600);
     assert(latestSnap && latestSnap.teams.A.players === 4 && latestSnap.teams.B.players === 4, 'Expected 4 players per team');
-    assert(students.every((s) => s.state && s.state.problem && !('answer' in s.state.problem)), 'Problem must not leak answer');
-    console.log('5) 8 students joined, problems received without answer leak.');
+    // Problems stay hidden until the match starts.
+    assert(students.every((s) => s.state && s.state.problem === null), 'Lobby must not reveal problems');
+    console.log('5) 8 students joined; problems hidden in lobby.');
 
     // Start game & speed up timeScale for noise bonus test
     teacherWs.send(JSON.stringify({ type: 'ctl', cmd: 'cfg', cfg: { timeScale: 8 } }));
     teacherWs.send(JSON.stringify({ type: 'ctl', cmd: 'start' }));
     await sleep(400);
     assert(latestSnap.status === 'playing', `Expected playing, got ${latestSnap.status}`);
+    assert(students.every((s) => s.state && s.state.problem && !('answer' in s.state.problem)), 'Problem must not leak answer');
+    console.log('5b) Match started; problems received without answer leak.');
 
     // Test wrong answer cooldown & tier switch
     students[0].ws.send(JSON.stringify({ type: 'tier', tier: 'mid' }));
@@ -147,6 +150,58 @@ async function main() {
     await sleep(350);
     assert(latestSnap.status === 'plan', `Expected plan status, got ${latestSnap.status}`);
     console.log('8) Plan timeout verified.');
+
+    // Pause / resume (the room stops its tick loop while paused and must resume cleanly)
+    teacherWs.send(JSON.stringify({ type: 'ctl', cmd: 'skip' }));
+    await sleep(350);
+    teacherWs.send(JSON.stringify({ type: 'ctl', cmd: 'pause' }));
+    await sleep(350);
+    assert(latestSnap.status === 'paused', `Expected paused, got ${latestSnap.status}`);
+    const pausedElapsed = latestSnap.elapsed;
+    await sleep(800);
+    teacherWs.send(JSON.stringify({ type: 'ctl', cmd: 'resume' }));
+    await sleep(600);
+    assert(latestSnap.status === 'playing', `Expected playing after resume, got ${latestSnap.status}`);
+    if (typeof pausedElapsed === 'number') {
+      assert(latestSnap.elapsed > pausedElapsed, 'Simulation must advance after resume');
+    }
+    console.log('9) Pause/resume verified.');
+
+    // End match: everyone gets the final state while the room goes idle
+    teacherWs.send(JSON.stringify({ type: 'ctl', cmd: 'end' }));
+    await sleep(500);
+    assert(latestSnap.status === 'ended', `Expected ended, got ${latestSnap.status}`);
+    assert(students.every((s) => s.state && typeof s.state.rankInTeam === 'number'), 'Players must receive final ranks');
+    console.log('10) Match end delivered to players.');
+
+    // Idle room still reacts immediately: a late join shows up for the teacher
+    const lateWs = new WebSocket(`${WS_BASE}/ws?code=${code}&role=player&team=A&name=late&pid=e2e_late`);
+    const late = { state: null };
+    lateWs.on('message', (raw) => {
+      const m = JSON.parse(raw.toString());
+      if (m.type === 'player_state') late.state = m.data;
+    });
+    await new Promise((resolve, reject) => {
+      lateWs.once('open', resolve);
+      lateWs.once('error', reject);
+    });
+    await sleep(500);
+    assert(latestSnap.teams.A.players === 5, `Expected 5 players on A after late join, got ${latestSnap.teams.A.players}`);
+    assert(late.state && late.state.pid === 'e2e_late', 'Late joiner must receive player state');
+    lateWs.close();
+    console.log('11) Idle room pushes updates on join.');
+
+    // Idle room stops its 100ms loop: no periodic snapshots once the match has ended
+    await sleep(300);
+    let idleSnaps = 0;
+    const countIdle = (raw) => {
+      if (JSON.parse(raw.toString()).type === 'snapshot') idleSnaps++;
+    };
+    teacherWs.on('message', countIdle);
+    await sleep(1500);
+    teacherWs.off('message', countIdle);
+    assert(idleSnaps === 0, `Idle room should not stream snapshots, got ${idleSnaps}`);
+    console.log('12) Idle room is quiet (tick loop stopped).');
 
     // Clean close
     teacherWs.close();

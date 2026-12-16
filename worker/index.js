@@ -1,5 +1,6 @@
 // Cloudflare Worker + Durable Object (SQLite-backed MatchRoom)
-// Authoritative 100ms simulation tick, 200ms snapshot broadcast, 1s player state sync.
+// Authoritative 100ms simulation tick (only while the match moves), 200ms snapshot broadcast,
+// 1s player state sync. Hibernatable WebSockets let idle rooms sleep between messages.
 import { Game } from '../shared/game.js';
 import { normalizeTopics } from '../shared/problems.js';
 
@@ -146,6 +147,30 @@ export class MatchRoom {
 
     this._initSql();
     this._loadMeta();
+
+    // Hibernatable WebSockets: after the object wakes up, rebuild the client list from the
+    // sockets the runtime kept open for us (their info is stored as an attachment).
+    for (const ws of this.state.getWebSockets()) {
+      let info = null;
+      try {
+        info = ws.deserializeAttachment();
+      } catch {
+        info = null;
+      }
+      if (!info) continue;
+      this.clients.set(ws, info);
+      if (info.role === 'player' && info.pid && this.game) {
+        const p = this.game.players.get(info.pid);
+        if (p) p.connected = true;
+      }
+    }
+    // Answer keep-alive pings without waking the object.
+    try {
+      this.state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
+    } catch {
+      // older runtimes: pings are handled in _handleMessage
+    }
+    this._syncTickLoop();
   }
 
   async _expireRoom() {
@@ -293,11 +318,40 @@ export class MatchRoom {
     this.tickTimer = setInterval(() => this._onTick(), 100);
   }
 
-  _stopTickLoopIfIdle() {
-    if (this.clients.size === 0 && this.tickTimer) {
+  // The 100ms loop only runs while the simulation actually moves (battle, plan countdown,
+  // lobby auto-start countdown). Otherwise it stops so the object can hibernate between
+  // messages; state is saved first because hibernation drops in-memory state.
+  _needsTick() {
+    if (!this.game || this.clients.size === 0) return false;
+    const status = this.game.status;
+    if (status === 'playing' || status === 'plan') return true;
+    return (
+      status === 'lobby' &&
+      this.game.autoStartRemaining > 0 &&
+      Boolean(this.game.teams?.A?.ready) &&
+      Boolean(this.game.teams?.B?.ready)
+    );
+  }
+
+  _syncTickLoop() {
+    if (this._needsTick()) {
+      this._ensureTickLoop();
+      return;
+    }
+    if (this.tickTimer) {
       clearInterval(this.tickTimer);
       this.tickTimer = null;
+      this._saveState();
     }
+  }
+
+  // While idle nothing is pushed periodically, so push everything once after a change.
+  _pushIdleUpdate() {
+    if (this.tickTimer || !this.game) return;
+    this._saveState();
+    this._broadcastSnapshot(true);
+    this._sendAllPlayerStates();
+    this._sendTeacherReport();
   }
 
   _safeSend(ws, obj, silentDrop = false) {
@@ -347,6 +401,8 @@ export class MatchRoom {
       }
     } catch (err) {
       console.error('MatchRoom _onTick error:', err);
+    } finally {
+      if (this.tickTimer && !this._needsTick()) this._syncTickLoop();
     }
   }
 
@@ -484,7 +540,8 @@ export class MatchRoom {
     } catch {
       // ignore
     }
-    this._stopTickLoopIfIdle();
+    this._syncTickLoop();
+    if (!this.tickTimer) this._saveState();
   }
 
   async fetch(request) {
@@ -561,7 +618,7 @@ export class MatchRoom {
 
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair);
-      server.accept();
+      this.state.acceptWebSocket(server);
 
       const info = { role, team, name, pid };
       if (role === 'player') {
@@ -579,38 +636,63 @@ export class MatchRoom {
       } else {
         this.clients.set(server, info);
       }
+      server.serializeAttachment(info);
 
-      this._ensureTickLoop();
+      this._syncTickLoop();
+      if (!this.tickTimer) this._saveState();
 
-      // Send immediate initial state (and notify waiting rooms immediately on student join)
-      if (role === 'player') {
-        this._broadcastSnapshot();
-        this._sendTeacherReport();
-      } else {
-        this._safeSend(server, { type: 'snapshot', data: this.game.getSnapshot([]) });
-        if (role === 'teacher') {
-          this._safeSend(server, { type: 'teacher_report', data: this.game.getTeacherReport() });
+      // Send immediate initial state (and notify waiting rooms immediately on student join).
+      // Deferred until the 101 response is out: a hibernatable socket may drop frames sent
+      // before then, and idle rooms no longer re-send state every second to cover for it.
+      setTimeout(() => {
+        if (!this.game || !this.clients.has(server)) return;
+        if (role === 'player') {
+          this._broadcastSnapshot();
+          this._sendTeacherReport();
+        } else {
+          this._safeSend(server, { type: 'snapshot', data: this.game.getSnapshot([]) });
+          if (role === 'teacher') {
+            this._safeSend(server, { type: 'teacher_report', data: this.game.getTeacherReport() });
+          }
         }
-      }
-      if (role === 'player') {
-        const ps = this.game.getPlayerState(info.pid);
-        if (ps) this._safeSend(server, { type: 'player_state', data: ps });
-      }
-
-      server.addEventListener('message', (ev) => {
-        try {
-          this._handleMessage(server, info, ev.data);
-        } catch (err) {
-          console.error('MatchRoom _handleMessage error:', err);
+        if (role === 'player') {
+          const ps = this.game.getPlayerState(info.pid);
+          if (ps) this._safeSend(server, { type: 'player_state', data: ps });
         }
-      });
-      server.addEventListener('close', () => this._dropClient(server));
-      server.addEventListener('error', () => this._dropClient(server));
+      }, 0);
 
       return new Response(null, { status: 101, webSocket: client });
     }
 
     return new Response('Not Found', { status: 404 });
+  }
+
+  // ---- Hibernatable WebSocket handlers ----
+  webSocketMessage(ws, message) {
+    const info = this.clients.get(ws);
+    if (!info) return;
+    const raw = typeof message === 'string' ? message : new TextDecoder().decode(message);
+    let type = '';
+    try {
+      type = JSON.parse(raw)?.type || '';
+    } catch {
+      type = '';
+    }
+    try {
+      this._handleMessage(ws, info, raw);
+    } catch (err) {
+      console.error('MatchRoom _handleMessage error:', err);
+    }
+    this._syncTickLoop();
+    if (type !== 'ping' && type !== 'noise') this._pushIdleUpdate();
+  }
+
+  webSocketClose(ws) {
+    this._dropClient(ws);
+  }
+
+  webSocketError(ws) {
+    this._dropClient(ws);
   }
 
   _handleMessage(ws, info, raw) {
