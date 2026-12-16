@@ -56,6 +56,7 @@ async function main() {
   const proc = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--local'], {
     cwd: process.cwd(),
     stdio: ['ignore', 'pipe', 'pipe'],
+    detached: true, // own process group, so cleanup also stops wrangler's workerd children
   });
   let logs = '';
   proc.stdout.on('data', (d) => (logs += d.toString()));
@@ -213,7 +214,11 @@ async function main() {
     console.error('--- wrangler logs ---\n', logs.slice(-2000));
     process.exitCode = 1;
   } finally {
-    proc.kill('SIGKILL');
+    try {
+      process.kill(-proc.pid, 'SIGKILL');
+    } catch {
+      proc.kill('SIGKILL');
+    }
     setTimeout(() => process.exit(process.exitCode || 0), 200);
   }
 }
