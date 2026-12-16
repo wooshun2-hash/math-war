@@ -711,6 +711,7 @@ function updateHUD(snap) {
   prevSnapStatus = snap.status;
 }
 
+let wsLastMsgAt = 0;
 let wsReconnectTimer = null;
 let wsPingTimer = null;
 function connectWebSocket() {
@@ -731,18 +732,28 @@ function connectWebSocket() {
   const url = `${proto}//${location.host}/ws?code=${encodeURIComponent(roomCode)}&role=display&team=${myTeam}`;
   const curWs = new WebSocket(url);
   ws = curWs;
+  wsLastMsgAt = Date.now();
 
   curWs.addEventListener('open', () => {
     if (ws !== curWs) return;
+    wsLastMsgAt = Date.now();
     wsPingTimer = setInterval(() => {
-      if (ws === curWs && curWs.readyState === WebSocket.OPEN) {
+      if (ws !== curWs) return;
+      if (Date.now() - wsLastMsgAt > 30000) {
+        // Zombie half-open socket detected -> force clean reconnect
+        try { curWs.close(); } catch { /* ignore */ }
+        connectWebSocket();
+        return;
+      }
+      if (curWs.readyState === WebSocket.OPEN) {
         try { curWs.send(JSON.stringify({ type: 'ping' })); } catch { /* ignore */ }
       }
-    }, 20000);
+    }, 15000);
   });
 
   curWs.addEventListener('message', (ev) => {
     if (ws !== curWs) return;
+    wsLastMsgAt = Date.now();
     try {
       const msg = JSON.parse(ev.data);
       if (msg.type === 'pong') return;

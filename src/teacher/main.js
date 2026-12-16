@@ -429,40 +429,21 @@ function openRoom(data) {
   document.getElementById('open-display-a').href = urlA;
   document.getElementById('open-display-b').href = urlB;
 
-  // Configure Next-Step Action Banner
-  const ctaIntra = document.getElementById('cta-open-intra');
-  const ctaA = document.getElementById('cta-open-a');
-  const ctaB = document.getElementById('cta-open-b');
+  // Configure Hero Big-Screen Header text
   const nsTitle = document.getElementById('next-step-title');
   const nsDesc = document.getElementById('next-step-desc');
-
-  if (ctaIntra) {
-    ctaIntra.href = urlIntra;
-    ctaIntra.textContent = L('📺 교실 큰 화면 열기', '📺 Open Big Screen');
-    ctaIntra.classList.toggle('hidden', !isIntra);
-  }
-  if (ctaA) {
-    ctaA.href = urlA;
-    ctaA.textContent = L(`📺 ${nameA} 큰 화면 열기`, `📺 Open ${nameA} Screen`);
-    ctaA.classList.toggle('hidden', isIntra);
-  }
-  if (ctaB) {
-    ctaB.href = urlB;
-    ctaB.textContent = L(`📺 ${nameB} 큰 화면 열기`, `📺 Open ${nameB} Screen`);
-    ctaB.classList.toggle('hidden', isIntra);
-  }
   if (nsTitle) {
-    nsTitle.textContent = L('👉 방이 개설되었습니다! 지금 할 일', '👉 Room Ready! What to do next');
+    nsTitle.textContent = L('📺 교실 큰 화면 열기 · 링크 공유', '📺 Open Classroom Big Screen & Share Link');
   }
   if (nsDesc) {
     nsDesc.innerHTML = isIntra
       ? L(
-          '① 오른쪽 <strong>[교실 큰 화면 열기]</strong>를 눌러 TV에 띄우세요 → ② 학생들이 큰 화면의 <strong>QR코드</strong>로 팀을 선택해 입장하면 → ③ 큰 화면 또는 아래 <strong>[전투 시작]</strong>을 누르세요!',
-          '① Click <strong>[Open Big Screen]</strong> on your classroom TV → ② Students scan the <strong>QR code</strong> to join Blue/Red → ③ Click <strong>[Start Battle]</strong>!'
+          '아래 <strong>[교실 큰 화면 바로 열기]</strong>를 눌러 TV에 띄우면 학생 입장 QR과 대기실이 바로 열립니다.',
+          'Click <strong>[Open Big Screen]</strong> below on your classroom TV to show the student QR code and lobby.'
         )
       : L(
-          '① 각 반 교실 TV에서 <strong>큰 화면 링크</strong>를 열어주세요 → ② 학생들이 QR로 입장하고 양 반 선생님이 <strong>[준비완료]</strong>를 누르면 → ③ 5초 뒤 자동으로 전투가 시작됩니다!',
-          '① Open each class’s <strong>Big Screen</strong> link on the TV → ② Students scan QR & both teachers click <strong>[Ready]</strong> → ③ Battle auto-starts in 5s!'
+          '각 반 교실 TV에서 <strong>큰 화면 링크</strong>를 열어주세요. 상대 반 선생님께는 링크를 복사해 전달하시면 됩니다.',
+          'Open each class’s <strong>Big Screen</strong> link on the TV, or copy and share the link with the other teacher.'
         );
   }
 
@@ -524,10 +505,10 @@ function sendCtl(cmd, cfg, extra = {}) {
   ws.send(JSON.stringify({ type: 'ctl', cmd, cfg, ...extra }));
 }
 
-document.getElementById('ctl-start').addEventListener('click', () => sendCtl('start'));
-document.getElementById('ctl-pause').addEventListener('click', () => sendCtl('pause'));
-document.getElementById('ctl-resume').addEventListener('click', () => sendCtl('resume'));
-document.getElementById('ctl-end').addEventListener('click', () => {
+document.getElementById('ctl-start')?.addEventListener('click', () => sendCtl('start'));
+document.getElementById('ctl-pause')?.addEventListener('click', () => sendCtl('pause'));
+document.getElementById('ctl-resume')?.addEventListener('click', () => sendCtl('resume'));
+document.getElementById('ctl-end')?.addEventListener('click', () => {
   if (confirm(L('정말 경기를 종료하시겠습니까?', 'End the match now?'))) sendCtl('end');
 });
 
@@ -671,11 +652,13 @@ function renderSnap(snap) {
   }
 
   const logList = document.getElementById('log-list');
-  logList.innerHTML = (snap.logs || [])
-    .slice()
-    .reverse()
-    .map((l) => `<div class="log-item">[${formatClock(l.t)}] ${escapeHtml(l.text)}</div>`)
-    .join('');
+  if (logList) {
+    logList.innerHTML = (snap.logs || [])
+      .slice()
+      .reverse()
+      .map((l) => `<div class="log-item">[${formatClock(l.t)}] ${escapeHtml(l.text)}</div>`)
+      .join('');
+  }
 }
 
 // ---- Student Monitor & CSV Export ----

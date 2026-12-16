@@ -608,13 +608,6 @@
           </div>
         </div>
 
-        <!-- Hidden legacy CTA hooks kept for JS compatibility -->
-        <div id="next-step-banner" class="hidden">
-          <a id="cta-open-intra" class="hidden"></a>
-          <a id="cta-open-a" class="hidden"></a>
-          <a id="cta-open-b" class="hidden"></a>
-        </div>
-
         <div id="active-topics-bar" class="active-topics-bar" style="margin-top:12px;"></div>
       </section>
 
@@ -641,16 +634,6 @@
 
         <div class="dash-grid">
           <div class="col-stack">
-            <section class="card mw-panel">
-              <h2>경기 진행 지휘</h2>
-              <div class="row">
-                <button id="ctl-start" class="mw-btn mw-btn-gold">⚔️ 전투 시작</button>
-                <button id="ctl-pause" class="mw-btn" disabled>⏸️ 일시정지</button>
-                <button id="ctl-resume" class="mw-btn mw-btn-blue" disabled>▶️ 재개</button>
-                <button id="ctl-end" class="mw-btn mw-btn-red" disabled>🏁 경기 종료</button>
-              </div>
-            </section>
-
             <section class="card mw-panel">
               <h2>실시간 밸런스 & 소음 설정</h2>
               <div class="slider-row">
@@ -704,15 +687,10 @@
               </div>
             </div>
           </section>
-
-          <section class="card mw-panel" style="flex:1;">
-            <h2>실시간 전령 로그</h2>
-            <div id="log-list" class="logs"></div>
-          </section>
         </div>
       </div>
 
-      <!-- Real-time Student Monitor & CSV Export -->
+      <!-- Real-time Student Monitor & PDF Report -->
       <section class="card mw-panel monitor-card">
         <h2>
           <span>실시간 학생 현황 & 수업 결과</span>

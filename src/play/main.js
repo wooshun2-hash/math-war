@@ -333,6 +333,7 @@ function setConnBanner(disconnected) {
   connBannerEl?.classList.toggle('hidden', !disconnected);
 }
 
+let wsLastMsgAt = 0;
 let wsReconnectTimer = null;
 let wsPingTimer = null;
 function connectWs() {
@@ -354,19 +355,28 @@ function connectWs() {
   const url = `${proto}//${location.host}/ws?code=${profile.code}&role=player&team=${profile.team}&name=${encodeURIComponent(profile.name)}&pid=${encodeURIComponent(profile.pid)}`;
   const curWs = new WebSocket(url);
   ws = curWs;
+  wsLastMsgAt = Date.now();
 
   curWs.addEventListener('open', () => {
     if (ws !== curWs) return;
+    wsLastMsgAt = Date.now();
     setConnBanner(false);
     wsPingTimer = setInterval(() => {
-      if (ws === curWs && curWs.readyState === WebSocket.OPEN) {
+      if (ws !== curWs) return;
+      if (Date.now() - wsLastMsgAt > 30000) {
+        try { curWs.close(); } catch { /* ignore */ }
+        connectWs();
+        return;
+      }
+      if (curWs.readyState === WebSocket.OPEN) {
         try { curWs.send(JSON.stringify({ type: 'ping' })); } catch { /* ignore */ }
       }
-    }, 20000);
+    }, 15000);
   });
 
   curWs.addEventListener('message', (ev) => {
     if (ws !== curWs) return;
+    wsLastMsgAt = Date.now();
     let msg;
     try {
       msg = JSON.parse(ev.data);
@@ -415,6 +425,11 @@ window.addEventListener('offline', () => {
 
 window.addEventListener('online', () => {
   if (!wasKicked && profile && (!ws || ws.readyState !== WebSocket.OPEN)) {
+    connectWs();
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !wasKicked && profile && (!ws || ws.readyState !== WebSocket.OPEN || Date.now() - wsLastMsgAt > 20000)) {
     connectWs();
   }
 });
