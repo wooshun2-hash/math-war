@@ -352,6 +352,10 @@ html, body {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(243, 200, 105, 0.28);
 }
 
+.cmd-bar.intra-bar {
+  grid-template-columns: 320px 1px 1fr;
+}
+
 .cmd-bar::before {
   border-radius: 999px;
   inset: 2px;
@@ -1077,7 +1081,7 @@ html, body {
 /* Homeroom Teacher Action Dock on Big Screen */
 .teacher-dock {
   position: absolute;
-  bottom: 72px;
+  bottom: 84px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;

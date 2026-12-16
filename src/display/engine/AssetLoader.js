@@ -1,12 +1,10 @@
-// Parallel glTF, PBR texture, and HDRI asset loader with progress reporting
+// Parallel glTF and PBR texture asset loader with progress reporting
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 
 const MODEL_MANIFEST = {
   watchTower1: '/assets/models/rts/WatchTower_Lv1.gltf',
   watchTower2: '/assets/models/rts/WatchTower_Lv2.gltf',
-  watchTower3: '/assets/models/rts/WatchTower_Lv3.gltf',
   citadel0: '/assets/models/rts/Citadel_Lv0.gltf',
   citadel1: '/assets/models/rts/Citadel_Lv1.gltf',
   citadel2: '/assets/models/rts/Citadel_Lv2.gltf',
@@ -24,15 +22,12 @@ const MODEL_MANIFEST = {
   rock3: '/assets/models/rts/Rock3.gltf',
   mountain: '/assets/models/rts/Mountain.gltf',
   knight: '/assets/models/units/Knight_opt.glb',
-  barbarian: '/assets/models/units/Barbarian_opt.glb',
 };
 
 const TEXTURE_MANIFEST = {
   grassDiff: { url: '/assets/textures/grass_diffuse.jpg', srgb: true },
   grassNor: { url: '/assets/textures/grass_nor_gl.jpg', srgb: false },
-  grassRough: { url: '/assets/textures/grass_rough.jpg', srgb: false },
   dirtDiff: { url: '/assets/textures/dirt_diffuse.jpg', srgb: true },
-  dirtNor: { url: '/assets/textures/dirt_nor_gl.jpg', srgb: false },
   rockDiff: { url: '/assets/textures/rock_diffuse.jpg', srgb: true },
   rockNor: { url: '/assets/textures/rock_nor_gl.jpg', srgb: false },
   snowDiff: { url: '/assets/textures/snow_diffuse.jpg', srgb: true },
@@ -43,9 +38,8 @@ const TEXTURE_MANIFEST = {
 export async function loadAllAssets(renderer, onProgress = () => {}) {
   const gltfLoader = new GLTFLoader();
   const texLoader = new THREE.TextureLoader();
-  const rgbeLoader = new RGBELoader();
 
-  const totalItems = Object.keys(MODEL_MANIFEST).length + Object.keys(TEXTURE_MANIFEST).length + 1;
+  const totalItems = Object.keys(MODEL_MANIFEST).length + Object.keys(TEXTURE_MANIFEST).length;
   let loaded = 0;
 
   const bump = (label) => {
@@ -55,18 +49,17 @@ export async function loadAllAssets(renderer, onProgress = () => {}) {
 
   const models = {};
   const textures = {};
-  let envMap = null;
+  const envMap = null;
 
   const modelTasks = Object.entries(MODEL_MANIFEST).map(async ([key, url]) => {
     const gltf = await gltfLoader.loadAsync(url);
     gltf.scene.traverse((obj) => {
       if (obj.isMesh) {
-        obj.castShadow = true;
-        obj.receiveShadow = true;
+        obj.castShadow = false;
+        obj.receiveShadow = false;
         if (obj.material) {
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           for (const m of mats) {
-            // Unify stylized medieval PBR roughness/tone across packs
             if (m.roughness !== undefined) m.roughness = Math.max(0.42, Math.min(0.88, m.roughness));
             if (m.metalness !== undefined) m.metalness = Math.min(0.45, m.metalness);
           }
@@ -81,26 +74,12 @@ export async function loadAllAssets(renderer, onProgress = () => {}) {
     const tex = await texLoader.loadAsync(cfg.url);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     if (cfg.srgb) tex.colorSpace = THREE.SRGBColorSpace;
     textures[key] = tex;
-    bump(`PBR 텍스처 로딩 (${key})`);
+    bump(`지형 텍스처 로딩 (${key})`);
   });
 
-  const hdrTask = (async () => {
-    try {
-      const hdr = await rgbeLoader.loadAsync('/assets/textures/sky_1k.hdr');
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      pmrem.compileEquirectangularShader();
-      envMap = pmrem.fromEquirectangular(hdr).texture;
-      hdr.dispose();
-      pmrem.dispose();
-    } catch (e) {
-      console.warn('HDRI fallback:', e);
-    }
-    bump('하늘 환경맵 생성');
-  })();
-
-  await Promise.all([...modelTasks, ...texTasks, hdrTask]);
+  await Promise.all([...modelTasks, ...texTasks]);
   return { models, textures, envMap };
 }

@@ -230,6 +230,9 @@ function updateLobbyUI(snap) {
 
   if (snap.status !== 'lobby') {
     lobbyOverlay.classList.add('hidden');
+    if (battleScene && !battleScene.ready) {
+      gateOverlay.classList.remove('hidden');
+    }
     return;
   }
 
@@ -466,6 +469,7 @@ function updateHUD(snap) {
   const hideNoise = snap.mode === 'intra';
   if (noiseSeg) noiseSeg.style.display = hideNoise ? 'none' : '';
   if (firstSep && firstSep.classList.contains('cmd-sep')) firstSep.style.display = hideNoise ? 'none' : '';
+  document.querySelector('.cmd-bar')?.classList.toggle('intra-bar', hideNoise);
 
   const myTm = snap.teams[myTeam];
   const thresh = snap.cfg?.noiseThreshold ?? 45;
@@ -1137,6 +1141,12 @@ if (simMode) {
       lobbyLoadPill.textContent = L('✅ 3D 전장 준비됨', '✅ 3D Ready');
       lobbyLoadPill.classList.add('loaded');
     }
+    if (roomCode && !demoMode) {
+      gateOverlay.classList.add('hidden');
+    }
+    if (latestSnap) {
+      battleScene.applySnapshot(latestSnap);
+    }
 
     // Expose debug/verification hook for Playwright automated visual tests
     window.__BATTLE_DEBUG__ = {
@@ -1201,9 +1211,8 @@ if (simMode) {
       if (!battleScene) return;
       syncQualitySwitch();
       if (qualityFps) {
-        const cap = battleScene.quality === 'low' ? 30 : 60;
         const rawFps = Math.round(1000 / Math.max(1, battleScene.avgFrameMs));
-        qualityFps.textContent = `${Math.min(cap, rawFps)} FPS`;
+        qualityFps.textContent = `${Math.min(60, rawFps)} FPS`;
       }
     }, 800);
   } catch (err) {
