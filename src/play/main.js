@@ -20,12 +20,11 @@ function applyPlayStaticI18n() {
   setText('#field-code label', 'Room Code (6 digits)');
   const codeIn = document.getElementById('in-code');
   if (codeIn) codeIn.placeholder = 'e.g. 123456';
+  setText('#code-lookup-hint', 'Team buttons will appear once you enter a valid 6-digit code.');
   const teamLbl = document.querySelector('#field-team label');
   if (teamLbl) {
-    teamLbl.innerHTML = 'Choose Your Team <span id="team-lookup-status" style="color:var(--text-muted);font-weight:500;">(Auto-fills after 6-digit code)</span>';
+    teamLbl.innerHTML = 'Choose Your Team <span id="team-lookup-status" style="color:var(--gold-bright);font-weight:700;"></span>';
   }
-  setText('#pick-a', '🔵 Blue Team');
-  setText('#pick-b', '🔴 Red Team');
   const nameLbl = document.querySelectorAll('#join-view .field label')[2];
   if (nameLbl) nameLbl.textContent = 'Your Name';
   const nameIn = document.getElementById('in-name');
@@ -96,7 +95,8 @@ const inName = document.getElementById('in-name');
 const joinErr = document.getElementById('join-err');
 const toastEl = document.getElementById('toast');
 
-let selectedTeam = 'A';
+let selectedTeam = null;
+let verifiedRoomData = null;
 let selectedLane = 'mid';
 let inputStr = '';
 let currentAnswerType = 'number'; // 'number' | 'fraction'
@@ -206,36 +206,69 @@ let lastLookedUpCode = '';
 function lookupRoomTeamNames(rawCode) {
   const code = String(rawCode || '').trim();
   const statusEl = document.getElementById('team-lookup-status');
+  const hintEl = document.getElementById('code-lookup-hint');
   if (!/^\d{6}$/.test(code)) {
     lastLookedUpCode = '';
+    verifiedRoomData = null;
     if (!isClassLocked) {
-      document.getElementById('pick-a').textContent = L('🔵 블루팀', '🔵 Blue Team');
-      document.getElementById('pick-b').textContent = L('🔴 레드팀', '🔴 Red Team');
+      fieldTeamEl?.classList.add('hidden');
+      selectTeam(null);
     }
-    if (statusEl) statusEl.textContent = L('(방 코드 6자리 입력 시 자동 표시)', '(Auto-fills after 6-digit code)');
+    if (statusEl) statusEl.textContent = '';
+    if (hintEl) {
+      hintEl.style.color = 'var(--text-muted)';
+      hintEl.textContent = L('방 코드 6자리를 입력하면 팀 선택 버튼이 나타납니다.', 'Team buttons will appear once you enter a valid 6-digit code.');
+    }
     return;
   }
   if (code === lastLookedUpCode) return;
   lastLookedUpCode = code;
-  if (statusEl) statusEl.textContent = L('(방 정보 확인 중...)', '(Checking room...)');
+  verifiedRoomData = null;
+  if (!isClassLocked) {
+    fieldTeamEl?.classList.add('hidden');
+    selectTeam(null);
+  }
+  if (hintEl) {
+    hintEl.style.color = 'var(--gold-accent)';
+    hintEl.textContent = L('방 정보 확인 중...', 'Checking room...');
+  }
   fetch(`/api/room?code=${encodeURIComponent(code)}`)
     .then((r) => (r.ok ? r.json() : null))
     .then((data) => {
       if (inCode.value.trim() !== code && urlCode !== code) return;
       if (data && data.exists) {
+        verifiedRoomData = data;
         document.getElementById('pick-a').textContent = `🔵 ${data.teamA}`;
         document.getElementById('pick-b').textContent = `🔴 ${data.teamB}`;
         if (statusEl) statusEl.textContent = `(${data.teamA} vs ${data.teamB})`;
+        if (hintEl) {
+          hintEl.style.color = '#6ee7b7';
+          hintEl.textContent = L(`✅ 방 확인 완료! 아래에서 소속 팀을 선택하세요.`, `✅ Room found! Pick your team below.`);
+        }
         if (isClassLocked) {
           applyLockedBanner(urlTeam === 'A' ? data.teamA : data.teamB);
+        } else {
+          fieldTeamEl?.classList.remove('hidden');
         }
       } else {
-        document.getElementById('pick-a').textContent = L('🔵 블루팀', '🔵 Blue Team');
-        document.getElementById('pick-b').textContent = L('🔴 레드팀', '🔴 Red Team');
-        if (statusEl) statusEl.textContent = L('(방을 찾을 수 없음)', '(Room not found)');
+        verifiedRoomData = null;
+        if (!isClassLocked) {
+          fieldTeamEl?.classList.add('hidden');
+          selectTeam(null);
+        }
+        if (statusEl) statusEl.textContent = '';
+        if (hintEl) {
+          hintEl.style.color = '#ff8080';
+          hintEl.textContent = L('존재하지 않는 방 코드입니다. 숫자를 다시 확인하세요.', 'Room code not found. Please check the 6-digit code.');
+        }
       }
     })
-    .catch(() => {});
+    .catch(() => {
+      if (hintEl) {
+        hintEl.style.color = '#ff8080';
+        hintEl.textContent = L('방 확인 중 오류가 발생했습니다.', 'Error checking room.');
+      }
+    });
 }
 
 inCode?.addEventListener('input', () => {
@@ -251,8 +284,6 @@ try {
 
   if (urlTeam === 'A' || urlTeam === 'B') {
     selectTeam(urlTeam);
-  } else if (saved.team === 'B') {
-    selectTeam('B');
   }
 
   if (isClassLocked) {
@@ -294,6 +325,15 @@ document.getElementById('btn-join').addEventListener('click', async () => {
   const name = inName.value.trim();
   if (!/^\d{6}$/.test(code)) {
     joinErr.textContent = L('6자리 숫자 방 코드를 입력하세요.', 'Enter a 6-digit room code.');
+    return;
+  }
+  if (!isClassLocked && (!verifiedRoomData || lastLookedUpCode !== code)) {
+    lookupRoomTeamNames(code);
+    joinErr.textContent = L('방 코드를 확인한 뒤 소속 팀을 선택하세요.', 'Please wait for room check and select your team.');
+    return;
+  }
+  if (!selectedTeam) {
+    joinErr.textContent = L('소속 반/팀을 선택하세요.', 'Please select your team.');
     return;
   }
   if (!name) {

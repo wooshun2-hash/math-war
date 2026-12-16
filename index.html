@@ -58,6 +58,26 @@
       border: 1px solid rgba(200, 155, 60, 0.38); background: rgba(10, 14, 22, 0.72);
     }
     .util-link:hover { border-color: var(--gold-accent); color: #fff; }
+    .sim-footer {
+      margin-top: 22px;
+      text-align: center;
+    }
+    .sim-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-decoration: none;
+      padding: 6px 14px;
+      border-radius: 999px;
+      transition: color 0.15s, background 0.15s;
+    }
+    .sim-link:hover {
+      color: var(--gold-bright);
+      background: rgba(200, 155, 60, 0.1);
+    }
   </style>
 </head>
 <body>
@@ -82,10 +102,13 @@
         <span id="btn-teacher-t">교사 방 만들기</span>
         <small id="btn-teacher-s">방 생성 · 경기 지휘 · 설정</small>
       </a>
-      <a id="btn-sim" class="mw-btn nav-btn" href="/display.html?sim=1">
-        <span id="btn-sim-t">🤖 AI 시뮬레이션</span>
-        <small id="btn-sim-s">실시간 3D 봇 대결 보기</small>
+      <a id="btn-student" class="mw-btn nav-btn" href="/play.html">
+        <span id="btn-student-t">학생 접속</span>
+        <small id="btn-student-s">방 코드 입력 · 문제 풀이 참전</small>
       </a>
+    </div>
+    <div class="sim-footer">
+      <a id="btn-sim" class="sim-link" href="/display.html?sim=1">🤖 AI 시뮬레이션 (실시간 3D 봇 대결 보기)</a>
     </div>
   </main>
   <script type="module">
@@ -103,9 +126,11 @@
       document.getElementById('btn-teacher').href = '/en/teacher.html';
       document.getElementById('btn-teacher-t').textContent = 'Create Room';
       document.getElementById('btn-teacher-s').textContent = 'Create Room · Control · Settings';
+      document.getElementById('btn-student').href = '/en/play.html';
+      document.getElementById('btn-student-t').textContent = 'Student Join';
+      document.getElementById('btn-student-s').textContent = 'Enter Room Code · Join Battle';
       document.getElementById('btn-sim').href = '/en/display.html?sim=1';
-      document.getElementById('btn-sim-t').textContent = '🤖 AI Simulation';
-      document.getElementById('btn-sim-s').textContent = 'Watch Live 3D Bot Battle';
+      document.getElementById('btn-sim').textContent = '🤖 AI Simulation (Watch Live 3D Bot Battle)';
     }
   </script>
 </body>
