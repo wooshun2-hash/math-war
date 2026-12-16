@@ -90,19 +90,38 @@ export default {
 
     // Serve static assets built by Vite (including /en/ bilingual routes)
     if (env.ASSETS) {
+      const fetchHtmlAsset = async (assetPath) => {
+        // Cloudflare Assets redirects /index.html -> / and /foo.html -> /foo (307);
+        // follow internal 3xx once so /en/* always returns 200 OK without stripping /en.
+        let resp = await env.ASSETS.fetch(new Request(new URL(assetPath, url), { method: 'GET', headers: request.headers }));
+        if (resp.status >= 300 && resp.status < 400) {
+          const loc = resp.headers.get('location');
+          if (loc) {
+            resp = await env.ASSETS.fetch(new Request(new URL(loc, url), { method: 'GET', headers: request.headers }));
+          }
+        }
+        return resp;
+      };
+
       if (pathname === '/en' || pathname === '/en/' || pathname === '/en/index.html') {
-        const resp = await env.ASSETS.fetch(new Request(new URL('/index.html', url), request));
+        const resp = await fetchHtmlAsset('/');
         const html = (await resp.text()).replace('<html lang="ko">', '<html lang="en">');
-        return new Response(html, { status: resp.status, headers: resp.headers });
+        const headers = new Headers(resp.headers);
+        headers.delete('content-length');
+        headers.delete('etag');
+        return new Response(html, { status: resp.status, headers });
       }
-      if (/^\/en\/(teacher|play|display)\.html$/.test(pathname)) {
-        const target = pathname.replace(/^\/en/, '');
-        const resp = await env.ASSETS.fetch(new Request(new URL(target, url), request));
+      const enPageMatch = pathname.match(/^\/en\/(teacher|play|display)(?:\.html)?$/);
+      if (enPageMatch) {
+        const resp = await fetchHtmlAsset(`/${enPageMatch[1]}`);
         const html = (await resp.text()).replace('<html lang="ko">', '<html lang="en">');
-        return new Response(html, { status: resp.status, headers: resp.headers });
+        const headers = new Headers(resp.headers);
+        headers.delete('content-length');
+        headers.delete('etag');
+        return new Response(html, { status: resp.status, headers });
       }
       if (pathname === '/') {
-        return env.ASSETS.fetch(new Request(new URL('/index.html', url), request));
+        return env.ASSETS.fetch(request);
       }
       return env.ASSETS.fetch(request);
     }
@@ -281,12 +300,12 @@ export class MatchRoom {
     }
   }
 
-  _safeSend(ws, obj) {
+  _safeSend(ws, obj, silentDrop = false) {
     try {
       ws.send(typeof obj === 'string' ? obj : JSON.stringify(obj));
       return true;
     } catch {
-      this._dropClient(ws);
+      this._dropClient(ws, silentDrop);
       return false;
     }
   }
@@ -337,6 +356,7 @@ export class MatchRoom {
     const shouldSendPlayers = includePlayers || events.length > 0 || this.game.status !== 'playing';
     let fullPayload = null;
     let playerPayload = null;
+    const dead = [];
     for (const [ws, info] of this.clients) {
       if (info.role === 'player') {
         if (!shouldSendPlayers) continue;
@@ -349,7 +369,7 @@ export class MatchRoom {
         try {
           ws.send(playerPayload);
         } catch {
-          this._dropClient(ws);
+          dead.push(ws);
         }
       } else {
         if (!fullPayload) {
@@ -361,14 +381,18 @@ export class MatchRoom {
         try {
           ws.send(fullPayload);
         } catch {
-          this._dropClient(ws);
+          dead.push(ws);
         }
       }
+    }
+    for (const ws of dead) {
+      this._dropClient(ws, true);
     }
   }
 
   _sendAllPlayerStates() {
     if (!this.game) return;
+    const dead = [];
     for (const [ws, info] of this.clients) {
       if (info.role === 'player' && info.pid) {
         const pState = this.game.getPlayerState(info.pid);
@@ -376,16 +400,20 @@ export class MatchRoom {
           try {
             ws.send(JSON.stringify({ type: 'player_state', data: pState }));
           } catch {
-            this._dropClient(ws);
+            dead.push(ws);
           }
         }
       }
+    }
+    for (const ws of dead) {
+      this._dropClient(ws, true);
     }
   }
 
   _sendTeacherReport() {
     if (!this.game) return;
     let payload = null;
+    const dead = [];
     for (const [ws, info] of this.clients) {
       if (info.role === 'teacher') {
         if (!payload) {
@@ -397,9 +425,12 @@ export class MatchRoom {
         try {
           ws.send(payload);
         } catch {
-          this._dropClient(ws);
+          dead.push(ws);
         }
       }
+    }
+    for (const ws of dead) {
+      this._dropClient(ws, true);
     }
   }
 
@@ -427,7 +458,7 @@ export class MatchRoom {
     return true;
   }
 
-  _dropClient(ws) {
+  _dropClient(ws, silent = false) {
     const info = this.clients.get(ws);
     if (!info) return;
     this.clients.delete(ws);
@@ -442,8 +473,10 @@ export class MatchRoom {
       }
       if (!stillHere) {
         this.game.leavePlayer(info.pid);
-        this._broadcastSnapshot();
-        this._sendTeacherReport();
+        if (!silent) {
+          this._broadcastSnapshot();
+          this._sendTeacherReport();
+        }
       }
     }
     try {
@@ -531,12 +564,20 @@ export class MatchRoom {
       server.accept();
 
       const info = { role, team, name, pid };
-      this.clients.set(server, info);
-
       if (role === 'player') {
         const effectivePid = pid || `p_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
         info.pid = effectivePid;
+        // Proactively close any stale half-open socket for the same student pid
+        for (const [oldWs, oldInfo] of [...this.clients.entries()]) {
+          if (oldInfo.role === 'player' && oldInfo.pid === effectivePid) {
+            this.clients.delete(oldWs);
+            try { oldWs.close(4000, 'replaced'); } catch { /* ignore */ }
+          }
+        }
+        this.clients.set(server, info);
         this.game.joinPlayer(effectivePid, team, name);
+      } else {
+        this.clients.set(server, info);
       }
 
       this._ensureTickLoop();
@@ -635,27 +676,32 @@ export class MatchRoom {
       } else if (msg.type === 'toggle_pause') {
         if (this.game.status === 'playing') {
           this.game.pause();
-          this._broadcastSnapshot();
+          this._saveState();
+          this._broadcastSnapshot(true);
         } else if (this.game.status === 'paused') {
           this.game.resume();
-          this._broadcastSnapshot();
+          this._saveState();
+          this._broadcastSnapshot(true);
         }
       } else if (msg.type === 'timeout') {
         const res = this.game.requestTimeout(info.team);
         if (!res.ok) {
           this._safeSend(ws, { type: 'action_denied', action: 'timeout', reason: res.reason });
         } else {
-          this._broadcastSnapshot();
+          this._saveState();
+          this._broadcastSnapshot(true);
         }
       } else if (msg.type === 'end_timeout') {
         if (this.game.status === 'plan' && (!this.game.planCallerTeam || this.game.planCallerTeam === info.team)) {
           this.game.endTimeout();
-          this._broadcastSnapshot();
+          this._saveState();
+          this._broadcastSnapshot(true);
         }
       } else if (msg.type === 'start_intra') {
         if (this.game.cfg.mode === 'intra' && this.game.status === 'lobby') {
           this.game.start();
-          this._broadcastSnapshot();
+          this._saveState();
+          this._broadcastSnapshot(true);
           this._sendAllPlayerStates();
           this._sendTeacherReport();
         }
@@ -728,7 +774,8 @@ export class MatchRoom {
             }
             break;
         }
-        this._broadcastSnapshot();
+        this._saveState();
+        this._broadcastSnapshot(true);
         this._sendTeacherReport();
       }
     }
