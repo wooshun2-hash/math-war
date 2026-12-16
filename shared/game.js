@@ -688,12 +688,12 @@ export class Game {
     }
     p.cooldownUntil = Math.max(p.cooldownUntil, this.elapsed + 1.5);
     const tm = this.teams[p.team];
-    tm.baseHp = Math.max(0, tm.baseHp - 2);
+    tm.baseHp = Math.max(0, tm.baseHp - 10);
     if (tm.baseHp <= 0) {
       this._finish('base_destroyed');
     }
     this._issueProblem(p, p.tier);
-    return { ok: true, hpPenalty: 2, state: this.getPlayerState(pid) };
+    return { ok: true, hpPenalty: 10, state: this.getPlayerState(pid) };
   }
 
   buyPotion(pid) {
