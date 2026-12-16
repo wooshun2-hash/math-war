@@ -857,6 +857,18 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
         .map((p, idx) => {
           const accCls = p.accuracy === null ? '' : p.accuracy >= 80 ? 'badge-good' : p.accuracy >= 50 ? 'badge-mid' : 'badge-low';
           const teamCls = p.team === 'B' ? 'team-b' : 'team-a';
+          const weakList = p.weakTopics || [];
+          const weakHtml =
+            weakList.length > 0
+              ? weakList
+                  .map((wt) => {
+                    const shortName = (TOPIC_LABEL_MAP[wt.tid] || wt.tid).replace(/^\d-\d\s*\d*\.\s*/, '');
+                    return `<span class="weak-pill">${escapeHtml(shortName)} (${wt.acc}%)</span>`;
+                  })
+                  .join(' ')
+              : (p.solved || 0) > 0
+              ? `<span class="ok-pill">${L('전 단원 우수', 'All Strong')}</span>`
+              : `<span style="color:#94a3b8;">-</span>`;
           return `
             <tr>
               <td class="num">${idx + 1}</td>
@@ -868,7 +880,7 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
               <td class="num"><span class="acc-badge ${accCls}">${p.accuracy === null ? '-' : `${p.accuracy}%`}</span></td>
               <td class="num">${p.maxStreak}</td>
               <td class="num">${p.soldiersSpawned}</td>
-              <td class="num">${p.atkLevel}/${p.spdLevel}/${p.defLevel}</td>
+              <td class="weak-cell">${weakHtml}</td>
             </tr>`;
         })
         .join('')
@@ -939,10 +951,10 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
     .t-card.a .tc-title { color: #1d4ed8; }
     .t-card.b .tc-title { color: #b91c1c; }
     .tc-lv { font-size: 12px; font-weight: 800; background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 999px; }
-    .tc-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
-    .metric { background: #fff; border: 1px solid #e2e8f0; border-radius: 7px; padding: 6px 8px; text-align: center; }
+    .tc-metrics { display: grid; grid-template-columns: 0.85fr 0.85fr 1.3fr; gap: 8px; margin-bottom: 10px; }
+    .metric { background: #fff; border: 1px solid #e2e8f0; border-radius: 7px; padding: 6px 6px; text-align: center; }
     .metric span { display: block; font-size: 10.5px; color: #64748b; font-weight: 600; }
-    .metric strong { font-size: 15px; color: #0f172a; font-weight: 900; }
+    .metric strong { font-size: 13.5px; color: #0f172a; font-weight: 900; white-space: nowrap; }
     .mvp-box { border-top: 1px dashed #cbd5e1; padding-top: 8px; }
     .mvp-label { font-size: 11px; font-weight: 800; color: #475569; margin-bottom: 5px; }
     .mvp-row { display: flex; align-items: center; gap: 6px; font-size: 12.5px; margin-bottom: 3px; }
@@ -962,14 +974,27 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
     .tc-name { font-size: 12px; font-weight: 700; color: #1e293b; }
     .tc-stat { font-size: 11.5px; color: #475569; margin-top: 2px; }
     .empty-note { font-size: 12.5px; color: #94a3b8; padding: 8px 0; }
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; }
     thead th {
       background: #1e293b; color: #f8fafc; font-weight: 700;
-      padding: 8px 6px; text-align: left; font-size: 11.5px;
+      padding: 8px 6px; text-align: left; font-size: 11px; white-space: nowrap;
     }
-    thead th.num, tbody td.num { text-align: center; }
-    tbody td { padding: 7px 6px; border-bottom: 1px solid #e2e8f0; }
+    thead th.num, tbody td.num { text-align: center; white-space: nowrap; }
+    tbody td { padding: 7px 6px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
     tbody tr:nth-child(even) { background: #f8fafc; }
+    .weak-cell { line-height: 1.5; }
+    .weak-pill {
+      display: inline-block; padding: 2px 7px; border-radius: 6px; margin: 1px 2px 1px 0;
+      background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c;
+      font-size: 10.5px; font-weight: 700; white-space: nowrap;
+    }
+    .ok-pill {
+      display: inline-block; padding: 2px 7px; border-radius: 6px;
+      background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d;
+      font-size: 10.5px; font-weight: 700; white-space: nowrap;
+    }
     .team-pill {
       display: inline-block; padding: 2px 8px; border-radius: 999px;
       font-size: 11px; font-weight: 800;
@@ -1062,7 +1087,7 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
           <th class="num">${L('정답률', 'Acc.')}</th>
           <th class="num">${L('최대연승', 'Streak')}</th>
           <th class="num">${L('출격병력', 'Troops')}</th>
-          <th class="num">${L('강화(공/속/방)', 'Upgrades')}</th>
+          <th>${L('부족한 단원 (보충 필요)', 'Needs Practice')}</th>
         </tr>
       </thead>
       <tbody>${rowsHtml}</tbody>

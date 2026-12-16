@@ -1511,6 +1511,18 @@ export class Game {
       .map((p) => {
         const attempts = (p.solved || 0) + (p.wrong || 0);
         const accuracy = attempts > 0 ? Math.round((p.solved / attempts) * 100) : null;
+        const weakTopics = Object.entries(p.topicStats || {})
+          .map(([tid, st]) => {
+            const c = st.correct || 0;
+            const w = st.wrong || 0;
+            const g = st.giveup || 0;
+            const tot = c + w + g;
+            const acc = tot > 0 ? Math.round((c / tot) * 100) : 100;
+            return { tid, correct: c, wrong: w, giveup: g, acc };
+          })
+          .filter((x) => (x.wrong + x.giveup) > 0 && x.acc < 80)
+          .sort((a, b) => a.acc - b.acc || (b.wrong + b.giveup) - (a.wrong + a.giveup))
+          .slice(0, 2);
         return {
           pid: p.pid,
           team: p.team,
@@ -1529,6 +1541,7 @@ export class Game {
           atkLevel: p.atkLevel || 0,
           spdLevel: p.spdLevel || 0,
           defLevel: p.defLevel || 0,
+          weakTopics,
         };
       });
 
