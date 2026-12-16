@@ -925,12 +925,12 @@ export class Game {
           'objective',
           isBaron
             ? this._t(
-                '👑 [바론 내셔 출현!] 60초 동안 더 많은 점수를 얻은 반에게 바론 버프 + 정예 기사 2기!',
-                '👑 [Baron Nashor!] Score higher in 60s for Baron Buff + 2 Elite Knights!'
+                '👑 [바론 내셔 출현!] 60초 동안 더 많은 점수를 얻은 반에게 상대 전 병력 소멸 + 바론 버프 + 정예 기사 2기!',
+                '👑 [Baron Nashor!] Score higher in 60s to WIPE all enemy troops + Baron Buff + 2 Elite Knights!'
               )
             : this._t(
-                '🐉 [화염 드래곤 출현!] 60초 동안 더 많은 점수를 얻은 반에게 상대 전 병력 소멸 + 광폭화 + 정예 기사!',
-                '🐉 [Infernal Dragon!] Score higher in 60s to WIPE all enemy troops + Fury Buff + Elite Knight!'
+                '🐉 [화염 드래곤 출현!] 60초 동안 더 많은 점수를 얻은 반에게 상대 병력 절반 소멸 + 광폭화 + 정예 기사!',
+                '🐉 [Infernal Dragon!] Score higher in 60s to HALVE all enemy troops + Fury Buff + Elite Knight!'
               )
         );
         this._pushEvent('obj_start', {
@@ -959,19 +959,42 @@ export class Game {
         tm.buffAtkMult = isBaron ? 1.60 : 1.45;
         tm.buffSpdMult = isBaron ? 1.25 : 1.0;
 
-        // Infernal Dragon Slain: Flame Purge wipes all enemy frontline & marching troops across all 3 lanes!
+        // Baron Slain: wipes 100% of enemy troops across all 3 lanes; Dragon Slain: wipes 50% of enemy troops!
         let wipedCount = 0;
-        if (!isBaron) {
-          const loser = winner === 'A' ? 'B' : 'A';
-          for (const id of LANE_IDS) {
-            const ln = this.lanes[id];
-            const lp = ln.pool[loser];
+        const loser = winner === 'A' ? 'B' : 'A';
+        for (const id of LANE_IDS) {
+          const ln = this.lanes[id];
+          const lp = ln.pool[loser];
+          if (isBaron) {
             wipedCount += Math.round((lp.n || 0) + (lp.e || 0));
             ln.pool[loser] = { n: 0, w: 0, a: 0, c: 0, e: 0, atkMult: 1, spdMult: 1, defMult: 1 };
             const kept = [];
             for (const m of ln.marching) {
               if (m.team === loser) {
                 wipedCount += Math.round((m.n || 0) + (m.e || 0));
+              } else {
+                kept.push(m);
+              }
+            }
+            ln.marching = kept;
+          } else {
+            const beforePool = (lp.n || 0) + (lp.e || 0);
+            lp.w = (lp.w || 0) * 0.5;
+            lp.a = (lp.a || 0) * 0.5;
+            lp.c = (lp.c || 0) * 0.5;
+            lp.n = lp.w + lp.a + lp.c;
+            lp.e = (lp.e || 0) * 0.5;
+            wipedCount += Math.round(beforePool - (lp.n + lp.e));
+            const kept = [];
+            let loserIdx = 0;
+            for (const m of ln.marching) {
+              if (m.team === loser) {
+                if (loserIdx % 2 === 0) {
+                  wipedCount += Math.round((m.n || 0) + (m.e || 0));
+                } else {
+                  kept.push(m);
+                }
+                loserIdx++;
               } else {
                 kept.push(m);
               }
@@ -993,12 +1016,12 @@ export class Game {
           'objective',
           isBaron
             ? this._t(
-                `👑 ${wName} 바론 내셔 처치! (${obj.scoreA}:${obj.scoreB}) 공 1.6배 · 이속 1.25배 + 거대 정예 기사 2기 출격!`,
-                `👑 ${wName} slayed Baron Nashor! (${obj.scoreA}:${obj.scoreB}) 1.6x ATK · 1.25x SPD + 2 Elite Knights!`
+                `👑 ${wName} 바론 내셔 처치! (${obj.scoreA}:${obj.scoreB}) 상대 전 병력 ${wipedCount}명 전멸 + 공 1.6배 · 이속 1.25배 + 정예 기사 2기!`,
+                `👑 ${wName} slayed Baron Nashor! (${obj.scoreA}:${obj.scoreB}) WIPED ${wipedCount} enemy troops + 1.6x ATK · 1.25x SPD + 2 Elites!`
               )
             : this._t(
-                `🔥 ${wName} 화염 드래곤 처치! (${obj.scoreA}:${obj.scoreB}) 상대 전 병력 ${wipedCount}명 화염 소멸 + 40초 광폭화 + 정예 기사!`,
-                `🔥 ${wName} slayed Infernal Dragon! (${obj.scoreA}:${obj.scoreB}) Wiped ${wipedCount} enemy troops + 40s Fury + Elite Knight!`
+                `🔥 ${wName} 화염 드래곤 처치! (${obj.scoreA}:${obj.scoreB}) 상대 병력 절반(${wipedCount}명) 화염 소멸 + 40초 광폭화 + 정예 기사!`,
+                `🔥 ${wName} slayed Infernal Dragon! (${obj.scoreA}:${obj.scoreB}) Halved enemy army (-${wipedCount}) + 40s Fury + Elite Knight!`
               ),
           winner
         );

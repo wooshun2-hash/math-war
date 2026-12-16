@@ -430,12 +430,12 @@ function updateHUD(snap) {
         document.getElementById('obj-bar-b').style.width = `${100 - pctA}%`;
         document.getElementById('obj-live-sub').textContent = isBaron
           ? L(
-              '정답 점수 (하1 · 중2 · 상3) · 승리 시 45초 공1.6배 + 정예 기사 2기!',
-              'Points: Easy 1 · Med 2 · Hard 3 · Winner gets 45s 1.6x ATK + 2 Elites!'
+              '정답 점수 (하1 · 중2 · 상3) · 승리 시 상대 전 병력 소멸 + 공1.6배 + 정예 기사 2기!',
+              'Points: Easy 1 · Med 2 · Hard 3 · Winner WIPES all enemy troops + 1.6x ATK + 2 Elites!'
             )
           : L(
-              '정답 점수 (하1 · 중2 · 상3) · 승리 시 상대 전 병력 소멸 + 광폭화 + 정예 기사!',
-              'Points: Easy 1 · Med 2 · Hard 3 · Winner WIPES all enemy troops + Fury + Giant Elite!'
+              '정답 점수 (하1 · 중2 · 상3) · 승리 시 상대 병력 절반 소멸 + 광폭화 + 정예 기사!',
+              'Points: Easy 1 · Med 2 · Hard 3 · Winner HALVES enemy troops + Fury + Giant Elite!'
             );
       } else if (obj.nextSpawnIn > 0 && snap.stageRemaining > 90) {
         objLiveCard.classList.add('hidden');
@@ -587,8 +587,8 @@ function updateHUD(snap) {
         eyebrow: isBaron ? 'BARON NASHOR APPEARED' : 'INFERNAL DRAGON APPEARED',
         title: L(`${ev.label} 출현! 60초 쟁탈전 시작!`, `${ev.label} Appeared! 60s Contest!`),
         sub: isBaron
-          ? L('더 많은 점수를 얻은 반에게 공 1.6배 + 거대 정예 기사 2기!', 'Higher score wins 1.6x ATK + 2 Giant Elite Knights!')
-          : L('더 많은 점수를 얻은 반에게 상대 전 병력 소멸 + 광폭화 + 거대 정예 기사!', 'Higher score WIPES all enemy troops + Fury + Giant Elite Knight!'),
+          ? L('더 많은 점수를 얻은 반에게 상대 전 병력 소멸 + 공 1.6배 + 정예 기사 2기!', 'Higher score WIPES all enemy troops + 1.6x ATK + 2 Giant Elites!')
+          : L('더 많은 점수를 얻은 반에게 상대 병력 절반 소멸 + 광폭화 + 거대 정예 기사!', 'Higher score HALVES enemy troops + Fury + Giant Elite Knight!'),
         theme: isBaron ? 'baron' : 'dragon',
         duration: 4200,
       });
@@ -602,10 +602,13 @@ function updateHUD(snap) {
         eyebrow: isBaron ? 'BARON SLAIN' : 'DRAGON SLAIN',
         title: L(`${wName}, ${ev.label} 처치! (${ev.scoreA} : ${ev.scoreB})`, `${wName} Slayed ${ev.label}! (${ev.scoreA} : ${ev.scoreB})`),
         sub: isBaron
-          ? L('45초 바론 버프(공1.6x · 이속1.25x) + 거대 정예 기사 2기 출격!', '45s Baron Buff (1.6x ATK · 1.25x SPD) + 2 Giant Elites!')
+          ? L(
+              `상대 전 병력 ${ev.wiped ?? 0}명 전멸! + 45초 바론 버프(공1.6x·속1.25x) + 정예 기사 2기!`,
+              `WIPED ${ev.wiped ?? 0} enemy troops! + 45s Baron Buff (1.6x ATK · 1.25x SPD) + 2 Elites!`
+            )
           : L(
-              `상대 전 병력 ${ev.wiped ?? 0}명 화염 소멸! + 40초 광폭화 + 거대 정예 기사 출격!`,
-              `WIPED ${ev.wiped ?? 0} enemy troops in flames! + 40s Fury + Giant Elite Knight!`
+              `상대 병력 절반(${ev.wiped ?? 0}명) 화염 소멸! + 40초 광폭화 + 거대 정예 기사 출격!`,
+              `HALVED enemy troops (-${ev.wiped ?? 0})! + 40s Fury + Giant Elite Knight!`
             ),
         theme: isBaron ? 'baron' : 'dragon',
         duration: 4400,

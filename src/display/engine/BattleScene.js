@@ -186,10 +186,11 @@ export class BattleScene {
             const cy = getTerrainHeight(0, 0);
             this.effects.spawnGoldAura(0, cy + 2.5, 0, 55);
             this.effects.spawnUltShockwave(0, cy + 0.5, 0, ev.team || 'A');
-            if (ev.type === 'obj_win' && ev.objType === 'dragon') {
-              // Dramatic flame purge shockwaves sweeping all 3 lanes
+            if (ev.type === 'obj_win' && (ev.objType === 'dragon' || ev.objType === 'baron')) {
+              // Dramatic purge shockwaves sweeping all 3 lanes (Baron = full wipe, Dragon = half wipe)
+              const fracs = ev.objType === 'baron' ? [0.2, 0.4, 0.6, 0.8] : [0.3, 0.5, 0.7];
               for (const laneId of LANE_IDS) {
-                for (const frac of [0.25, 0.5, 0.75]) {
+                for (const frac of fracs) {
                   const pt = sampleLane(laneId, frac);
                   const y = getTerrainHeight(pt.x, pt.z);
                   this.effects.spawnUltShockwave(pt.x, y, pt.z, ev.team || 'A');
