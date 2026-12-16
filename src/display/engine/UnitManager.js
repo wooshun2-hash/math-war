@@ -438,12 +438,13 @@ export class UnitManager {
         const visWar = rawW > 0.25 ? Math.max(1, Math.min(qCaps.w, Math.ceil(rawW))) : 0;
         const visArch = rawA > 0.25 ? Math.max(1, Math.min(qCaps.a, Math.ceil(rawA))) : 0;
 
-        // Ordered tactical formation: Elites & Cavalry & Warriors up front, Archers in ranged backline!
+        // Ordered tactical formation: Elites & Cavalry & Warriors up front; Archers stay behind only when melee meatshield exists!
+        const hasFrontMelee = visElite + visCav + visWar > 0;
         const frontList = [];
         for (let i = 0; i < visElite; i++) frontList.push({ kind: 'elite', localIdx: i, backOffset: 0 });
-        for (let i = 0; i < visCav; i++) frontList.push({ kind: 'cavalry', localIdx: i, backOffset: 0.6 });
+        for (let i = 0; i < visCav; i++) frontList.push({ kind: 'cavalry', localIdx: i, backOffset: 0.35 });
         for (let i = 0; i < visWar; i++) frontList.push({ kind: 'warrior', localIdx: i, backOffset: 0 });
-        for (let i = 0; i < visArch; i++) frontList.push({ kind: 'archer', localIdx: i, backOffset: 6.5 });
+        for (let i = 0; i < visArch; i++) frontList.push({ kind: 'archer', localIdx: i, backOffset: hasFrontMelee ? 5.2 : 0.4 });
 
         // Resolve real archer targets for this team: live enemy frontline units -> enemy tower -> enemy castle
         const enemyTeam = team === 'A' ? 'B' : 'A';
@@ -496,10 +497,11 @@ export class UnitManager {
           const jitterAlong = Math.sin(idx * 2.7 + u.phase) * 0.65;
           const jitterLat = Math.cos(idx * 3.1 + u.phase) * 0.55;
 
-          const spacing = item.kind === 'cavalry' ? 3.2 : 2.5;
+          const spacing = item.kind === 'cavalry' ? 2.1 : 1.65;
+          const meleeGap = lane.clashing ? 0.65 : 1.2;
           const dist = Math.max(
             6,
-            Math.min(lane.total - 6, frontDist - dir * (1.8 + item.backOffset + rank * spacing + jitterAlong))
+            Math.min(lane.total - 6, frontDist - dir * (meleeGap + item.backOffset + rank * spacing + jitterAlong * 0.5))
           );
           const s = sampleLane(laneId, dist);
           const lat = col * 2.45 + jitterLat;

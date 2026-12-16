@@ -334,11 +334,16 @@ function setConnBanner(disconnected) {
 }
 
 let wsReconnectTimer = null;
+let wsPingTimer = null;
 function connectWs() {
   if (!profile) return;
   if (wsReconnectTimer) {
     clearTimeout(wsReconnectTimer);
     wsReconnectTimer = null;
+  }
+  if (wsPingTimer) {
+    clearInterval(wsPingTimer);
+    wsPingTimer = null;
   }
   if (ws) {
     ws._intentionalClose = true;
@@ -353,6 +358,11 @@ function connectWs() {
   curWs.addEventListener('open', () => {
     if (ws !== curWs) return;
     setConnBanner(false);
+    wsPingTimer = setInterval(() => {
+      if (ws === curWs && curWs.readyState === WebSocket.OPEN) {
+        try { curWs.send(JSON.stringify({ type: 'ping' })); } catch { /* ignore */ }
+      }
+    }, 20000);
   });
 
   curWs.addEventListener('message', (ev) => {
@@ -363,6 +373,7 @@ function connectWs() {
     } catch {
       return;
     }
+    if (msg.type === 'pong') return;
     if (msg.type === 'kicked') {
       wasKicked = true;
       profile = null;

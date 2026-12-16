@@ -58,7 +58,7 @@ function applyDisplayStaticI18n() {
   if (planH3s[1]) planH3s[1].textContent = 'Lane Defense Towers';
   setText('#btn-end-timeout', 'End Timeout Now');
   setText('#btn-end-restart', '🔄 New Match');
-  setText('#btn-end-close', '✕ Close');
+  setText('#btn-end-close', '✕ Close Window');
   setText('.lobby-code-label', 'Room Code (6 digits)');
   setText('.lobby-qr-tip', 'Scanning QR auto-fills the room code & team.');
   const readySecLbl = document.querySelector('.lobby-ready-section .lobby-section-label');
@@ -267,6 +267,7 @@ function updateLobbyUI(snap) {
     `;
 
     document.querySelector('.lobby-ready-grid')?.classList.add('hidden');
+    btnLobbyMic?.classList.add('hidden');
     btnLobbyReady.classList.remove('is-ready');
     btnLobbyReady.textContent = L('⚔️ 전투 바로 시작!', '⚔️ Start Battle Now!');
     const hintEl = document.getElementById('lobby-ready-hint');
@@ -279,6 +280,7 @@ function updateLobbyUI(snap) {
   }
 
   document.querySelector('.lobby-ready-grid')?.classList.remove('hidden');
+  btnLobbyMic?.classList.remove('hidden');
 
   const myTm = snap.teams[myTeam];
   const oppTeam = myTeam === 'A' ? 'B' : 'A';
@@ -455,7 +457,13 @@ function updateHUD(snap) {
   document.getElementById('phase-label').textContent = statusLabel;
   document.getElementById('timer-clock').textContent = formatClock(snap.stageRemaining);
 
-  // Bottom: My Team Noise
+  // Bottom: My Team Noise (hidden in intra-class mode where both teams share one classroom)
+  const noiseSeg = document.querySelector('.seg-noise');
+  const firstSep = noiseSeg?.nextElementSibling;
+  const hideNoise = snap.mode === 'intra';
+  if (noiseSeg) noiseSeg.style.display = hideNoise ? 'none' : '';
+  if (firstSep && firstSep.classList.contains('cmd-sep')) firstSep.style.display = hideNoise ? 'none' : '';
+
   const myTm = snap.teams[myTeam];
   const thresh = snap.cfg?.noiseThreshold ?? 45;
   document.getElementById('noise-thresh-mark').style.left = `${thresh}%`;
@@ -704,11 +712,16 @@ function updateHUD(snap) {
 }
 
 let wsReconnectTimer = null;
+let wsPingTimer = null;
 function connectWebSocket() {
   if (!roomCode) return;
   if (wsReconnectTimer) {
     clearTimeout(wsReconnectTimer);
     wsReconnectTimer = null;
+  }
+  if (wsPingTimer) {
+    clearInterval(wsPingTimer);
+    wsPingTimer = null;
   }
   if (ws) {
     ws._intentionalClose = true;
@@ -719,10 +732,20 @@ function connectWebSocket() {
   const curWs = new WebSocket(url);
   ws = curWs;
 
+  curWs.addEventListener('open', () => {
+    if (ws !== curWs) return;
+    wsPingTimer = setInterval(() => {
+      if (ws === curWs && curWs.readyState === WebSocket.OPEN) {
+        try { curWs.send(JSON.stringify({ type: 'ping' })); } catch { /* ignore */ }
+      }
+    }, 20000);
+  });
+
   curWs.addEventListener('message', (ev) => {
     if (ws !== curWs) return;
     try {
       const msg = JSON.parse(ev.data);
+      if (msg.type === 'pong') return;
       if (msg.type === 'snapshot') {
         updateHUD(msg.data);
         battleScene?.applySnapshot(msg.data);
@@ -874,8 +897,11 @@ document.getElementById('btn-end-restart')?.addEventListener('click', () => {
 });
 
 document.getElementById('btn-end-close')?.addEventListener('click', () => {
-  endOverlayDismissed = true;
-  document.getElementById('end-overlay')?.classList.add('hidden');
+  window.close();
+  // Fallback if browser blocks closing a non-script-opened tab
+  setTimeout(() => {
+    location.href = withLangPrefix('/');
+  }, 150);
 });
 
 document.getElementById('btn-enter-mic').addEventListener('click', () => enterBattle(true));

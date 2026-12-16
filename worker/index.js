@@ -202,6 +202,27 @@ export class MatchRoom {
     } catch {
       // column already exists
     }
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS room_state (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        state_json TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    `);
+  }
+
+  _saveState() {
+    if (!this.game || !this.meta) return;
+    try {
+      const json = JSON.stringify(this.game.serializeState());
+      this.sql.exec(
+        'INSERT OR REPLACE INTO room_state (id, state_json, updated_at) VALUES (1, ?, ?)',
+        json,
+        Date.now()
+      );
+    } catch (err) {
+      console.error('MatchRoom _saveState error:', err);
+    }
   }
 
   _loadMeta() {
@@ -234,6 +255,15 @@ export class MatchRoom {
           teamNames: { A: this.meta.teamA, B: this.meta.teamB },
           topics: this.meta.topics,
         });
+        // Restore active match state if Durable Object was restarted/evicted mid-match!
+        try {
+          const stRows = this.sql.exec('SELECT state_json FROM room_state WHERE id = 1').toArray();
+          if (stRows.length > 0 && stRows[0].state_json) {
+            this.game.restoreState(JSON.parse(stRows[0].state_json));
+          }
+        } catch (err) {
+          console.error('MatchRoom restoreState error:', err);
+        }
       }
     }
   }
@@ -272,17 +302,18 @@ export class MatchRoom {
       this.game.tick(dt);
       this.tickCount++;
 
-      // If status just transitioned (e.g. lobby -> playing or playing -> ended), immediately push states
+      // If status just transitioned (e.g. lobby -> playing or playing -> ended), immediately persist & push states
       if (prevStatus !== this.game.status && (this.game.status === 'playing' || this.game.status === 'ended')) {
-        this._broadcastSnapshot();
+        this._saveState();
+        this._broadcastSnapshot(true);
         this._sendAllPlayerStates();
         this._sendTeacherReport();
         return;
       }
 
-      // Broadcast full snapshot every 200ms (every 2 ticks)
+      // Broadcast full snapshot to display/teacher every 200ms; players receive lightweight snapshot every 1s (or on events)
       if (this.tickCount % 2 === 0) {
-        this._broadcastSnapshot();
+        this._broadcastSnapshot(this.tickCount % 10 === 0);
       }
 
       // Send personal state to players & detailed report to teachers every 1s (every 10 ticks)
@@ -290,23 +321,48 @@ export class MatchRoom {
         this._sendAllPlayerStates();
         this._sendTeacherReport();
       }
+
+      // Auto-persist match state to SQLite every 3s (survives DO eviction/restarts!)
+      if (this.tickCount % 30 === 0 && this.game.status !== 'lobby') {
+        this._saveState();
+      }
     } catch (err) {
       console.error('MatchRoom _onTick error:', err);
     }
   }
 
-  _broadcastSnapshot() {
+  _broadcastSnapshot(includePlayers = true) {
     if (!this.game || this.clients.size === 0) return;
     const events = this.game.drainEvents();
-    const payload = JSON.stringify({
-      type: 'snapshot',
-      data: this.game.getSnapshot(events),
-    });
-    for (const [ws] of this.clients) {
-      try {
-        ws.send(payload);
-      } catch {
-        this._dropClient(ws);
+    const shouldSendPlayers = includePlayers || events.length > 0 || this.game.status !== 'playing';
+    let fullPayload = null;
+    let playerPayload = null;
+    for (const [ws, info] of this.clients) {
+      if (info.role === 'player') {
+        if (!shouldSendPlayers) continue;
+        if (!playerPayload) {
+          playerPayload = JSON.stringify({
+            type: 'snapshot',
+            data: this.game.getPlayerSnapshot(events),
+          });
+        }
+        try {
+          ws.send(playerPayload);
+        } catch {
+          this._dropClient(ws);
+        }
+      } else {
+        if (!fullPayload) {
+          fullPayload = JSON.stringify({
+            type: 'snapshot',
+            data: this.game.getSnapshot(events),
+          });
+        }
+        try {
+          ws.send(fullPayload);
+        } catch {
+          this._dropClient(ws);
+        }
       }
     }
   }
@@ -525,6 +581,11 @@ export class MatchRoom {
       return;
     }
 
+    if (msg.type === 'ping') {
+      this._safeSend(ws, { type: 'pong', t: Date.now() });
+      return;
+    }
+
     if (info.role === 'player') {
       if (msg.type === 'tier' && typeof msg.tier === 'string') {
         const st = this.game.setPlayerTier(info.pid, msg.tier);
@@ -567,7 +628,8 @@ export class MatchRoom {
         this._broadcastSnapshot();
       } else if (msg.type === 'restart_match') {
         this.game.restartMatch();
-        this._broadcastSnapshot();
+        this._saveState();
+        this._broadcastSnapshot(true);
         this._sendAllPlayerStates();
         this._sendTeacherReport();
       } else if (msg.type === 'toggle_pause') {
@@ -612,14 +674,16 @@ export class MatchRoom {
       } else if (msg.type === 'surrender') {
         const res = this.game.surrender(info.team);
         if (res.ok) {
-          this._broadcastSnapshot();
+          this._saveState();
+          this._broadcastSnapshot(true);
           this._sendAllPlayerStates();
           this._sendTeacherReport();
         }
       } else if (msg.type === 'end_match') {
         const res = this.game.endMatchBySolved();
         if (res.ok) {
-          this._broadcastSnapshot();
+          this._saveState();
+          this._broadcastSnapshot(true);
           this._sendAllPlayerStates();
           this._sendTeacherReport();
         }

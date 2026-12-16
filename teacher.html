@@ -316,6 +316,149 @@
     .next-step-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .next-step-actions .mw-btn { text-decoration: none; padding: 10px 16px; font-size: 13.5px; }
     .link-tip { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+
+    /* Hero Big-Screen Launch Card (Primary Focal Point) */
+    .hero-screen-card {
+      padding: 22px 24px;
+      margin-bottom: 18px;
+      border: 2px solid var(--gold-accent);
+      background: linear-gradient(165deg, rgba(28, 38, 60, 0.96), rgba(13, 19, 32, 0.98));
+      box-shadow: 0 0 32px rgba(200, 155, 60, 0.18), 0 12px 28px rgba(0, 0, 0, 0.55);
+    }
+    .hero-screen-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .hero-screen-eyebrow {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--gold-accent);
+      text-transform: uppercase;
+    }
+    .hero-screen-title {
+      font-size: 22px;
+      font-weight: 900;
+      color: #fff9e6;
+      letter-spacing: -0.03em;
+      margin-top: 2px;
+    }
+    .hero-screen-sub {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-top: 4px;
+    }
+    .hero-screen-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .hero-code-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(10, 14, 22, 0.85);
+      border: 1.5px solid rgba(226, 185, 92, 0.65);
+      font-size: 12.5px;
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+    .hero-code-pill strong {
+      font-family: var(--font-num);
+      font-size: 18px;
+      letter-spacing: 0.12em;
+      color: #ffe382;
+    }
+    .screen-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .screen-launch-box {
+      padding: 16px 18px;
+      border-radius: 12px;
+      background: rgba(9, 14, 24, 0.82);
+      border: 1.5px solid rgba(226, 185, 92, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .screen-launch-box.team-a {
+      border-color: rgba(74, 168, 255, 0.55);
+      border-top: 4px solid var(--team-a-light);
+    }
+    .screen-launch-box.team-b {
+      border-color: rgba(255, 107, 107, 0.55);
+      border-top: 4px solid var(--team-b-light);
+    }
+    .screen-launch-box.intra {
+      border-color: rgba(240, 200, 100, 0.65);
+      border-top: 4px solid var(--gold-accent);
+    }
+    .screen-launch-box.hidden { display: none; }
+    .slb-label {
+      font-size: 14.5px;
+      font-weight: 900;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .slb-actions {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .slb-open-btn {
+      flex: 1;
+      padding: 13px 16px !important;
+      font-size: 15.5px !important;
+      font-weight: 900 !important;
+      text-decoration: none;
+      text-align: center;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .slb-copy-btn {
+      padding: 12px 16px !important;
+      font-size: 13.5px !important;
+      font-weight: 800 !important;
+      white-space: nowrap;
+    }
+    .slb-url {
+      display: block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      color: #93c5fd;
+      background: rgba(6, 9, 15, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 6px;
+      padding: 6px 10px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .secondary-zone {
+      opacity: 0.9;
+    }
+    .secondary-zone .card {
+      background: rgba(13, 18, 29, 0.76);
+      border-color: rgba(148, 163, 184, 0.2);
+    }
+    .secondary-zone .kpi-card {
+      background: rgba(13, 18, 29, 0.76);
+      border-color: rgba(148, 163, 184, 0.2);
+      padding: 11px 14px;
+    }
+    .secondary-zone .kpi-value { font-size: 20px; }
     .mw-btn:disabled { opacity: 0.38; cursor: not-allowed; filter: grayscale(0.4); }
     .hidden { display: none !important; }
   </style>
@@ -417,100 +560,113 @@
 
     <!-- Live Room Control Dashboard -->
     <div id="dash" class="hidden">
-      <!-- Clear Next-Step Action Banner (Shown in Lobby) -->
-      <div id="next-step-banner" class="next-step-banner">
-        <div class="next-step-copy">
-          <div id="next-step-title" class="next-step-title">👉 방이 개설되었습니다! 지금 할 일</div>
-          <div id="next-step-desc" class="next-step-desc">
-            ① 오른쪽 <strong>[교실 큰 화면 열기]</strong>를 눌러 TV에 띄우세요 → ② 학생들이 큰 화면의 <strong>QR코드</strong>로 입장하면 → ③ 큰 화면 또는 아래 <strong>[전투 시작]</strong>을 누르면 시작됩니다!
+      <!-- PRIMARY HERO: Big Screen Open & Link Share -->
+      <section class="hero-screen-card mw-panel">
+        <div class="hero-screen-top">
+          <div>
+            <div class="hero-screen-eyebrow">STEP 1 · CLASSROOM BIG SCREEN</div>
+            <h2 id="next-step-title" class="hero-screen-title">📺 교실 큰 화면 열기 · 링크 공유</h2>
+            <p id="next-step-desc" class="hero-screen-sub">
+              큰 화면을 열면 학생 입장용 QR코드와 대기실이 바로 뜹니다. 반대항전은 상대 반 선생님께 링크를 복사해 전달하세요.
+            </p>
+          </div>
+          <div class="hero-screen-right">
+            <span class="hero-code-pill">방 코드 <strong id="room-code">------</strong></span>
+            <button id="btn-new-room" class="mw-btn" style="padding:7px 12px;font-size:12px;">다른 방 만들기</button>
           </div>
         </div>
-        <div id="next-step-actions" class="next-step-actions">
-          <a id="cta-open-intra" class="mw-btn mw-btn-gold hidden" target="_blank" rel="noopener">📺 교실 큰 화면 열기</a>
-          <a id="cta-open-a" class="mw-btn mw-btn-blue hidden" target="_blank" rel="noopener">📺 A반 큰 화면 열기</a>
-          <a id="cta-open-b" class="mw-btn mw-btn-red hidden" target="_blank" rel="noopener">📺 B반 큰 화면 열기</a>
-        </div>
-      </div>
 
-      <!-- Top KPI Strip -->
-      <div class="kpi-strip">
-        <div class="kpi-card mw-panel">
-          <div class="kpi-label">방 코드 (6자리)</div>
-          <div id="room-code" class="kpi-value" style="color:var(--gold-accent);letter-spacing:0.1em;">------</div>
-          <div class="kpi-sub">큰 화면 QR 또는 코드로 입장</div>
-        </div>
-        <div class="kpi-card mw-panel">
-          <div class="kpi-label">남은 경기 시간</div>
-          <div id="kpi-clock" class="kpi-value">40:00</div>
-          <div id="timeline-info" class="kpi-sub">전투 대기 중</div>
-        </div>
-        <div class="kpi-card mw-panel" style="border-left:3px solid var(--team-a-light);">
-          <div id="kpi-name-a" class="kpi-label">5반 (블루)</div>
-          <div id="kpi-hp-a" class="kpi-value">4500</div>
-          <div id="kpi-sub-a" class="kpi-sub">접속 0명 · 대기중</div>
-        </div>
-        <div class="kpi-card mw-panel" style="border-left:3px solid var(--team-b-light);">
-          <div id="kpi-name-b" class="kpi-label">6반 (레드)</div>
-          <div id="kpi-hp-b" class="kpi-value">4500</div>
-          <div id="kpi-sub-b" class="kpi-sub">접속 0명 · 대기중</div>
-        </div>
-      </div>
+        <div class="screen-cards-grid">
+          <!-- Single-class Intra Mode Big Screen -->
+          <div id="row-display-intra" class="screen-launch-box intra hidden">
+            <div class="slb-label"><span>📺 우리 반 통합 큰 화면 (TV · 프로젝터용)</span></div>
+            <div class="slb-actions">
+              <a id="open-display-intra" class="mw-btn mw-btn-gold slb-open-btn" target="_blank" rel="noopener">📺 교실 큰 화면 바로 열기</a>
+              <button class="mw-btn copy-btn slb-copy-btn" data-target="link-display-intra" type="button">📋 링크 복사</button>
+            </div>
+            <code id="link-display-intra" class="slb-url"></code>
+          </div>
 
-      <div class="dash-grid">
-        <div class="col-stack">
-          <section class="card mw-panel">
-            <h2>
-              <span>교실 큰 화면 연결</span>
-              <button id="btn-new-room" class="mw-btn" style="padding:5px 11px;font-size:11.5px;">다른 방 만들기</button>
-            </h2>
-            <div id="row-display-intra" class="link-row hidden">
-              <span>교실 큰 화면 (통합)</span>
-              <code id="link-display-intra"></code>
-              <a id="open-display-intra" class="mw-btn mw-btn-gold link-open-btn" target="_blank" rel="noopener">열기</a>
-              <button class="mw-btn copy-btn" data-target="link-display-intra" style="padding:5px 10px;font-size:11.5px;">복사</button>
+          <!-- Class-vs-Class Team A Big Screen -->
+          <div id="row-display-a" class="screen-launch-box team-a">
+            <div class="slb-label"><span id="label-display-a">🔵 5반 교사 접속 링크</span></div>
+            <div class="slb-actions">
+              <a id="open-display-a" class="mw-btn mw-btn-blue slb-open-btn" target="_blank" rel="noopener">📺 큰 화면 바로 열기</a>
+              <button class="mw-btn copy-btn slb-copy-btn" data-target="link-display-a" type="button">📋 링크 복사</button>
             </div>
-            <div id="row-display-a" class="link-row">
-              <span id="label-display-a">A반 교사 접속 링크</span>
-              <code id="link-display-a"></code>
-              <a id="open-display-a" class="mw-btn mw-btn-blue link-open-btn" target="_blank" rel="noopener">열기</a>
-              <button class="mw-btn copy-btn" data-target="link-display-a" style="padding:5px 10px;font-size:11.5px;">복사</button>
-            </div>
-            <div id="row-display-b" class="link-row">
-              <span id="label-display-b">B반 교사 접속 링크</span>
-              <code id="link-display-b"></code>
-              <a id="open-display-b" class="mw-btn mw-btn-red link-open-btn" target="_blank" rel="noopener">열기</a>
-              <button class="mw-btn copy-btn" data-target="link-display-b" style="padding:5px 10px;font-size:11.5px;">복사</button>
-            </div>
-            <div id="link-qr-tip" class="link-tip">💡 큰 화면을 열면 학생 입장용 QR코드와 6자리 방 코드가 자동으로 표시됩니다.</div>
-            <div id="active-topics-bar" class="active-topics-bar"></div>
-          </section>
+            <code id="link-display-a" class="slb-url"></code>
+          </div>
 
-          <section class="card mw-panel">
-            <h2>경기 진행 지휘</h2>
-            <div class="row">
-              <button id="ctl-start" class="mw-btn mw-btn-gold">⚔️ 전투 시작</button>
-              <button id="ctl-pause" class="mw-btn" disabled>⏸️ 일시정지</button>
-              <button id="ctl-resume" class="mw-btn mw-btn-blue" disabled>▶️ 재개</button>
-              <button id="ctl-end" class="mw-btn mw-btn-red" disabled>🏁 경기 종료</button>
+          <!-- Class-vs-Class Team B Big Screen -->
+          <div id="row-display-b" class="screen-launch-box team-b">
+            <div class="slb-label"><span id="label-display-b">🔴 6반 교사 접속 링크</span></div>
+            <div class="slb-actions">
+              <a id="open-display-b" class="mw-btn mw-btn-red slb-open-btn" target="_blank" rel="noopener">📺 큰 화면 바로 열기</a>
+              <button class="mw-btn copy-btn slb-copy-btn" data-target="link-display-b" type="button">📋 링크 복사</button>
             </div>
-          </section>
-
-          <section class="card mw-panel">
-            <h2>실시간 밸런스 & 소음 설정</h2>
-            <div class="slider-row">
-              <label><span>소음 기준 (이하면 정숙 보너스)</span><strong id="val-noise">45</strong></label>
-              <input id="sl-noise" type="range" min="15" max="85" step="5" value="45" />
-            </div>
-            <div class="slider-row">
-              <label><span>시간 배속 (테스트용)</span><strong id="val-speed">1.0x</strong></label>
-              <input id="sl-speed" type="range" min="0.5" max="10" step="0.5" value="1" />
-            </div>
-            <div class="slider-row">
-              <label><span>성채 기본 체력</span><strong id="val-hp">4500</strong></label>
-              <input id="sl-hp" type="range" min="2000" max="12000" step="500" value="4500" />
-            </div>
-          </section>
+            <code id="link-display-b" class="slb-url"></code>
+          </div>
         </div>
+
+        <!-- Hidden legacy CTA hooks kept for JS compatibility -->
+        <div id="next-step-banner" class="hidden">
+          <a id="cta-open-intra" class="hidden"></a>
+          <a id="cta-open-a" class="hidden"></a>
+          <a id="cta-open-b" class="hidden"></a>
+        </div>
+
+        <div id="active-topics-bar" class="active-topics-bar" style="margin-top:12px;"></div>
+      </section>
+
+      <!-- SECONDARY CONTROLS & LIVE MONITORING (Subtle Hierarchy) -->
+      <div class="secondary-zone">
+        <!-- Compact KPI Strip -->
+        <div class="kpi-strip" style="grid-template-columns:repeat(3,1fr);">
+          <div class="kpi-card mw-panel">
+            <div class="kpi-label">남은 경기 시간</div>
+            <div id="kpi-clock" class="kpi-value">40:00</div>
+            <div id="timeline-info" class="kpi-sub">전투 대기 중</div>
+          </div>
+          <div class="kpi-card mw-panel" style="border-left:3px solid var(--team-a-light);">
+            <div id="kpi-name-a" class="kpi-label">5반 (블루)</div>
+            <div id="kpi-hp-a" class="kpi-value">4500</div>
+            <div id="kpi-sub-a" class="kpi-sub">접속 0명 · 대기중</div>
+          </div>
+          <div class="kpi-card mw-panel" style="border-left:3px solid var(--team-b-light);">
+            <div id="kpi-name-b" class="kpi-label">6반 (레드)</div>
+            <div id="kpi-hp-b" class="kpi-value">4500</div>
+            <div id="kpi-sub-b" class="kpi-sub">접속 0명 · 대기중</div>
+          </div>
+        </div>
+
+        <div class="dash-grid">
+          <div class="col-stack">
+            <section class="card mw-panel">
+              <h2>경기 진행 지휘</h2>
+              <div class="row">
+                <button id="ctl-start" class="mw-btn mw-btn-gold">⚔️ 전투 시작</button>
+                <button id="ctl-pause" class="mw-btn" disabled>⏸️ 일시정지</button>
+                <button id="ctl-resume" class="mw-btn mw-btn-blue" disabled>▶️ 재개</button>
+                <button id="ctl-end" class="mw-btn mw-btn-red" disabled>🏁 경기 종료</button>
+              </div>
+            </section>
+
+            <section class="card mw-panel">
+              <h2>실시간 밸런스 & 소음 설정</h2>
+              <div class="slider-row">
+                <label><span>소음 기준 (이하면 정숙 보너스)</span><strong id="val-noise">45</strong></label>
+                <input id="sl-noise" type="range" min="15" max="85" step="5" value="45" />
+              </div>
+              <div class="slider-row">
+                <label><span>시간 배속 (테스트용)</span><strong id="val-speed">1.0x</strong></label>
+                <input id="sl-speed" type="range" min="0.5" max="10" step="0.5" value="1" />
+              </div>
+              <div class="slider-row">
+                <label><span>성채 기본 체력</span><strong id="val-hp">4500</strong></label>
+                <input id="sl-hp" type="range" min="2000" max="12000" step="500" value="4500" />
+              </div>
+            </section>
+          </div>
 
         <div class="col-stack">
           <section class="card mw-panel">
@@ -589,6 +745,7 @@
         </div>
         <div id="topic-stats-wrap" class="topic-stats-wrap"></div>
       </section>
+      </div>
     </div>
   </div>
 

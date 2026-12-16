@@ -475,8 +475,13 @@ let latestSnap = null;
 let latestReport = null;
 let studentFilter = 'all';
 
+let teacherPingTimer = null;
 function connectWs() {
   if (!room) return;
+  if (teacherPingTimer) {
+    clearInterval(teacherPingTimer);
+    teacherPingTimer = null;
+  }
   if (ws) {
     ws._intentionalClose = true;
     ws.close();
@@ -488,6 +493,11 @@ function connectWs() {
   curWs.addEventListener('open', () => {
     if (ws !== curWs) return;
     connStatus.textContent = L(`🟢 연결됨 (${room.code})`, `🟢 Connected (${room.code})`);
+    teacherPingTimer = setInterval(() => {
+      if (ws === curWs && curWs.readyState === WebSocket.OPEN) {
+        try { curWs.send(JSON.stringify({ type: 'ping' })); } catch { /* ignore */ }
+      }
+    }, 20000);
   });
   curWs.addEventListener('close', () => {
     if (curWs._intentionalClose || ws !== curWs) return;

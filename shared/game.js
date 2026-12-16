@@ -820,6 +820,7 @@ export class Game {
 
   // ---- Noise & Lobby Ready Input ----
   reportNoise(team, level) {
+    if (this.cfg.mode === 'intra') return;
     const tm = this.teams[team === 'B' ? 'B' : 'A'];
     tm.noiseActive = true;
     tm.noiseLevel = Math.max(0, Math.min(100, Number(level) || 0));
@@ -1697,5 +1698,120 @@ export class Game {
       events,
       result: this.result,
     };
+  }
+
+  // Lightweight snapshot for student mobile/tablet clients (omits heavy 3D marching arrays & logs)
+  getPlayerSnapshot(events = []) {
+    const full = this.getSnapshot(events);
+    const liteLanes = {};
+    for (const id of LANE_IDS) {
+      const l = full.lanes[id];
+      liteLanes[id] = {
+        id,
+        frontFrac: l.frontFrac,
+        towers: l.towers.map((tw) => ({ slot: tw.slot, team: tw.team, level: tw.level })),
+      };
+    }
+    return {
+      status: full.status,
+      lang: full.lang,
+      mode: full.mode,
+      autoStartRemaining: full.autoStartRemaining,
+      stageRemaining: full.stageRemaining,
+      teams: {
+        A: {
+          name: full.teams.A.name,
+          baseHp: full.teams.A.baseHp,
+          baseMaxHp: full.teams.A.baseMaxHp,
+          armyLevel: full.teams.A.armyLevel,
+          exp: full.teams.A.exp,
+          players: full.teams.A.players,
+          nextUpgrade: full.teams.A.nextUpgrade,
+          underdog: full.teams.A.underdog,
+          buffType: full.teams.A.buffType,
+          buffRemaining: full.teams.A.buffRemaining,
+        },
+        B: {
+          name: full.teams.B.name,
+          baseHp: full.teams.B.baseHp,
+          baseMaxHp: full.teams.B.baseMaxHp,
+          armyLevel: full.teams.B.armyLevel,
+          exp: full.teams.B.exp,
+          players: full.teams.B.players,
+          nextUpgrade: full.teams.B.nextUpgrade,
+          underdog: full.teams.B.underdog,
+          buffType: full.teams.B.buffType,
+          buffRemaining: full.teams.B.buffRemaining,
+        },
+      },
+      lanes: liteLanes,
+      objective: full.objective,
+      events,
+      result: full.result,
+    };
+  }
+
+  // ---- Durable Object Crash/Restart Persistence ----
+  serializeState() {
+    return {
+      v: 1,
+      status: this.status,
+      prevStatusBeforePause: this.prevStatusBeforePause,
+      stageIdx: this.stageIdx,
+      stageRemaining: this.stageRemaining,
+      elapsed: this.elapsed,
+      manualPlanRemaining: this.manualPlanRemaining,
+      planCallerTeam: this.planCallerTeam,
+      autoStartRemaining: this.autoStartRemaining,
+      objective: this.objective,
+      teams: this.teams,
+      lanes: this.lanes,
+      topicStats: this.topicStats,
+      logs: this.logs.slice(-20),
+      eventSeq: this.eventSeq,
+      marchSeq: this.marchSeq,
+      result: this.result,
+      cfg: {
+        noiseThreshold: this.cfg.noiseThreshold,
+        timeScale: this.cfg.timeScale,
+        baseMaxHp: this.cfg.baseMaxHp,
+      },
+      players: [...this.players.values()].map((p) => ({
+        ...p,
+        connected: false,
+      })),
+    };
+  }
+
+  restoreState(saved) {
+    if (!saved || saved.v !== 1) return false;
+    this.status = saved.status || 'lobby';
+    this.prevStatusBeforePause = saved.prevStatusBeforePause || 'playing';
+    this.stageIdx = saved.stageIdx || 0;
+    this.stageRemaining = typeof saved.stageRemaining === 'number' ? saved.stageRemaining : TIMELINE[0].duration;
+    this.elapsed = saved.elapsed || 0;
+    this.manualPlanRemaining = saved.manualPlanRemaining || 0;
+    this.planCallerTeam = saved.planCallerTeam || null;
+    this.autoStartRemaining = saved.autoStartRemaining || 0;
+    if (saved.objective) this.objective = { ...this.objective, ...saved.objective };
+    if (saved.teams?.A && saved.teams?.B) this.teams = saved.teams;
+    if (saved.lanes) this.lanes = saved.lanes;
+    if (saved.topicStats) this.topicStats = saved.topicStats;
+    if (Array.isArray(saved.logs)) this.logs = saved.logs;
+    this.eventSeq = (saved.eventSeq || 0) + 100;
+    this.marchSeq = (saved.marchSeq || 0) + 100;
+    this.result = saved.result || null;
+    if (saved.cfg) {
+      if (typeof saved.cfg.noiseThreshold === 'number') this.cfg.noiseThreshold = saved.cfg.noiseThreshold;
+      if (typeof saved.cfg.timeScale === 'number') this.cfg.timeScale = saved.cfg.timeScale;
+      if (typeof saved.cfg.baseMaxHp === 'number') this.cfg.baseMaxHp = saved.cfg.baseMaxHp;
+    }
+    this.players = new Map();
+    for (const p of saved.players || []) {
+      if (p && p.pid) {
+        this.players.set(p.pid, { ...p, connected: false });
+      }
+    }
+    return true;
   }
 }
