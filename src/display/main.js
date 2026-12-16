@@ -114,6 +114,13 @@ const btnSfx = document.getElementById('btn-sfx');
 const btnEndTimeout = document.getElementById('btn-end-timeout');
 const sfx = new SoundFX();
 const bgm = new BgmPlayer();
+// The home-page AI simulation is mostly opened on student devices; keep BGM off there
+// unless this browser chose otherwise, so the tracks are not downloaded on every device.
+if (simMode) {
+  let savedBgmPref = null;
+  try { savedBgmPref = localStorage.getItem('mathwar_bgm_muted'); } catch { /* ignore */ }
+  if (savedBgmPref === null) bgm.muted = true;
+}
 sfx.attachBgm(bgm);
 const ultBannerEl = document.getElementById('ult-banner');
 const displayToastEl = document.getElementById('display-toast');
@@ -128,6 +135,14 @@ document.getElementById('room-code-pill').textContent = simMode
 let battleScene = null;
 let ws = null;
 let mic = null;
+// Keeps the quiet-mic meter live from the local mic while no battle snapshots are arriving.
+function paintLocalNoise(level) {
+  const fill = document.getElementById('noise-fill');
+  const val = document.getElementById('noise-val');
+  if (!fill || !val) return;
+  fill.style.width = `${level}%`;
+  val.textContent = `${level}`;
+}
 let micEnabled = false;
 let latestSnap = null;
 let myReadyState = false;
@@ -474,10 +489,13 @@ function updateHUD(snap) {
   const myTm = snap.teams[myTeam];
   const thresh = snap.cfg?.noiseThreshold ?? 45;
   document.getElementById('noise-thresh-mark').style.left = `${thresh}%`;
-  if (myTm.noiseActive) {
-    document.getElementById('noise-fill').style.width = `${myTm.noiseLevel}%`;
-    document.getElementById('noise-val').textContent = `${myTm.noiseLevel}`;
-    const quiet = myTm.noiseLevel <= thresh;
+  // Outside the battle the level is not sent to the server, so show the local mic reading.
+  const localMicOn = Boolean(mic && mic.active) && snap.status !== 'playing';
+  const noiseLevel = localMicOn ? mic.level : myTm.noiseLevel;
+  if (myTm.noiseActive || localMicOn) {
+    document.getElementById('noise-fill').style.width = `${noiseLevel}%`;
+    document.getElementById('noise-val').textContent = `${noiseLevel}`;
+    const quiet = noiseLevel <= thresh;
     document.getElementById('noise-sub').textContent = quiet
       ? L(
           `정숙 충전 ${Math.round(myTm.noiseQuietProgress * 100)}% · 누적 ${myTm.noiseBonuses}회`,
@@ -804,7 +822,9 @@ async function enterBattle(withMic) {
   if (withMic) {
     try {
       mic = new MicMonitor((level) => {
-        if (ws && ws.readyState === WebSocket.OPEN) {
+        // The server only uses noise while the battle runs; staying silent otherwise lets the room sleep.
+        if (prevSnapStatus !== 'playing') paintLocalNoise(level);
+        if (prevSnapStatus === 'playing' && ws && ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({ type: 'noise', level }));
         }
       });
@@ -828,7 +848,8 @@ async function toggleLobbyMic() {
   }
   try {
     mic = new MicMonitor((level) => {
-      if (ws && ws.readyState === WebSocket.OPEN) {
+      if (prevSnapStatus !== 'playing') paintLocalNoise(level);
+      if (prevSnapStatus === 'playing' && ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: 'noise', level }));
       }
     });
