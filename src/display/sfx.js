@@ -4,12 +4,17 @@ export class SoundFX {
     this.ctx = null;
     this.muted = false;
     this.masterVolume = 0.55;
+    this.bgm = null;
     try {
       this.muted = localStorage.getItem('mathwar_sfx_muted') === '1';
     } catch {
       // ignore
     }
     this._bindUnlock();
+  }
+
+  attachBgm(bgm) {
+    this.bgm = bgm;
   }
 
   _bindUnlock() {
@@ -105,6 +110,7 @@ export class SoundFX {
 
   // Dragon / Baron Appears: Deep epic war horn
   playObjStart(isBaron = false) {
+    this.bgm?.duck(1800, 0.28);
     if (isBaron) {
       // Deep arcane Baron horn (C2 -> G2 -> Eb3)
       this._tone(65.4, 0, 1.35, { type: 'sawtooth', gain: 0.24, attack: 0.12 });
@@ -123,6 +129,7 @@ export class SoundFX {
 
   // Dragon / Baron Slain: Heroic victory fanfare
   playObjWin(isBaron = false) {
+    this.bgm?.duck(1600, 0.3);
     const notes = isBaron ? [261.6, 329.6, 392.0, 523.3, 659.3] : [293.7, 370.0, 440.0, 587.3];
     notes.forEach((f, i) => {
       this._tone(f, i * 0.09, 0.55, { type: 'triangle', gain: 0.24, attack: 0.02 });
@@ -142,6 +149,7 @@ export class SoundFX {
 
   // Homeroom Teacher Ultimate: Thunderous shockwave purge
   playUltimate() {
+    this.bgm?.duck(1500, 0.28);
     this._tone(110, 0, 0.95, { type: 'sawtooth', gain: 0.3, slideTo: 28, attack: 0.01 });
     this._tone(440, 0.04, 0.45, { type: 'triangle', gain: 0.18, slideTo: 110, attack: 0.01 });
     this._noise(0, 0.9, { gain: 0.35, filterFreq: 2200, slideFreq: 180 });
@@ -173,5 +181,200 @@ export class SoundFX {
       this._tone(f, i * 0.11, 1.1, { type: 'triangle', gain: 0.22, attack: 0.02 });
     });
     this._tone(130.8, 0.33, 1.2, { type: 'sawtooth', gain: 0.14, attack: 0.04 });
+  }
+}
+
+// Lightweight Sequential Looping BGM Player for Big Screen (HTML5 Audio, 0 WebGL impact)
+export class BgmPlayer {
+  constructor(tracks = ['/assets/audio/bgm1.mp3', '/assets/audio/bgm2.mp3']) {
+    this.tracks = tracks;
+    this.trackIndex = 0;
+    this.baseVolume = 0.34;
+    this.muted = false;
+    this.shouldPlay = false;
+    this.pendingUnlock = false;
+    this.duckFactor = 1;
+    this._duckTimer = null;
+    this._fadeTimer = null;
+    this._lastStatus = null;
+    this.audio = null;
+
+    try {
+      this.muted = localStorage.getItem('mathwar_bgm_muted') === '1';
+    } catch {
+      // ignore
+    }
+    this._bindUnlock();
+  }
+
+  _ensureAudio() {
+    if (this.audio) return this.audio;
+    const a = new Audio();
+    a.preload = 'none';
+    a.volume = 0;
+    a.src = this.tracks[this.trackIndex];
+    a.addEventListener('ended', () => {
+      this.trackIndex = (this.trackIndex + 1) % this.tracks.length;
+      a.src = this.tracks[this.trackIndex];
+      a.currentTime = 0;
+      if (this.shouldPlay && !this.muted) {
+        a.volume = this._targetVolume();
+        a.play().catch(() => {
+          this.pendingUnlock = true;
+        });
+      }
+    });
+    this.audio = a;
+    return a;
+  }
+
+  _targetVolume() {
+    return Math.max(0, Math.min(1, this.baseVolume * this.duckFactor));
+  }
+
+  _bindUnlock() {
+    const tryUnlock = () => {
+      if (!this.pendingUnlock || !this.shouldPlay || this.muted) return;
+      this.pendingUnlock = false;
+      this._startPlayback(450);
+    };
+    window.addEventListener('pointerdown', tryUnlock, { passive: true });
+    window.addEventListener('keydown', tryUnlock, { passive: true });
+  }
+
+  _clearFade() {
+    if (this._fadeTimer) {
+      clearInterval(this._fadeTimer);
+      this._fadeTimer = null;
+    }
+  }
+
+  _fadeTo(targetVol, durationMs = 500, onDone = null) {
+    const a = this.audio;
+    if (!a) {
+      if (onDone) onDone();
+      return;
+    }
+    this._clearFade();
+    const startVol = a.volume;
+    const diff = targetVol - startVol;
+    if (durationMs <= 0 || Math.abs(diff) < 0.005) {
+      a.volume = Math.max(0, Math.min(1, targetVol));
+      if (onDone) onDone();
+      return;
+    }
+    const steps = Math.max(1, Math.round(durationMs / 30));
+    let step = 0;
+    this._fadeTimer = setInterval(() => {
+      step++;
+      const t = Math.min(1, step / steps);
+      a.volume = Math.max(0, Math.min(1, startVol + diff * t));
+      if (t >= 1) {
+        this._clearFade();
+        if (onDone) onDone();
+      }
+    }, 30);
+  }
+
+  _startPlayback(fadeMs = 600) {
+    if (this.muted || !this.shouldPlay) return;
+    const a = this._ensureAudio();
+    const target = this._targetVolume();
+    if (!a.paused) {
+      this._fadeTo(target, fadeMs);
+      return;
+    }
+    a.volume = 0;
+    const p = a.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        this.pendingUnlock = false;
+        if (this.shouldPlay && !this.muted) {
+          this._fadeTo(this._targetVolume(), fadeMs);
+        } else {
+          a.pause();
+        }
+      }).catch(() => {
+        this.pendingUnlock = true;
+      });
+    } else {
+      this._fadeTo(target, fadeMs);
+    }
+  }
+
+  _stopPlayback(fadeMs = 500, resetTrack = false) {
+    this.pendingUnlock = false;
+    if (!this.audio) {
+      if (resetTrack) this.trackIndex = 0;
+      return;
+    }
+    const a = this.audio;
+    if (a.paused) {
+      if (resetTrack) {
+        this.trackIndex = 0;
+        a.src = this.tracks[0];
+        a.currentTime = 0;
+      }
+      return;
+    }
+    this._fadeTo(0, fadeMs, () => {
+      if (!this.shouldPlay || this.muted) {
+        a.pause();
+        if (resetTrack) {
+          this.trackIndex = 0;
+          a.src = this.tracks[0];
+          a.currentTime = 0;
+        }
+      }
+    });
+  }
+
+  setMatchStatus(status) {
+    if (status === this._lastStatus) return;
+    this._lastStatus = status;
+    if (status === 'playing') {
+      this.shouldPlay = true;
+      if (!this.muted) this._startPlayback(650);
+    } else if (status === 'paused' || status === 'plan') {
+      this.shouldPlay = false;
+      this._stopPlayback(450, false);
+    } else {
+      // lobby or ended
+      this.shouldPlay = false;
+      this._stopPlayback(600, true);
+    }
+  }
+
+  duck(durationMs = 1600, factor = 0.3) {
+    if (!this.audio || this.audio.paused || this.muted || !this.shouldPlay) return;
+    this.duckFactor = factor;
+    this._fadeTo(this._targetVolume(), 160);
+    if (this._duckTimer) clearTimeout(this._duckTimer);
+    this._duckTimer = setTimeout(() => {
+      this._duckTimer = null;
+      this.duckFactor = 1;
+      if (this.shouldPlay && !this.muted && this.audio && !this.audio.paused) {
+        this._fadeTo(this._targetVolume(), 550);
+      }
+    }, durationMs);
+  }
+
+  setMuted(m) {
+    this.muted = Boolean(m);
+    try {
+      localStorage.setItem('mathwar_bgm_muted', this.muted ? '1' : '0');
+    } catch {
+      // ignore
+    }
+    if (this.muted) {
+      this._stopPlayback(250, false);
+    } else if (this.shouldPlay) {
+      this._startPlayback(400);
+    }
+  }
+
+  toggleMute() {
+    this.setMuted(!this.muted);
+    return this.muted;
   }
 }

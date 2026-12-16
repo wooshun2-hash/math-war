@@ -2,7 +2,7 @@
 import QRCode from 'qrcode';
 import { BattleScene } from './engine/BattleScene.js';
 import { MicMonitor } from './mic.js';
-import { SoundFX } from './sfx.js';
+import { SoundFX, BgmPlayer } from './sfx.js';
 import { LANE_IDS, LANE_LABELS } from '../../shared/map.js';
 import { Game, statUpgradeCost } from '../../shared/game.js';
 import { LANG, IS_EN, L, withLangPrefix } from '../../shared/i18n.js';
@@ -109,9 +109,12 @@ const btnTimeout = document.getElementById('btn-timeout');
 const btnUlt = document.getElementById('btn-ult');
 const btnSurrender = document.getElementById('btn-surrender');
 const btnEndMatch = document.getElementById('btn-end-match');
+const btnBgm = document.getElementById('btn-bgm');
 const btnSfx = document.getElementById('btn-sfx');
 const btnEndTimeout = document.getElementById('btn-end-timeout');
 const sfx = new SoundFX();
+const bgm = new BgmPlayer();
+sfx.attachBgm(bgm);
 const ultBannerEl = document.getElementById('ult-banner');
 const displayToastEl = document.getElementById('display-toast');
 const eventCutinEl = document.getElementById('event-cutin');
@@ -516,6 +519,9 @@ function updateHUD(snap) {
   // Lobby Waiting Room Overlay
   updateLobbyUI(snap);
 
+  // Sync sequential battle BGM with match state (fade in on playing, fade out on pause/plan/lobby/ended)
+  bgm.setMatchStatus(snap.status);
+
   // Homeroom Teacher Action Dock (Timeout & Crisis Ultimate)
   if (teacherDock && roomCode && !demoMode) {
     const showDock = snap.status === 'playing' || snap.status === 'paused';
@@ -887,6 +893,17 @@ btnEndMatch?.addEventListener('click', () => {
   );
   if (!ok) return;
   ws.send(JSON.stringify({ type: 'end_match' }));
+});
+
+function syncBgmButton() {
+  if (!btnBgm) return;
+  btnBgm.classList.toggle('muted', bgm.muted);
+  btnBgm.textContent = bgm.muted ? L('🔇 브금 OFF', '🔇 BGM OFF') : L('🎵 브금', '🎵 BGM');
+}
+syncBgmButton();
+btnBgm?.addEventListener('click', () => {
+  bgm.toggleMute();
+  syncBgmButton();
 });
 
 function syncSfxButton() {
