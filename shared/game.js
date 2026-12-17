@@ -42,7 +42,7 @@ export const DEFAULT_CONFIG = {
   baseDamageRate: 0.22,
   baseDamageCap: 40,
   towerDamageRate: 0.04,
-  towerDpsMult: 1.0, // tower shooting strength multiplier
+  towerDpsMult: 1.8, // tower shooting strength multiplier (was 1.0)
   towerDamageCap: 18,
   towerRange: 18,
   towerStopMargin: 6,
