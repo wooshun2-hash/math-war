@@ -30,7 +30,7 @@ export const DEFAULT_CONFIG = {
   lang: 'ko', // 'ko' | 'en'
   noiseThreshold: 45,
   timeScale: 1.0,
-  baseMaxHp: 4500,
+  baseMaxHp: 6000,
   mode: 'vs', // 'vs' (two classes) | 'intra' (single class)
   teamNames: { A: '5반', B: '6반' },
   topics: [...ALL_TOPIC_IDS],
@@ -39,10 +39,10 @@ export const DEFAULT_CONFIG = {
   combatLossRate: 0.25,
   combatFrontCap: 20,
   frontMoveSpeed: 7,
-  baseDamageRate: 0.22,
+  baseDamageRate: 0.41,
   baseDamageCap: 40,
-  towerDamageRate: 0.24, // soldier damage to towers (was 0.04: towers were near-unkillable)
-  towerDpsMult: 0.5, // tower shooting strength multiplier (was 1.0)
+  towerDamageRate: 0.107, // soldier damage to towers (was 0.04: towers were near-unkillable)
+  towerDpsMult: 0.54, // tower shooting strength multiplier (was 1.0)
   towerDamageCap: 18,
   towerRange: 18,
   towerStopMargin: 6,
@@ -53,9 +53,12 @@ export const DEFAULT_CONFIG = {
   noiseBonusSoldiers: 2,
   // Tower time decay (guarantees towers fall even in evenly matched games)
   outerDecayStartSec: 120,
-  outerDecayPerSec: 1.0, // safety net: 2000HP outer falls by ~35 min even untouched
+  outerDecayPerSec: 0.86, // safety net: untouched outer towers still crumble late
   innerDecayStartSec: 600,
-  innerDecayPerSec: 1.5, // safety net so even matches still end with a citadel kill (~22-28 min in sweep)
+  innerDecayPerSec: 1.48,
+  // Final assault: citadel siege damage ramps up after this point (x2 at +2min, x3 at +4min)
+  finalAssaultStartSec: 1980,
+  finalAssaultRampSec: 120,
 };
 
 export class Game {
@@ -1343,12 +1346,13 @@ export class Game {
     lane.front = Math.max(minFront, Math.min(maxFront, nextFront));
 
     // 5. Base siege damage when front reaches enemy base (scaled by attacking squad's ATK/SPD)
+    const siegeMult = 1 + Math.max(0, this.elapsed - this.cfg.finalAssaultStartSec) / this.cfg.finalAssaultRampSec;
     if (lane.front >= maxFront - 0.5 && powA > 0.05) {
-      const dmg = this.cfg.baseDamageRate * Math.min(powA, this.cfg.baseDamageCap) * offA * dt;
+      const dmg = this.cfg.baseDamageRate * siegeMult * Math.min(powA, this.cfg.baseDamageCap) * offA * dt;
       this.teams.B.baseHp = Math.max(0, this.teams.B.baseHp - dmg);
     }
     if (lane.front <= minFront + 0.5 && powB > 0.05) {
-      const dmg = this.cfg.baseDamageRate * Math.min(powB, this.cfg.baseDamageCap) * offB * dt;
+      const dmg = this.cfg.baseDamageRate * siegeMult * Math.min(powB, this.cfg.baseDamageCap) * offB * dt;
       this.teams.A.baseHp = Math.max(0, this.teams.A.baseHp - dmg);
     }
 
