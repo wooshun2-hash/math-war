@@ -62,12 +62,12 @@ export const DEFAULT_CONFIG = {
 };
 
 // Balance used only by the home-page AI simulation (display.html?sim=1), tuned against its bots
-// (which also buy stat upgrades). 10v10: even ~35 min, 1.25x ~26 min, 1.4x ~24 min, all by citadel kill.
+// (which also buy stat upgrades). 10v10: even ~35 min, 1.25x ~29 min, 1.4x ~24.5 min, all by citadel kill.
 export const SIM_BALANCE = {
   baseMaxHp: 5500,
   baseDamageRate: 0.2,
   towerDamageRate: 0.02,
-  towerDpsMult: 1.5,
+  towerDpsMult: 1.8,
   outerDecayPerSec: 1.25,
   innerDecayPerSec: 1.9,
   finalAssaultStartSec: 1980,
@@ -78,7 +78,7 @@ export const SIM_BALANCE_LARGE = {
   ...SIM_BALANCE,
   baseDamageRate: 0.15,
   towerDamageRate: 0.015,
-  towerDpsMult: 3.0,
+  towerDpsMult: 3.6,
 };
 
 export class Game {
