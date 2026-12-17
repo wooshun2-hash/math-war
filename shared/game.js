@@ -41,7 +41,8 @@ export const DEFAULT_CONFIG = {
   frontMoveSpeed: 7,
   baseDamageRate: 0.22,
   baseDamageCap: 40,
-  towerDamageRate: 0.04,
+  towerDamageRate: 0.24, // soldier damage to towers (was 0.04: towers were near-unkillable)
+  towerDpsMult: 0.5, // tower shooting strength multiplier (was 1.0)
   towerDamageCap: 18,
   towerRange: 18,
   towerStopMargin: 6,
@@ -52,9 +53,9 @@ export const DEFAULT_CONFIG = {
   noiseBonusSoldiers: 2,
   // Tower time decay (guarantees towers fall even in evenly matched games)
   outerDecayStartSec: 120,
-  outerDecayPerSec: 1.8, // 2000HP outer falls by ~20 min even untouched
+  outerDecayPerSec: 1.0, // safety net: 2000HP outer falls by ~35 min even untouched
   innerDecayStartSec: 600,
-  innerDecayPerSec: 2.6, // 3200HP inner falls by ~30 min even untouched -> even matches end ~31-33 min
+  innerDecayPerSec: 1.5, // safety net so even matches still end with a citadel kill (~22-28 min in sweep)
 };
 
 export class Game {
@@ -1272,7 +1273,7 @@ export class Game {
         tw.shooting = true;
         const hpRatio = tw.hp / tw.maxHp;
         const enemyDef = enemyTeam === 'A' ? defA : defB;
-        const baseDps = 0.90 + 0.45 * tw.level;
+        const baseDps = (0.90 + 0.45 * tw.level) * this.cfg.towerDpsMult;
         const kills = (baseDps * (0.45 + 0.55 * hpRatio) * dt) / enemyDef;
         this._applyPoolLoss(enemyPool, kills);
       }
