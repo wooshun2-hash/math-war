@@ -30,7 +30,7 @@ export const DEFAULT_CONFIG = {
   lang: 'ko', // 'ko' | 'en'
   noiseThreshold: 45,
   timeScale: 1.0,
-  baseMaxHp: 4500,
+  baseMaxHp: 5500,
   mode: 'vs', // 'vs' (two classes) | 'intra' (single class)
   teamNames: { A: '5반', B: '6반' },
   topics: [...ALL_TOPIC_IDS],
@@ -39,10 +39,10 @@ export const DEFAULT_CONFIG = {
   combatLossRate: 0.25,
   combatFrontCap: 20,
   frontMoveSpeed: 7,
-  baseDamageRate: 0.22,
+  baseDamageRate: 0.2,
   baseDamageCap: 40,
-  towerDamageRate: 0.04,
-  towerDpsMult: 1.8, // tower shooting strength multiplier (was 1.0)
+  towerDamageRate: 0.02,
+  towerDpsMult: 1.8, // tower shooting strength multiplier
   towerDamageCap: 18,
   towerRange: 18,
   towerStopMargin: 6,
@@ -53,11 +53,11 @@ export const DEFAULT_CONFIG = {
   noiseBonusSoldiers: 2,
   // Tower time decay (guarantees towers fall even in evenly matched games)
   outerDecayStartSec: 120,
-  outerDecayPerSec: 0.40,
+  outerDecayPerSec: 1.25,
   innerDecayStartSec: 600,
-  innerDecayPerSec: 0.50,
-  // Final assault: citadel siege damage ramps up after this point (off by default; see SIM_BALANCE)
-  finalAssaultStartSec: Infinity,
+  innerDecayPerSec: 1.9,
+  // Final assault: citadel siege damage ramps up after this point (x2 at 35:00, x3 at 37:00)
+  finalAssaultStartSec: 1980,
   finalAssaultRampSec: 120,
 };
 
