@@ -41,7 +41,7 @@ export const DEFAULT_CONFIG = {
   frontMoveSpeed: 7,
   baseDamageRate: 0.2,
   baseDamageCap: 40,
-  towerDamageRate: 0.02,
+  towerDamageRate: 0.035,
   towerDpsMult: 1.8, // tower shooting strength multiplier
   towerDamageCap: 18,
   towerRange: 18,
@@ -51,14 +51,19 @@ export const DEFAULT_CONFIG = {
   wrongCooldownSec: 3,
   noiseBonusInterval: 10,
   noiseBonusSoldiers: 2,
-  // Tower time decay (guarantees towers fall even in evenly matched games)
+  // Tower time decay (off: towers no longer crumble on their own; the late-game tower fade below breaks even games)
   outerDecayStartSec: 120,
-  outerDecayPerSec: 1.25,
+  outerDecayPerSec: 0,
   innerDecayStartSec: 600,
-  innerDecayPerSec: 1.9,
+  innerDecayPerSec: 0,
   // Final assault: citadel siege damage ramps up after this point (x2 at 35:00, x3 at 37:00)
   finalAssaultStartSec: 1980,
   finalAssaultRampSec: 120,
+  // Late game (no time decay): from towerLateStartSec, tower shots fade toward towerFadeMin and soldier damage to towers ramps up
+  towerLateStartSec: 1500,
+  towerFadeSec: 600,
+  towerFadeMin: 0.3,
+  towerSiegeRampSec: 300,
 };
 
 // Balance used only by the home-page AI simulation (display.html?sim=1), tuned against its bots
@@ -66,10 +71,11 @@ export const DEFAULT_CONFIG = {
 export const SIM_BALANCE = {
   baseMaxHp: 5500,
   baseDamageRate: 0.2,
-  towerDamageRate: 0.02,
+  towerDamageRate: 0.035,
   towerDpsMult: 1.8,
-  outerDecayPerSec: 1.25,
-  innerDecayPerSec: 1.9,
+  outerDecayPerSec: 0,
+  innerDecayPerSec: 0,
+  towerLateStartSec: 1500,
   finalAssaultStartSec: 1980,
   finalAssaultRampSec: 120,
 };
@@ -77,7 +83,7 @@ export const SIM_BALANCE = {
 export const SIM_BALANCE_LARGE = {
   ...SIM_BALANCE,
   baseDamageRate: 0.15,
-  towerDamageRate: 0.015,
+  towerDamageRate: 0.026,
   towerDpsMult: 3.6,
 };
 
@@ -1286,6 +1292,10 @@ export class Game {
     }
 
     // 3. Towers shoot enemies in range (mitigated by squad DEF + team army DEF)
+    // Late game: towers' shots weaken and soldiers hit towers harder, so even games still break open
+    const lateSec = Math.max(0, this.elapsed - this.cfg.towerLateStartSec);
+    const towerFade = Math.max(this.cfg.towerFadeMin, 1 - lateSec / this.cfg.towerFadeSec);
+    const towerSiege = 1 + lateSec / this.cfg.towerSiegeRampSec;
     for (const tw of lane.towers) {
       tw.shooting = false;
       if (tw.level <= 0 || tw.hp <= 0) continue;
@@ -1296,7 +1306,7 @@ export class Game {
         tw.shooting = true;
         const hpRatio = tw.hp / tw.maxHp;
         const enemyDef = enemyTeam === 'A' ? defA : defB;
-        const baseDps = (0.90 + 0.45 * tw.level) * this.cfg.towerDpsMult;
+        const baseDps = (0.90 + 0.45 * tw.level) * this.cfg.towerDpsMult * towerFade;
         const kills = (baseDps * (0.45 + 0.55 * hpRatio) * dt) / enemyDef;
         this._applyPoolLoss(enemyPool, kills);
       }
@@ -1329,7 +1339,7 @@ export class Game {
           if (lane.front <= stopPos + 1.5 && nextFront >= stopPos) {
             nextFront = Math.min(nextFront, stopPos);
             lane.blockedBy = { team: 'B', slot };
-            const dmg = this.cfg.towerDamageRate * Math.min(powA, this.cfg.towerDamageCap) * offA * dt;
+            const dmg = this.cfg.towerDamageRate * towerSiege * Math.min(powA, this.cfg.towerDamageCap) * offA * dt;
             tw.hp = Math.max(0, tw.hp - dmg);
             if (tw.hp <= 0) {
               this._destroyTower(lane, tw);
@@ -1349,7 +1359,7 @@ export class Game {
           if (lane.front >= stopPos - 1.5 && nextFront <= stopPos) {
             nextFront = Math.max(nextFront, stopPos);
             lane.blockedBy = { team: 'A', slot };
-            const dmg = this.cfg.towerDamageRate * Math.min(powB, this.cfg.towerDamageCap) * offB * dt;
+            const dmg = this.cfg.towerDamageRate * towerSiege * Math.min(powB, this.cfg.towerDamageCap) * offB * dt;
             tw.hp = Math.max(0, tw.hp - dmg);
             if (tw.hp <= 0) {
               this._destroyTower(lane, tw);
