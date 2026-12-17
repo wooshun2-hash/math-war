@@ -50,6 +50,11 @@ export const DEFAULT_CONFIG = {
   wrongCooldownSec: 3,
   noiseBonusInterval: 10,
   noiseBonusSoldiers: 2,
+  // Tower time decay (guarantees towers fall even in evenly matched games)
+  outerDecayStartSec: 120,
+  outerDecayPerSec: 1.8, // 2000HP outer falls by ~20 min even untouched
+  innerDecayStartSec: 600,
+  innerDecayPerSec: 2.6, // 3200HP inner falls by ~30 min even untouched -> even matches end ~31-33 min
 };
 
 export class Game {
@@ -1196,17 +1201,17 @@ export class Game {
     const buffA = this._getArmyBuffs('A');
     const buffB = this._getArmyBuffs('B');
 
-    // 0. LoL-style time decay on towers (gradually weakens over the 30-min match so games always progress)
+    // 0. LoL-style time decay on towers (guarantees towers fall so even matches end with a citadel kill before 35 min)
     for (const tw of lane.towers) {
       if (tw.level <= 0 || tw.hp <= 0) continue;
       const isInner = tw.slot === 0 || tw.slot === 3;
       const outerSlot = tw.team === 'A' ? 1 : 2;
       const outerDown = lane.towers[outerSlot].level <= 0;
       let decayPerSec = 0;
-      if (!isInner && this.elapsed >= 120) {
-        decayPerSec = 0.40; // 1st outer tower decays starting at 2 min
-      } else if (isInner && (outerDown || this.elapsed >= 600)) {
-        decayPerSec = 0.50; // 2nd inner tower decays once outer falls or after 10 min
+      if (!isInner && this.elapsed >= this.cfg.outerDecayStartSec) {
+        decayPerSec = this.cfg.outerDecayPerSec; // 1st outer tower decays starting at 2 min
+      } else if (isInner && (outerDown || this.elapsed >= this.cfg.innerDecayStartSec)) {
+        decayPerSec = this.cfg.innerDecayPerSec; // 2nd inner tower decays once outer falls or after 10 min
       }
       if (decayPerSec > 0) {
         tw.hp = Math.max(0, tw.hp - decayPerSec * dt);
