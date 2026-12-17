@@ -30,7 +30,7 @@ export const DEFAULT_CONFIG = {
   lang: 'ko', // 'ko' | 'en'
   noiseThreshold: 45,
   timeScale: 1.0,
-  baseMaxHp: 6000,
+  baseMaxHp: 4500,
   mode: 'vs', // 'vs' (two classes) | 'intra' (single class)
   teamNames: { A: '5반', B: '6반' },
   topics: [...ALL_TOPIC_IDS],
@@ -39,10 +39,10 @@ export const DEFAULT_CONFIG = {
   combatLossRate: 0.25,
   combatFrontCap: 20,
   frontMoveSpeed: 7,
-  baseDamageRate: 0.41,
+  baseDamageRate: 0.22,
   baseDamageCap: 40,
-  towerDamageRate: 0.107, // soldier damage to towers (was 0.04: towers were near-unkillable)
-  towerDpsMult: 0.54, // tower shooting strength multiplier (was 1.0)
+  towerDamageRate: 0.04,
+  towerDpsMult: 1.0, // tower shooting strength multiplier
   towerDamageCap: 18,
   towerRange: 18,
   towerStopMargin: 6,
@@ -53,12 +53,32 @@ export const DEFAULT_CONFIG = {
   noiseBonusSoldiers: 2,
   // Tower time decay (guarantees towers fall even in evenly matched games)
   outerDecayStartSec: 120,
-  outerDecayPerSec: 0.86, // safety net: untouched outer towers still crumble late
+  outerDecayPerSec: 0.40,
   innerDecayStartSec: 600,
-  innerDecayPerSec: 1.48,
-  // Final assault: citadel siege damage ramps up after this point (x2 at +2min, x3 at +4min)
+  innerDecayPerSec: 0.50,
+  // Final assault: citadel siege damage ramps up after this point (off by default; see SIM_BALANCE)
+  finalAssaultStartSec: Infinity,
+  finalAssaultRampSec: 120,
+};
+
+// Balance used only by the home-page AI simulation (display.html?sim=1), tuned against its bots
+// (which also buy stat upgrades). 10v10: even ~35 min, 1.25x ~26 min, 1.4x ~24 min, all by citadel kill.
+export const SIM_BALANCE = {
+  baseMaxHp: 5500,
+  baseDamageRate: 0.2,
+  towerDamageRate: 0.02,
+  towerDpsMult: 1.5,
+  outerDecayPerSec: 1.25,
+  innerDecayPerSec: 1.9,
   finalAssaultStartSec: 1980,
   finalAssaultRampSec: 120,
+};
+// 20v20 fields twice the troops, so siege damage is lowered and towers hit harder to keep the same pacing.
+export const SIM_BALANCE_LARGE = {
+  ...SIM_BALANCE,
+  baseDamageRate: 0.15,
+  towerDamageRate: 0.015,
+  towerDpsMult: 3.0,
 };
 
 export class Game {
@@ -1205,7 +1225,7 @@ export class Game {
     const buffA = this._getArmyBuffs('A');
     const buffB = this._getArmyBuffs('B');
 
-    // 0. LoL-style time decay on towers (guarantees towers fall so even matches end with a citadel kill before 35 min)
+    // 0. LoL-style time decay on towers
     for (const tw of lane.towers) {
       if (tw.level <= 0 || tw.hp <= 0) continue;
       const isInner = tw.slot === 0 || tw.slot === 3;
