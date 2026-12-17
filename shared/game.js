@@ -42,6 +42,7 @@ export const DEFAULT_CONFIG = {
   baseDamageRate: 0.22,
   baseDamageCap: 40,
   towerDamageRate: 0.04,
+  towerDpsMult: 1.0, // tower shooting strength multiplier
   towerDamageCap: 18,
   towerRange: 18,
   towerStopMargin: 6,
@@ -50,6 +51,34 @@ export const DEFAULT_CONFIG = {
   wrongCooldownSec: 3,
   noiseBonusInterval: 10,
   noiseBonusSoldiers: 2,
+  // Tower time decay (guarantees towers fall even in evenly matched games)
+  outerDecayStartSec: 120,
+  outerDecayPerSec: 0.40,
+  innerDecayStartSec: 600,
+  innerDecayPerSec: 0.50,
+  // Final assault: citadel siege damage ramps up after this point (off by default; see SIM_BALANCE)
+  finalAssaultStartSec: Infinity,
+  finalAssaultRampSec: 120,
+};
+
+// Balance used only by the home-page AI simulation (display.html?sim=1), tuned against its bots
+// (which also buy stat upgrades). 10v10: even ~35 min, 1.25x ~29 min, 1.4x ~24.5 min, all by citadel kill.
+export const SIM_BALANCE = {
+  baseMaxHp: 5500,
+  baseDamageRate: 0.2,
+  towerDamageRate: 0.02,
+  towerDpsMult: 1.8,
+  outerDecayPerSec: 1.25,
+  innerDecayPerSec: 1.9,
+  finalAssaultStartSec: 1980,
+  finalAssaultRampSec: 120,
+};
+// 20v20 fields twice the troops, so siege damage is lowered and towers hit harder to keep the same pacing.
+export const SIM_BALANCE_LARGE = {
+  ...SIM_BALANCE,
+  baseDamageRate: 0.15,
+  towerDamageRate: 0.015,
+  towerDpsMult: 3.6,
 };
 
 export class Game {
@@ -1196,17 +1225,17 @@ export class Game {
     const buffA = this._getArmyBuffs('A');
     const buffB = this._getArmyBuffs('B');
 
-    // 0. LoL-style time decay on towers (gradually weakens over the 30-min match so games always progress)
+    // 0. LoL-style time decay on towers
     for (const tw of lane.towers) {
       if (tw.level <= 0 || tw.hp <= 0) continue;
       const isInner = tw.slot === 0 || tw.slot === 3;
       const outerSlot = tw.team === 'A' ? 1 : 2;
       const outerDown = lane.towers[outerSlot].level <= 0;
       let decayPerSec = 0;
-      if (!isInner && this.elapsed >= 120) {
-        decayPerSec = 0.40; // 1st outer tower decays starting at 2 min
-      } else if (isInner && (outerDown || this.elapsed >= 600)) {
-        decayPerSec = 0.50; // 2nd inner tower decays once outer falls or after 10 min
+      if (!isInner && this.elapsed >= this.cfg.outerDecayStartSec) {
+        decayPerSec = this.cfg.outerDecayPerSec; // 1st outer tower decays starting at 2 min
+      } else if (isInner && (outerDown || this.elapsed >= this.cfg.innerDecayStartSec)) {
+        decayPerSec = this.cfg.innerDecayPerSec; // 2nd inner tower decays once outer falls or after 10 min
       }
       if (decayPerSec > 0) {
         tw.hp = Math.max(0, tw.hp - decayPerSec * dt);
@@ -1267,7 +1296,7 @@ export class Game {
         tw.shooting = true;
         const hpRatio = tw.hp / tw.maxHp;
         const enemyDef = enemyTeam === 'A' ? defA : defB;
-        const baseDps = 0.90 + 0.45 * tw.level;
+        const baseDps = (0.90 + 0.45 * tw.level) * this.cfg.towerDpsMult;
         const kills = (baseDps * (0.45 + 0.55 * hpRatio) * dt) / enemyDef;
         this._applyPoolLoss(enemyPool, kills);
       }
@@ -1337,12 +1366,13 @@ export class Game {
     lane.front = Math.max(minFront, Math.min(maxFront, nextFront));
 
     // 5. Base siege damage when front reaches enemy base (scaled by attacking squad's ATK/SPD)
+    const siegeMult = 1 + Math.max(0, this.elapsed - this.cfg.finalAssaultStartSec) / this.cfg.finalAssaultRampSec;
     if (lane.front >= maxFront - 0.5 && powA > 0.05) {
-      const dmg = this.cfg.baseDamageRate * Math.min(powA, this.cfg.baseDamageCap) * offA * dt;
+      const dmg = this.cfg.baseDamageRate * siegeMult * Math.min(powA, this.cfg.baseDamageCap) * offA * dt;
       this.teams.B.baseHp = Math.max(0, this.teams.B.baseHp - dmg);
     }
     if (lane.front <= minFront + 0.5 && powB > 0.05) {
-      const dmg = this.cfg.baseDamageRate * Math.min(powB, this.cfg.baseDamageCap) * offB * dt;
+      const dmg = this.cfg.baseDamageRate * siegeMult * Math.min(powB, this.cfg.baseDamageCap) * offB * dt;
       this.teams.A.baseHp = Math.max(0, this.teams.A.baseHp - dmg);
     }
 

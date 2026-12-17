@@ -4,7 +4,7 @@ import { BattleScene } from './engine/BattleScene.js';
 import { MicMonitor } from './mic.js';
 import { SoundFX, BgmPlayer } from './sfx.js';
 import { LANE_IDS, LANE_LABELS } from '../../shared/map.js';
-import { Game, statUpgradeCost } from '../../shared/game.js';
+import { Game, statUpgradeCost, SIM_BALANCE, SIM_BALANCE_LARGE } from '../../shared/game.js';
 import { LANG, IS_EN, L, withLangPrefix } from '../../shared/i18n.js';
 
 const LANE_LABELS_EN = { top: 'Top Lane', mid: 'Mid Lane', bot: 'Bot Lane' };
@@ -1049,6 +1049,7 @@ function startLocalSim() {
   const skillB = ratioVal < 1 ? 1 / ratioVal : 1.0;
 
   simGame = new Game({
+    ...(perTeam >= 20 ? SIM_BALANCE_LARGE : SIM_BALANCE),
     lang: LANG,
     teamNames: IS_EN ? { A: 'Blue (AI)', B: 'Red (AI)' } : { A: '5반(AI)', B: '6반(AI)' },
     timeScale: simSpeed,
