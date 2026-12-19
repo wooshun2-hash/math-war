@@ -99,7 +99,8 @@ export const CURRICULUM_EN = [
           { id: 'en_g6_dec', label: 'Dividing Decimals' },
           { id: 'en_g6_ratio', label: 'Ratios & Percentages' },
           { id: 'en_g6_vol', label: 'Volume & Surface Area' },
-          { id: 'en_g6_circle', label: 'Circles (π = 3.14)' },
+          // Circles are Grade 7 in US Common Core: offered as an optional preview, not selected by default
+          { id: 'en_g6_circle', label: 'Circles (π = 3.14) · Grade 7 Preview', extension: true },
         ],
       },
     ],
@@ -114,12 +115,13 @@ export const MATH_TOPICS_EN = CURRICULUM_EN.flatMap((g) =>
       semester: s.semester,
       shortLabel: u.label,
       label: `G${g.grade} · ${u.label}`,
+      extension: !!u.extension,
     }))
   )
 );
 
 export const ALL_TOPIC_IDS_EN = MATH_TOPICS_EN.map((t) => t.id);
-export const DEFAULT_TOPIC_IDS_EN = MATH_TOPICS_EN.filter((t) => t.grade === 6).map((t) => t.id);
+export const DEFAULT_TOPIC_IDS_EN = MATH_TOPICS_EN.filter((t) => t.grade === 6 && !t.extension).map((t) => t.id);
 
 export const UNIT_GENS_EN = {
   // ---------------- Grade 3 ----------------
