@@ -42,7 +42,7 @@ export const DEFAULT_CONFIG = {
   baseDamageRate: 0.2,
   baseDamageCap: 40,
   towerDamageRate: 0.035,
-  towerDpsMult: 1.8, // tower shooting strength multiplier
+  towerDpsMult: 2.4, // tower shooting strength multiplier
   towerDamageCap: 18,
   towerRange: 18,
   towerStopMargin: 6,
@@ -60,10 +60,12 @@ export const DEFAULT_CONFIG = {
   finalAssaultStartSec: 1980,
   finalAssaultRampSec: 120,
   // Late game (no time decay): from towerLateStartSec, tower shots fade toward towerFadeMin and soldier damage to towers ramps up
-  towerLateStartSec: 1500,
+  towerLateStartSec: 1320,
   towerFadeSec: 600,
   towerFadeMin: 0.3,
   towerSiegeRampSec: 300,
+  // Class-size compensation (see _calcSpawnMultiplier)
+  popMax: 2.5,
 };
 
 // Balance used only by the home-page AI simulation (display.html?sim=1), tuned against its bots
@@ -72,10 +74,10 @@ export const SIM_BALANCE = {
   baseMaxHp: 5500,
   baseDamageRate: 0.2,
   towerDamageRate: 0.035,
-  towerDpsMult: 1.8,
+  towerDpsMult: 2.4,
   outerDecayPerSec: 0,
   innerDecayPerSec: 0,
-  towerLateStartSec: 1500,
+  towerLateStartSec: 1320,
   finalAssaultStartSec: 1980,
   finalAssaultRampSec: 120,
 };
@@ -84,7 +86,7 @@ export const SIM_BALANCE_LARGE = {
   ...SIM_BALANCE,
   baseDamageRate: 0.15,
   towerDamageRate: 0.026,
-  towerDpsMult: 3.6,
+  towerDpsMult: 4.8,
 };
 
 export class Game {
@@ -785,12 +787,7 @@ export class Game {
     const stage = TIMELINE[this.stageIdx] || TIMELINE[0];
     const phaseMult = stage.spawnMult || 1.0;
 
-    // Population balance factor (0.7 ~ 1.4)
-    const countA = Math.max(1, this._countConnected('A'));
-    const countB = Math.max(1, this._countConnected('B'));
-    const myCount = team === 'A' ? countA : countB;
-    const oppCount = team === 'A' ? countB : countA;
-    const popFactor = Math.max(0.7, Math.min(1.4, oppCount / myCount));
+    const popFactor = this._popFactor(team);
 
     // Comeback factor: if my base HP ratio < 80% of opponent's base HP ratio -> x1.15
     const myTm = this.teams[team];
@@ -806,6 +803,17 @@ export class Game {
     const baseLevelFactor = 1 + myTm.baseLevel * 0.04;
 
     return phaseMult * popFactor * comebackFactor * streakFactor * baseLevelFactor;
+  }
+
+  // Class-size compensation: the smaller class spawns proportionally more soldiers per answer
+  // (only soldiers: also scaling EXP/elites/objective points over-favors the smaller class in sims).
+  _popFactor(team) {
+    const countA = Math.max(1, this._countConnected('A'));
+    const countB = Math.max(1, this._countConnected('B'));
+    const myCount = team === 'A' ? countA : countB;
+    const oppCount = team === 'A' ? countB : countA;
+    const popMax = this.cfg.popMax; // covers class-size gaps up to 2.5x (e.g. 20 vs 8)
+    return Math.max(1 / popMax, Math.min(popMax, oppCount / myCount));
   }
 
   _countConnected(team) {
