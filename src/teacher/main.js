@@ -113,10 +113,14 @@ function applyTeacherStaticI18n() {
   document.querySelectorAll('.copy-btn').forEach((el) => (el.textContent = 'Copy'));
 
   if (dashH2s[1]) dashH2s[1].textContent = 'Match Controls';
-  document.getElementById('ctl-start').textContent = '⚔️ Start Battle';
-  document.getElementById('ctl-pause').textContent = '⏸️ Pause';
-  document.getElementById('ctl-resume').textContent = '▶️ Resume';
-  document.getElementById('ctl-end').textContent = '🏁 End Match';
+  const ctlStart = document.getElementById('ctl-start');
+  if (ctlStart) ctlStart.textContent = '⚔️ Start Battle';
+  const ctlPause = document.getElementById('ctl-pause');
+  if (ctlPause) ctlPause.textContent = '⏸️ Pause';
+  const ctlResume = document.getElementById('ctl-resume');
+  if (ctlResume) ctlResume.textContent = '▶️ Resume';
+  const ctlEnd = document.getElementById('ctl-end');
+  if (ctlEnd) ctlEnd.textContent = '🏁 End Match';
 
   if (dashH2s[2]) dashH2s[2].textContent = 'Live Balance & Quiet Bonus';
   const slLabels = document.querySelectorAll('.slider-row label span');
