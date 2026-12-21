@@ -39,10 +39,10 @@ export const DEFAULT_CONFIG = {
   combatLossRate: 0.25,
   combatFrontCap: 20,
   frontMoveSpeed: 7,
-  baseDamageRate: 0.22,
+  baseDamageRate: 0.35,
   baseDamageCap: 40,
-  towerDamageRate: 0.04,
-  towerDamageCap: 18,
+  towerDamageRate: 0.18,
+  towerDamageCap: 28,
   towerRange: 18,
   towerStopMargin: 6,
   baseStopMargin: 12,
@@ -1204,9 +1204,9 @@ export class Game {
       const outerDown = lane.towers[outerSlot].level <= 0;
       let decayPerSec = 0;
       if (!isInner && this.elapsed >= 120) {
-        decayPerSec = 0.40; // 1st outer tower decays starting at 2 min
+        decayPerSec = 0.95; // 1st outer tower decays starting at 2 min
       } else if (isInner && (outerDown || this.elapsed >= 600)) {
-        decayPerSec = 0.50; // 2nd inner tower decays once outer falls or after 10 min
+        decayPerSec = 1.15; // 2nd inner tower decays once outer falls or after 10 min
       }
       if (decayPerSec > 0) {
         tw.hp = Math.max(0, tw.hp - decayPerSec * dt);
@@ -1267,7 +1267,7 @@ export class Game {
         tw.shooting = true;
         const hpRatio = tw.hp / tw.maxHp;
         const enemyDef = enemyTeam === 'A' ? defA : defB;
-        const baseDps = 0.90 + 0.45 * tw.level;
+        const baseDps = 0.55 + 0.30 * tw.level;
         const kills = (baseDps * (0.45 + 0.55 * hpRatio) * dt) / enemyDef;
         this._applyPoolLoss(enemyPool, kills);
       }
