@@ -46,6 +46,8 @@ export const DEFAULT_CONFIG = {
   towerDamageCap: 18,
   towerRange: 18,
   towerStopMargin: 6,
+  citadelDps: 3.6, // citadel shooting strength per lane: 2x an inner tower (0.90 + 0.45 * Lv2 = 1.8); also scaled by towerDpsMult
+  citadelRange: 24,
   baseStopMargin: 12,
   problemTimeoutSec: 90,
   wrongCooldownSec: 3,
@@ -56,13 +58,13 @@ export const DEFAULT_CONFIG = {
   outerDecayPerSec: 0,
   innerDecayStartSec: 600,
   innerDecayPerSec: 0,
-  // Final assault: citadel siege damage ramps up after this point (x2 at 35:00, x3 at 37:00)
-  finalAssaultStartSec: 1980,
+  // Final assault: citadel siege damage ramps up after this point (x2 at 33:00, x3 at 35:00)
+  finalAssaultStartSec: 1860,
   finalAssaultRampSec: 120,
   // Late game (no time decay): from towerLateStartSec, tower shots fade toward towerFadeMin and soldier damage to towers ramps up
   towerLateStartSec: 1320,
   towerFadeSec: 600,
-  towerFadeMin: 0.3,
+  towerFadeMin: 0.15,
   towerSiegeRampSec: 300,
   // Class-size compensation (see _calcSpawnMultiplier)
   popMax: 2.5,
@@ -78,7 +80,7 @@ export const SIM_BALANCE = {
   outerDecayPerSec: 0,
   innerDecayPerSec: 0,
   towerLateStartSec: 1320,
-  finalAssaultStartSec: 1980,
+  finalAssaultStartSec: 1860,
   finalAssaultRampSec: 120,
 };
 // 20v20 fields twice the troops, so siege damage is lowered and towers hit harder to keep the same pacing.
@@ -1320,6 +1322,19 @@ export class Game {
       }
     }
 
+    // 3b. Citadels shoot besiegers on each lane (same late-game fade as towers, but never weakened by lost HP)
+    lane.baseShooting = { A: false, B: false };
+    for (const team of ['A', 'B']) {
+      const enemyTeam = team === 'A' ? 'B' : 'A';
+      const enemyPool = lane.pool[enemyTeam];
+      const distToBase = team === 'A' ? lane.front : lane.total - lane.front;
+      if (this.cfg.citadelDps <= 0 || distToBase > this.cfg.citadelRange) continue;
+      if (this.teams[team].baseHp <= 0 || enemyPool.n + 8 * enemyPool.e <= 0.1) continue;
+      lane.baseShooting[team] = true;
+      const enemyDef = enemyTeam === 'A' ? defA : defB;
+      this._applyPoolLoss(enemyPool, (this.cfg.citadelDps * this.cfg.towerDpsMult * towerFade * dt) / enemyDef);
+    }
+
     // Recompute power after casualties
     const powA = lane.pool.A.n + 8 * lane.pool.A.e;
     const powB = lane.pool.B.n + 8 * lane.pool.B.e;
@@ -1772,6 +1787,7 @@ export class Game {
           destroyed: tw.destroyed,
           shooting: tw.shooting,
         })),
+        baseShooting: { A: Boolean(l.baseShooting?.A), B: Boolean(l.baseShooting?.B) },
         clashing: l.clashing,
         inCombat: l.inCombat,
       };

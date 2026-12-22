@@ -230,6 +230,8 @@ export class BuildingManager {
         collapsed: false,
         collapseProgress: 0,
         fireworkTimer: 0,
+        shootTargets: [], // [{ laneId, dist }] lanes with besiegers in citadel range
+        shootTimer: 0,
       };
       this._setBaseLevelModel(team, 0);
     }
@@ -412,6 +414,10 @@ export class BuildingManager {
       const b = this.bases[team];
       const lost = snap.status === 'ended' && snap.result && snap.result.winner !== 'draw' && snap.result.winner !== team;
       b.collapsed = lost || tm.baseHp <= 0;
+      b.shootTargets =
+        snap.status === 'playing' && !b.collapsed
+          ? LANE_IDS.filter((id) => snap.lanes[id].baseShooting?.[team]).map((id) => ({ laneId: id, dist: snap.lanes[id].front }))
+          : [];
     }
 
     // Sync towers
@@ -469,6 +475,27 @@ export class BuildingManager {
           b.baseY + 5,
           pos.z + (Math.random() - 0.5) * 10
         );
+      }
+
+      // Citadel fires cannonballs at besiegers (same target point as the towers: the lane front)
+      if (b.shootTargets.length) {
+        b.shootTimer -= dt;
+        if (b.shootTimer <= 0) {
+          b.shootTimer = 0.55;
+          const pos = BASE_POS[team];
+          for (const { laneId, dist } of b.shootTargets) {
+            const target = sampleLane(laneId, dist);
+            this.effects.spawnCannonball(
+              new THREE.Vector3(pos.x, b.baseY + 12, pos.z),
+              new THREE.Vector3(
+                target.x + (Math.random() - 0.5) * 4,
+                getTerrainHeight(target.x, target.z) + 1.2,
+                target.z + (Math.random() - 0.5) * 4
+              ),
+              team
+            );
+          }
+        }
       }
 
       // Defeat collapse cutscene

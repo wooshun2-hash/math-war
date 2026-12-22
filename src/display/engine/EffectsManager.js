@@ -65,6 +65,9 @@ export class EffectsManager {
     this.arrows = [];
     this.arrowGeo = new THREE.CylinderGeometry(0.08, 0.08, 2.2, 5);
     this.arrowGeo.rotateX(Math.PI / 2);
+    this.ballGeo = new THREE.SphereGeometry(1.15, 10, 8);
+    this.ballMatA = new THREE.MeshBasicMaterial({ color: 0x35c8ff });
+    this.ballMatB = new THREE.MeshBasicMaterial({ color: 0xff7a1a });
     this.arrowMatA = new THREE.MeshBasicMaterial({ color: 0x99d6ff });
     this.arrowMatB = new THREE.MeshBasicMaterial({ color: 0xffb38a });
 
@@ -363,6 +366,14 @@ export class EffectsManager {
     });
   }
 
+  // Big glowing citadel cannonball: slower, high arc, blast on impact (readable on a classroom TV)
+  spawnCannonball(start, end, team) {
+    const mesh = new THREE.Mesh(this.ballGeo, team === 'A' ? this.ballMatA : this.ballMatB);
+    mesh.position.copy(start);
+    this.scene.add(mesh);
+    this.arrows.push({ mesh, start: start.clone(), end: end.clone(), t: 0, duration: 0.7, arcHeight: 7, blast: true });
+  }
+
   update(dt) {
     const alphaAttr = this.points.geometry.attributes.aAlpha;
     const posAttr = this.points.geometry.attributes.position;
@@ -406,7 +417,8 @@ export class EffectsManager {
       const a = this.arrows[i];
       a.t += dt / a.duration;
       if (a.t >= 1) {
-        this.spawnClashSpark(a.end.x, a.end.y, a.end.z);
+        if (a.blast) this.spawnExplosion(a.end.x, a.end.y, a.end.z, 0.4);
+        else this.spawnClashSpark(a.end.x, a.end.y, a.end.z);
         this.scene.remove(a.mesh);
         this.arrows.splice(i, 1);
         continue;

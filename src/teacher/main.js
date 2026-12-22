@@ -7,6 +7,7 @@ import {
   MATH_TOPICS_EN,
   DEFAULT_TOPIC_IDS_EN,
 } from '../../shared/problems.js';
+import QRCode from 'qrcode';
 import { LANG, IS_EN, L, withLangPrefix } from '../../shared/i18n.js';
 
 const STORAGE_KEY = IS_EN ? 'mathwar_teacher_room_en' : 'mathwar_teacher_room';
@@ -404,6 +405,19 @@ document.getElementById('btn-new-room').addEventListener('click', () => {
   setupPanel.classList.remove('hidden');
 });
 
+function renderJoinQr(key, url, title) {
+  document.getElementById(`qr-title-${key}`).textContent = `📱 ${title}`;
+  document.getElementById(`qr-tip-${key}`).textContent = L(
+    '경기 중 튕긴 학생은 쓰던 기기로 이 QR을 찍으면 골드·강화 그대로 이어서 합니다.',
+    'Dropped out mid-battle? Scan with the same device to continue with gold and upgrades intact.'
+  );
+  QRCode.toCanvas(document.getElementById(`qr-join-${key}`), url, {
+    width: 180,
+    margin: 2,
+    color: { dark: '#0b1220', light: '#ffffff' },
+  }).catch((err) => console.error('QR render error:', err));
+}
+
 function openRoom(data) {
   room = data;
   setupPanel.classList.add('hidden');
@@ -432,6 +446,15 @@ function openRoom(data) {
   document.getElementById('link-display-b').textContent = urlB;
   document.getElementById('open-display-a').href = urlA;
   document.getElementById('open-display-b').href = urlB;
+
+  // Student join / rejoin QR codes (same links as the big-screen lobby QR, always available here mid-battle)
+  const playUrl = `${origin}${withLangPrefix('/play.html', roomLang)}?code=${room.code}`;
+  if (isIntra) {
+    renderJoinQr('intra', playUrl, L('학생 입장 · 재접속 QR', 'Student Join / Rejoin QR'));
+  } else {
+    renderJoinQr('a', `${playUrl}&team=A`, L(`${nameA} 학생 입장 · 재접속 QR`, `${nameA} Join / Rejoin QR`));
+    renderJoinQr('b', `${playUrl}&team=B`, L(`${nameB} 학생 입장 · 재접속 QR`, `${nameB} Join / Rejoin QR`));
+  }
 
   // Configure Hero Big-Screen Header text
   const nsTitle = document.getElementById('next-step-title');
