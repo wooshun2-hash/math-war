@@ -402,6 +402,14 @@
       border-top: 4px solid var(--gold-accent);
     }
     .screen-launch-box.hidden { display: none; }
+    .slb-qr {
+      display: flex; align-items: center; gap: 14px;
+      padding-top: 12px; border-top: 1px solid rgba(200, 155, 60, 0.22);
+    }
+    .slb-qr-canvas { flex: none; border-radius: 8px; background: #fff; }
+    .slb-qr-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .slb-qr-text strong { font-size: 14.5px; color: #fff; }
+    .slb-qr-text span { font-size: 12.5px; line-height: 1.5; color: var(--text-muted); word-break: keep-all; }
     .slb-label {
       font-size: 14.5px;
       font-weight: 900;
@@ -585,6 +593,13 @@
               <button class="mw-btn copy-btn slb-copy-btn" data-target="link-display-intra" type="button">📋 링크 복사</button>
             </div>
             <code id="link-display-intra" class="slb-url"></code>
+            <div class="slb-qr">
+              <canvas id="qr-join-intra" class="slb-qr-canvas"></canvas>
+              <div class="slb-qr-text">
+                <strong id="qr-title-intra"></strong>
+                <span id="qr-tip-intra"></span>
+              </div>
+            </div>
           </div>
 
           <!-- Class-vs-Class Team A Big Screen -->
@@ -595,6 +610,13 @@
               <button class="mw-btn copy-btn slb-copy-btn" data-target="link-display-a" type="button">📋 링크 복사</button>
             </div>
             <code id="link-display-a" class="slb-url"></code>
+            <div class="slb-qr">
+              <canvas id="qr-join-a" class="slb-qr-canvas"></canvas>
+              <div class="slb-qr-text">
+                <strong id="qr-title-a"></strong>
+                <span id="qr-tip-a"></span>
+              </div>
+            </div>
           </div>
 
           <!-- Class-vs-Class Team B Big Screen -->
@@ -605,6 +627,13 @@
               <button class="mw-btn copy-btn slb-copy-btn" data-target="link-display-b" type="button">📋 링크 복사</button>
             </div>
             <code id="link-display-b" class="slb-url"></code>
+            <div class="slb-qr">
+              <canvas id="qr-join-b" class="slb-qr-canvas"></canvas>
+              <div class="slb-qr-text">
+                <strong id="qr-title-b"></strong>
+                <span id="qr-tip-b"></span>
+              </div>
+            </div>
           </div>
         </div>
 
