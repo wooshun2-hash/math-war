@@ -534,9 +534,19 @@ for (const btn of document.querySelectorAll('.kbtn')) {
   btn.addEventListener('click', () => handleKey(btn.dataset.k));
 }
 
+// A clicked button keeps focus, and the browser then "clicks" it again on Enter/Space
+// (e.g. Skip, then Enter = skips the next problem too). In battle these keys only type/submit answers.
+function blockButtonKeyPress(e) {
+  if ((e.key === 'Enter' || e.key === ' ') && !playView.classList.contains('hidden')) e.preventDefault();
+}
+window.addEventListener('keyup', blockButtonKeyPress);
+
 window.addEventListener('keydown', (e) => {
   if (playView.classList.contains('hidden')) return;
-  if (e.key === 'Enter') handleKey('SUBMIT');
+  blockButtonKeyPress(e);
+  if (e.key === 'Enter') {
+    if (!e.repeat) handleKey('SUBMIT');
+  }
   else if (e.key === 'Backspace') handleKey('BS');
   else if (currentAnswerType === 'fraction' && (e.key === 'Tab' || e.key === 'ArrowRight' || e.key === 'ArrowDown')) {
     e.preventDefault();
