@@ -6,10 +6,7 @@ import { L } from '../../../shared/i18n.js';
 const MODEL_MANIFEST = {
   watchTower1: '/assets/models/rts/WatchTower_Lv1.gltf',
   watchTower2: '/assets/models/rts/WatchTower_Lv2.gltf',
-  citadel0: '/assets/models/rts/Citadel_Lv0.gltf',
-  citadel1: '/assets/models/rts/Citadel_Lv1.gltf',
-  citadel2: '/assets/models/rts/Citadel_Lv2.gltf',
-  citadel3: '/assets/models/rts/Citadel_Lv3.gltf',
+  grandCastle: '/assets/models/rts/Citadel_Lv3.gltf',
   wall: '/assets/models/rts/Wall.gltf',
   wallTower: '/assets/models/rts/WallTower.gltf',
   wallGate: '/assets/models/rts/WallGate.gltf',

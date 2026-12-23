@@ -1,4 +1,4 @@
-// Citadels (Lv0~3 with walls, cloth-shader waving flags, gate torches, collapse/fireworks)
+// Citadels (Lv0~1 walled keep, Lv2~3 grand castle, cloth-shader waving flags, gate torches, collapse/fireworks)
 // & 12 Defense Towers (Lv1~3 evolution, empty hologram pads, build/upgrade/destroy animations, arrow volleys)
 import * as THREE from 'three';
 import { BASE_POS, LANE_IDS, TOWER_SPOTS, getTerrainHeight, sampleLane } from '../../../shared/map.js';
@@ -9,6 +9,7 @@ const TEAM_COLOR = {
 };
 
 const GOLD_COLOR = new THREE.Color(0xffc94a);
+const WALL_HALF = 7.8; // half side of the citadel's square curtain wall
 
 function cloneWithTeamTint(sceneRoot, team, isGoldTrim = false) {
   const clone = sceneRoot.clone(true);
@@ -169,49 +170,30 @@ export class BuildingManager {
       ring.position.y = 0.35;
       root.add(ring);
 
-      // Surrounding fortifications (walls, corner towers, barracks)
+      // Closed curtain wall: gate front (+Z), towered back, plain side walls butting into the corner towers.
+      // Hidden from Lv2 on, where the grand castle model brings its own walls.
       const fortGroup = new THREE.Group();
       fortGroup.rotation.y = facing;
       root.add(fortGroup);
+      const curtain = new THREE.Group();
+      fortGroup.add(curtain);
+      this._addModel(curtain, team, 'wallGate', 0, 0.7, WALL_HALF, 0, 9);
+      this._addModel(curtain, team, 'wallTower', 0, 0.7, -WALL_HALF, Math.PI, 9);
+      this._addModel(curtain, team, 'wall', -WALL_HALF, 0.7, 0, -Math.PI / 2, 9);
+      this._addModel(curtain, team, 'wall', WALL_HALF, 0.7, 0, Math.PI / 2, 9);
 
-      const wallPositions = [
-        { x: -11.5, z: 7.2, r: 0.4, key: 'wallTower', sc: 6.2 },
-        { x: 11.5, z: 7.2, r: -0.4, key: 'wallTower', sc: 6.2 },
-        { x: -12.0, z: -5.5, r: 1.25, key: 'wall', sc: 6.8 },
-        { x: 12.0, z: -5.5, r: -1.25, key: 'wall', sc: 6.8 },
-        { x: 0, z: 12.2, r: 0, key: 'wallGate', sc: 6.8 },
-      ];
-      for (const wp of wallPositions) {
-        if (!this.assets.models[wp.key]) continue;
-        const m = cloneWithTeamTint(this.assets.models[wp.key].scene, team, false);
-        m.position.set(wp.x, 0.7, wp.z);
-        m.rotation.y = wp.r;
-        m.scale.setScalar(wp.sc);
-        fortGroup.add(m);
+      // Waving flags & torches flanking the gate
+      for (const side of [-1, 1]) {
+        const flag = this._createFlagBanner(team, 13.5);
+        flag.position.set(side * 6.6, 0.7, 10.4);
+        fortGroup.add(flag);
       }
-
-      if (this.assets.models.barracks) {
-        const bar = cloneWithTeamTint(this.assets.models.barracks.scene, team, false);
-        bar.position.set(-9.5, 0.7, -9.5);
-        bar.rotation.y = 0.7;
-        bar.scale.setScalar(5.8);
-        fortGroup.add(bar);
-      }
-
-      // Waving flags flanking the citadel
-      const flagL = this._createFlagBanner(team, 13.5);
-      flagL.position.set(-8.2, 0.7, 10.6);
-      fortGroup.add(flagL);
-      const flagR = this._createFlagBanner(team, 13.5);
-      flagR.position.set(8.2, 0.7, 10.6);
-      fortGroup.add(flagR);
-
-      // Gate torches
-      const dir = team === 'A' ? 1 : -1;
-      const t1 = this._createTorch(pos.x + dir * 10.5, baseY + 0.5, pos.z - dir * 1.5);
-      const t2 = this._createTorch(pos.x + dir * 4.5, baseY + 0.5, pos.z - dir * 9.5);
-      this.scene.add(t1.group);
-      this.scene.add(t2.group);
+      const torches = [-1, 1].map((side) => {
+        const local = new THREE.Vector3(side * 3.4, 0, 10.6).applyAxisAngle(THREE.Object3D.DEFAULT_UP, facing);
+        const torch = this._createTorch(pos.x + local.x, baseY + 0.5, pos.z + local.z);
+        this.scene.add(torch.group);
+        return torch;
+      });
 
       // Main keep container (swapped on baseLevel 0..3)
       const keepHolder = new THREE.Group();
@@ -223,8 +205,9 @@ export class BuildingManager {
         root,
         keepHolder,
         fortGroup,
+        curtain,
         ring,
-        torches: [t1, t2],
+        torches,
         level: -1,
         baseY,
         collapsed: false,
@@ -243,14 +226,37 @@ export class BuildingManager {
     b.level = level;
     while (b.keepHolder.children.length) b.keepHolder.remove(b.keepHolder.children[0]);
 
-    const key = `citadel${Math.max(0, Math.min(3, level))}`;
-    if (this.assets.models[key]) {
-      const m = cloneWithTeamTint(this.assets.models[key].scene, team, level >= 2);
-      const sc = 9.4 + level * 1.15;
-      m.scale.setScalar(sc);
-      m.position.y = 0.8;
-      b.keepHolder.add(m);
+    const grand = level >= 2;
+    b.curtain.visible = !grand;
+    b.shotHeight = grand ? 15 : 12; // arrows leave from the keep's roofline
+    if (grand) {
+      // Lv2~3: grand castle with its own walls, gold-trimmed
+      this._addModel(b.keepHolder, team, 'grandCastle', 0, 0.8, 0, 0, level >= 3 ? 12.8 : 11.4, true);
+      return;
     }
+    // Lv0~1: twin-towered keep on a stone terrace inside the curtain wall
+    const terrace = new THREE.Mesh(
+      new THREE.BoxGeometry(12.4, 1.6, 12.4),
+      new THREE.MeshStandardMaterial({ color: 0x8b8a82, roughness: 0.85 })
+    );
+    terrace.position.y = 1.5;
+    terrace.receiveShadow = true;
+    b.keepHolder.add(terrace);
+    this._addModel(b.keepHolder, team, 'barracks', 0, 2.3, 0, 0, 7);
+    if (level === 1) {
+      // Lv1: tall watchtowers rise over the two rear corners
+      for (const side of [-1, 1]) this._addModel(b.keepHolder, team, 'watchTower2', side * WALL_HALF, 0.7, -WALL_HALF, 0, 9);
+    }
+  }
+
+  _addModel(parent, team, key, x, y, z, rotY, scale, goldTrim = false) {
+    const asset = this.assets.models[key];
+    if (!asset) return;
+    const m = cloneWithTeamTint(asset.scene, team, goldTrim);
+    m.position.set(x, y, z);
+    m.rotation.y = rotY;
+    m.scale.setScalar(scale);
+    parent.add(m);
   }
 
   _initTowers() {
@@ -477,7 +483,7 @@ export class BuildingManager {
         );
       }
 
-      // Citadel fires cannonballs at besiegers (same target point as the towers: the lane front)
+      // Citadel fires flaming arrows at besiegers (same target point as the towers: the lane front)
       if (b.shootTargets.length) {
         b.shootTimer -= dt;
         if (b.shootTimer <= 0) {
@@ -485,8 +491,8 @@ export class BuildingManager {
           const pos = BASE_POS[team];
           for (const { laneId, dist } of b.shootTargets) {
             const target = sampleLane(laneId, dist);
-            this.effects.spawnCannonball(
-              new THREE.Vector3(pos.x, b.baseY + 12, pos.z),
+            this.effects.spawnFireArrows(
+              new THREE.Vector3(pos.x, b.baseY + b.shotHeight, pos.z),
               new THREE.Vector3(
                 target.x + (Math.random() - 0.5) * 4,
                 getTerrainHeight(target.x, target.z) + 1.2,
