@@ -32,7 +32,7 @@ function applyTeacherStaticI18n() {
   const langSw = document.getElementById('teacher-lang-switch');
   if (langSw) {
     langSw.href = '/teacher.html';
-    langSw.textContent = '🌐 한국어';
+    langSw.textContent = '한국어';
   }
   const homeLk = document.getElementById('teacher-home-link');
   if (homeLk) {
@@ -54,9 +54,9 @@ function applyTeacherStaticI18n() {
     }
   }
   const modeVs = document.getElementById('mode-vs');
-  if (modeVs) modeVs.innerHTML = '<strong>🏫 Class vs Class</strong><span>2 classroom displays · Teacher Ultimate ON</span>';
+  if (modeVs) modeVs.innerHTML = '<strong>Class vs Class</strong><span>2 classroom displays · Teacher Ultimate ON</span>';
   const modeIntra = document.getElementById('mode-intra');
-  if (modeIntra) modeIntra.innerHTML = '<strong>👥 Single-Class Team Battle</strong><span>1 shared display · No Teacher Ultimate</span>';
+  if (modeIntra) modeIntra.innerHTML = '<strong>Single-Class Team Battle</strong><span>1 shared display · No Teacher Ultimate</span>';
 
   const lblA = document.querySelector('.field.team-a label');
   const lblB = document.querySelector('.field.team-b label');
@@ -86,7 +86,7 @@ function applyTeacherStaticI18n() {
     }
     if (steps[1]) {
       steps[1].innerHTML =
-        '<strong>Real-Time 3D Battle & Teacher Skills</strong><span>Battle auto-starts 5s after both classes are ready. Homeroom teachers can trigger 1-min Timeouts (×2) and Territory Purge Ultimate (×1).</span>';
+        '<strong>Real-Time 3D Battle & Teacher Skills</strong><span>Battle auto-starts 5s after both classes are ready. Homeroom teachers can trigger 1-min Timeouts (×2) and Territory Purge Ultimate (×3).</span>';
     }
     if (steps[2]) {
       steps[2].innerHTML =
@@ -94,47 +94,17 @@ function applyTeacherStaticI18n() {
     }
   }
 
-  // Dashboard KPI & Cards
-  const kpiLabels = document.querySelectorAll('.kpi-label');
-  if (kpiLabels[0]) kpiLabels[0].textContent = 'ROOM CODE (6-DIGIT)';
-  if (kpiLabels[1]) kpiLabels[1].textContent = 'TIME REMAINING';
-  const kpiSubs = document.querySelectorAll('.kpi-sub');
-  if (kpiSubs[0]) kpiSubs[0].textContent = 'Share with students';
-  if (kpiSubs[1]) kpiSubs[1].textContent = 'Waiting for battle';
-
-  const dashH2s = document.querySelectorAll('#dash .card h2');
-  if (dashH2s[0]?.querySelector('span')) dashH2s[0].querySelector('span').textContent = 'Classroom Big Screen';
-  const linkTip = document.getElementById('link-qr-tip');
-  if (linkTip) linkTip.textContent = '💡 Opening the Big Screen automatically displays the student QR code and 6-digit room code.';
+  // Dashboard: elements carry their own English label
+  document.querySelectorAll('[data-en]').forEach((el) => (el.textContent = el.dataset.en));
   const btnNew = document.getElementById('btn-new-room');
   if (btnNew) btnNew.textContent = 'New Room';
-  const rowIntraSpan = document.querySelector('#row-display-intra span');
-  if (rowIntraSpan) rowIntraSpan.textContent = 'Shared Big Screen';
-  document.querySelectorAll('.link-open-btn').forEach((el) => (el.textContent = 'Open'));
-  document.querySelectorAll('.copy-btn').forEach((el) => (el.textContent = 'Copy'));
-
-  if (dashH2s[1]) dashH2s[1].textContent = 'Match Controls';
-  const ctlStart = document.getElementById('ctl-start');
-  if (ctlStart) ctlStart.textContent = '⚔️ Start Battle';
-  const ctlPause = document.getElementById('ctl-pause');
-  if (ctlPause) ctlPause.textContent = '⏸️ Pause';
-  const ctlResume = document.getElementById('ctl-resume');
-  if (ctlResume) ctlResume.textContent = '▶️ Resume';
-  const ctlEnd = document.getElementById('ctl-end');
-  if (ctlEnd) ctlEnd.textContent = '🏁 End Match';
-
-  if (dashH2s[2]) dashH2s[2].textContent = 'Live Balance & Quiet Bonus';
   const slLabels = document.querySelectorAll('.slider-row label span');
   if (slLabels[0]) slLabels[0].textContent = 'Noise Threshold (Quiet Bonus below this)';
   if (slLabels[1]) slLabels[1].textContent = 'Time Speed (Testing)';
   if (slLabels[2]) slLabels[2].textContent = 'Citadel Base HP';
 
-  if (dashH2s[3]) dashH2s[3].textContent = 'Team Battle Status';
-  if (dashH2s[4]) dashH2s[4].textContent = 'Live Herald Log';
-  if (dashH2s[5]?.querySelector('span')) dashH2s[5].querySelector('span').textContent = 'Live Student Monitor & Export';
-
   const btnCsv = document.getElementById('btn-export-csv');
-  if (btnCsv) btnCsv.textContent = '📄 Save PDF Report';
+  if (btnCsv) btnCsv.textContent = 'Save PDF Report';
   const allTab = document.querySelector('.filter-tab[data-filter="all"]');
   if (allTab) allTab.innerHTML = 'All (<span id="cnt-stu-all">0</span>)';
   const ths = document.querySelectorAll('.student-table thead th');
@@ -203,7 +173,7 @@ if (topicTree) {
             `;
           })
           .join('');
-        const semTitle = IS_EN ? `📂 ${g.label} · ${s.label}` : `📂 ${g.grade}학년 ${s.label}`;
+        const semTitle = IS_EN ? `${g.label} · ${s.label}` : `${g.grade}학년 ${s.label}`;
         return `
           <div class="tree-sem" data-sem="${semKey}">
             <div class="tree-row sem-row">
@@ -224,7 +194,7 @@ if (topicTree) {
         <div class="tree-row grade-row">
           <button type="button" class="tree-expander" data-target="grade-body-${g.grade}" aria-label="Toggle">${isExpanded ? '▾' : '▸'}</button>
           <input type="checkbox" class="tree-cb cb-grade" data-grade="${g.grade}" />
-          <span class="tree-label" data-toggle-cb="cb-grade">📁 ${g.label}</span>
+          <span class="tree-label" data-toggle-cb="cb-grade">${g.label}</span>
           <span class="tree-cnt" id="cnt-g${g.grade}"></span>
         </div>
         <div id="grade-body-${g.grade}" class="tree-children ${isExpanded ? '' : 'collapsed'}">
@@ -334,7 +304,7 @@ function renderActiveTopics(topics) {
       ? `<span class="active-topic-chip">${L(`외 ${topics.length - 8}개 단원`, `+${topics.length - 8} more`)}</span>`
       : '';
   activeTopicsBar.innerHTML =
-    `<span style="font-size:11.5px;color:var(--text-muted);align-self:center;margin-right:2px;">${L('출제 단원:', 'Units:')}</span>` +
+    `<span style="font-size:13px;color:var(--text-muted);align-self:center;margin-right:2px;">${L('출제 단원:', 'Units:')}</span>` +
     shown.map((id) => `<span class="active-topic-chip">${escapeHtml(TOPIC_LABEL_MAP[id] || id)}</span>`).join('') +
     more;
 }
@@ -406,7 +376,7 @@ document.getElementById('btn-new-room').addEventListener('click', () => {
 });
 
 function renderJoinQr(key, url, title) {
-  document.getElementById(`qr-title-${key}`).textContent = `📱 ${title}`;
+  document.getElementById(`qr-title-${key}`).textContent = title;
   document.getElementById(`qr-tip-${key}`).textContent = L(
     '경기 중 튕긴 학생은 쓰던 기기로 이 QR을 찍으면 골드·강화 그대로 이어서 합니다.',
     'Dropped out mid-battle? Scan with the same device to continue with gold and upgrades intact.'
@@ -460,12 +430,12 @@ function openRoom(data) {
   const nsTitle = document.getElementById('next-step-title');
   const nsDesc = document.getElementById('next-step-desc');
   if (nsTitle) {
-    nsTitle.textContent = L('📺 교실 큰 화면 열기 · 링크 공유', '📺 Open Classroom Big Screen & Share Link');
+    nsTitle.textContent = L('교실 큰 화면 열기 · 링크 공유', 'Open Classroom Big Screen & Share Link');
   }
   if (nsDesc) {
     nsDesc.innerHTML = isIntra
       ? L(
-          '아래 <strong>[교실 큰 화면 바로 열기]</strong>를 눌러 TV에 띄우면 학생 입장 QR과 대기실이 바로 열립니다.',
+          '아래 <strong>[큰 화면 바로 열기]</strong>를 눌러 TV에 띄우면 학생 입장 QR과 대기실이 바로 열립니다.',
           'Click <strong>[Open Big Screen]</strong> below on your classroom TV to show the student QR code and lobby.'
         )
       : L(
@@ -500,7 +470,8 @@ function connectWs() {
 
   curWs.addEventListener('open', () => {
     if (ws !== curWs) return;
-    connStatus.textContent = L(`🟢 연결됨 (${room.code})`, `🟢 Connected (${room.code})`);
+    connStatus.textContent = L(`연결됨 (${room.code})`, `Connected (${room.code})`);
+    connStatus.dataset.state = 'on';
     teacherPingTimer = setInterval(() => {
       if (ws === curWs && curWs.readyState === WebSocket.OPEN) {
         try { curWs.send(JSON.stringify({ type: 'ping' })); } catch { /* ignore */ }
@@ -509,7 +480,8 @@ function connectWs() {
   });
   curWs.addEventListener('close', () => {
     if (curWs._intentionalClose || ws !== curWs) return;
-    connStatus.textContent = L('🔴 연결 끊김 (재연결 중...)', '🔴 Disconnected (reconnecting...)');
+    connStatus.textContent = L('연결 끊김 (재연결 중...)', 'Disconnected (reconnecting...)');
+    connStatus.dataset.state = 'off';
     setTimeout(() => {
       if (room && ws === curWs) connectWs();
     }, 2000);
@@ -590,12 +562,17 @@ function renderSnap(snap) {
   if (snap.status === 'lobby' && snap.autoStartRemaining > 0) {
     if (clockEl) clockEl.textContent = `00:0${snap.autoStartRemaining}`;
     document.getElementById('timeline-info').textContent = L(
-      `⚔️ 양 반 준비완료 · ${snap.autoStartRemaining}초 뒤 자동 시작!`,
-      `⚔️ Both Ready · Auto-start in ${snap.autoStartRemaining}s!`
+      `양 반 준비완료 · ${snap.autoStartRemaining}초 뒤 자동 시작!`,
+      `Both Ready · Auto-start in ${snap.autoStartRemaining}s!`
     );
   } else {
     if (clockEl) clockEl.textContent = formatClock(snap.stageRemaining);
-    document.getElementById('timeline-info').textContent = `${snap.stageLabel} (${snap.status.toUpperCase()})`;
+    const statusTxt = {
+      lobby: L('전투 대기 중', 'Waiting for battle'),
+      paused: L('일시정지', 'Paused'),
+      ended: L('경기 종료', 'Match ended'),
+    }[snap.status];
+    document.getElementById('timeline-info').textContent = statusTxt || snap.stageLabel;
   }
 
   if (snap.cfg) {
@@ -620,9 +597,6 @@ function renderSnap(snap) {
     const lc = t.toLowerCase();
     const tm = snap.teams[t];
     const pct = Math.max(0, Math.min(100, (tm.baseHp / Math.max(1, tm.baseMaxHp)) * 100));
-    document.getElementById(`t-name-${lc}`).textContent = tm.name;
-    const lvEl = document.getElementById(`t-lv-${lc}`);
-    if (lvEl) lvEl.textContent = L(`군단 Lv${tm.armyLevel ?? 0}`, `Army Lv${tm.armyLevel ?? 0}`);
     const barEl = document.getElementById(`t-bar-${lc}`);
     if (barEl) barEl.style.width = `${pct}%`;
 
@@ -632,13 +606,8 @@ function renderSnap(snap) {
     if (kHp) kHp.textContent = `${tm.baseHp} / ${tm.baseMaxHp}`;
     const kSub = document.getElementById(`kpi-sub-${lc}`);
     if (kSub) {
-      const readyTxt =
-        snap.status === 'lobby'
-          ? tm.ready
-            ? L(' · ✅ 준비완료', ' · ✅ Ready')
-            : L(' · ⏳ 대기중', ' · ⏳ Waiting')
-          : L(` · 군단 Lv${tm.armyLevel ?? 0}`, ` · Army Lv${tm.armyLevel ?? 0}`);
-      kSub.textContent = L(`접속 ${tm.players}명${readyTxt}`, `${tm.players} online${readyTxt}`);
+      const lv = tm.armyLevel ?? 0;
+      kSub.textContent = L(`접속 ${tm.players}명 · 군단 Lv${lv}`, `${tm.players} online · Army Lv${lv}`);
     }
 
     const readyEl = document.getElementById(`t-ready-${lc}`);
@@ -646,14 +615,12 @@ function renderSnap(snap) {
       if (snap.status === 'lobby') {
         readyEl.classList.remove('hidden');
         readyEl.classList.toggle('is-ready', Boolean(tm.ready));
-        readyEl.textContent = tm.ready ? L('✅ 준비완료', '✅ Ready') : L('⏳ 대기 중', '⏳ Waiting');
+        readyEl.textContent = tm.ready ? L('준비완료', 'Ready') : L('대기 중', 'Waiting');
       } else {
         readyEl.classList.add('hidden');
       }
     }
 
-    document.getElementById(`t-players-${lc}`).textContent = L(`접속 인원: ${tm.players}명`, `Students online: ${tm.players}`);
-    document.getElementById(`t-hp-${lc}`).textContent = L(`성채: ${tm.baseHp} / ${tm.baseMaxHp}`, `Citadel: ${tm.baseHp} / ${tm.baseMaxHp}`);
     document.getElementById(`t-gold-${lc}`).textContent = L(
       `경험치: ${tm.exp ?? 0} EXP · 누적 정답 ${tm.totalSolved}개`,
       `EXP: ${tm.exp ?? 0} · Solved: ${tm.totalSolved}`
@@ -665,8 +632,8 @@ function renderSnap(snap) {
       } else {
         const uLeft = tm.ultCharges ?? 3;
         skillsEl.textContent = L(
-          `타임아웃: ${tm.timeoutsLeft ?? 2}회 남음 · 궁극기: ${uLeft > 0 ? `⚡ ${uLeft}회 남음` : '사용 완료'}`,
-          `Timeouts: ${tm.timeoutsLeft ?? 2} left · Ultimate: ${uLeft > 0 ? `⚡ ${uLeft} left` : 'Used'}`
+          `타임아웃: ${tm.timeoutsLeft ?? 2}회 남음 · 궁극기: ${uLeft > 0 ? `${uLeft}회 남음` : '사용 완료'}`,
+          `Timeouts: ${tm.timeoutsLeft ?? 2} left · Ultimate: ${uLeft > 0 ? `${uLeft} left` : 'Used'}`
         );
       }
     }
@@ -730,7 +697,7 @@ function renderTeacherReport(report) {
   const tbody = document.getElementById('student-tbody');
   if (tbody) {
     if (filtered.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:18px;">${L('표시할 학생이 없습니다.', 'No students connected yet.')}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="9" class="empty">${L('표시할 학생이 없습니다.', 'No students connected yet.')}</td></tr>`;
     } else {
       tbody.innerHTML = filtered
         .map((p) => {
@@ -746,7 +713,7 @@ function renderTeacherReport(report) {
               <td>${p.solved} / ${p.wrong} <span style="color:var(--text-muted);">(${p.giveups})</span></td>
               <td class="${accCls}">${accTxt}</td>
               <td>${p.streak} <span style="color:var(--text-muted);">(${L('최대', 'Max')} ${p.maxStreak})</span></td>
-              <td>⚔️ ${p.soldiersSpawned}</td>
+              <td>${p.soldiersSpawned}</td>
               <td>${p.atkLevel}/${p.spdLevel}/${p.defLevel}</td>
               <td><button type="button" class="kick-btn" data-pid="${escapeHtml(p.pid)}" data-name="${escapeHtml(p.name)}">${L('내보내기', 'Kick')}</button></td>
             </tr>
@@ -772,7 +739,7 @@ function renderTeacherReport(report) {
       topicWrap.innerHTML = '';
     } else {
       topicWrap.innerHTML =
-        `<span style="font-size:11.5px;color:var(--text-muted);font-weight:700;">${L('단원별 정답률:', 'Unit Accuracy:')}</span>` +
+        `<span style="font-size:13px;color:var(--text-muted);font-weight:700;">${L('단원별 정답률:', 'Unit Accuracy:')}</span>` +
         entries
           .map((e) => {
             const weak = e.acc !== null && e.acc < 60;
@@ -807,10 +774,12 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
 
   const winnerText = snap?.result
     ? snap.result.winner === 'draw'
-      ? L('🤝 무승부', '🤝 Draw')
-      : L(`🏆 ${teamNames[snap.result.winner] || snap.result.winner} 승리!`, `🏆 ${teamNames[snap.result.winner] || snap.result.winner} Victory!`)
-    : L('📊 경기 진행 중 중간 집계', '📊 Live Match Report');
-  const reasonText = snap?.result?.winReason ? ` · ${snap.result.winReason}` : '';
+      ? L('무승부', 'Draw')
+      : L(`${teamNames[snap.result.winner] || snap.result.winner} 승리!`, `${teamNames[snap.result.winner] || snap.result.winner} Victory!`)
+    : L('경기 진행 중 중간 집계', 'Live Match Report');
+  const reasonText = snap?.result?.winReason || '';
+  // Banner takes the winner's color; draws and mid-match reports stay green
+  const bannerCls = { A: 'win-a', B: 'win-b' }[snap?.result?.winner] || '';
 
   const buildTeamSummary = (t) => {
     const tPlayers = players.filter((p) => p.team === t);
@@ -829,7 +798,8 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
 
   const sumA = buildTeamSummary('A');
   const sumB = buildTeamSummary('B');
-  const medals = ['🥇', '🥈', '🥉'];
+  const solvedAll = sumA.totalSolved + sumB.totalSolved;
+  const shareA = solvedAll > 0 ? (sumA.totalSolved / solvedAll) * 100 : 50;
 
   const renderMvpList = (mvps) =>
     mvps.length
@@ -837,7 +807,7 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
           .map(
             (p, idx) => `
           <div class="mvp-row">
-            <span class="mvp-medal">${medals[idx] || '⭐'}</span>
+            <span class="mvp-medal">${idx + 1}</span>
             <strong class="mvp-name">${escapeHtml(p.name)}</strong>
             <span class="mvp-meta">${p.solved}${L('문제', ' solved')} · ${p.accuracy ?? 0}% · ${L('최대', 'Max')} ${p.maxStreak}${L('연승', ' streak')}</span>
           </div>`
@@ -857,11 +827,13 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
   const topicCardsHtml = topicEntries.length
     ? topicEntries
         .map((e) => {
-          const cls = e.acc !== null && e.acc < 60 ? 'weak' : e.acc !== null && e.acc >= 85 ? 'good' : '';
+          const weak = e.acc !== null && e.acc < 60;
+          const detail = `${e.correct}/${e.attempts}${e.giveup ? `, ${L('포기', 'skip')} ${e.giveup}` : ''}`;
           return `
-            <div class="topic-card ${cls}">
-              <div class="tc-name">${escapeHtml(e.label)}</div>
-              <div class="tc-stat"><strong>${e.acc === null ? '-' : `${e.acc}%`}</strong> (${e.correct}/${e.attempts}${e.giveup ? `, ${L('포기', 'skip')} ${e.giveup}` : ''})</div>
+            <div class="unit ${weak ? 'weak' : ''}">
+              <div class="u-name">${escapeHtml(e.label)}</div>
+              <div class="u-stat"><strong>${e.acc === null ? '-' : `${e.acc}%`}</strong> (${detail})</div>
+              <div class="u-track"><i style="width:${e.acc ?? 0}%"></i></div>
             </div>`;
         })
         .join('')
@@ -877,6 +849,7 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
         .map((p, idx) => {
           const accCls = p.accuracy === null ? '' : p.accuracy >= 80 ? 'badge-good' : p.accuracy >= 50 ? 'badge-mid' : 'badge-low';
           const teamCls = p.team === 'B' ? 'team-b' : 'team-a';
+          const splitCls = idx > 0 && sortedPlayers[idx - 1].team !== p.team ? 'split' : '';
           const weakList = p.weakTopics || [];
           const weakHtml =
             weakList.length > 0
@@ -888,9 +861,9 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
                   .join(' ')
               : (p.solved || 0) > 0
               ? `<span class="ok-pill">${L('전 단원 우수', 'All Strong')}</span>`
-              : `<span style="color:#94a3b8;">-</span>`;
+              : `<span class="none">-</span>`;
           return `
-            <tr>
+            <tr class="${splitCls}">
               <td class="num">${idx + 1}</td>
               <td><span class="team-pill ${teamCls}">${escapeHtml(teamNames[p.team] || p.team)}</span></td>
               <td class="name-cell"><strong>${escapeHtml(p.name)}</strong></td>
@@ -904,7 +877,7 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
             </tr>`;
         })
         .join('')
-    : `<tr><td colspan="10" style="text-align:center;padding:24px;color:#64748b;">${L('참여한 학생 데이터가 없습니다.', 'No student records.')}</td></tr>`;
+    : `<tr><td colspan="10" class="empty-note">${L('참여한 학생 데이터가 없습니다.', 'No student records.')}</td></tr>`;
 
   const html = `<!doctype html>
 <html lang="${IS_EN ? 'en' : 'ko'}">
@@ -913,138 +886,112 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
   <title>${L('수학전쟁 경기 결과 보고서', 'Math War Match Report')} (${room?.code || ''})</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <style>
-    @page { size: A4 portrait; margin: 14mm 14mm 16mm 14mm; }
+    @page { size: A4 portrait; margin: 12mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
-      color: #0f172a;
-      background: #f1f5f9;
-      line-height: 1.45;
-      letter-spacing: -0.02em;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
+      color: #12303d; background: #dfe9eb; line-height: 1.45; letter-spacing: -0.02em; word-break: keep-all;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
     }
     .print-bar {
       position: sticky; top: 0; z-index: 20;
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 24px;
-      background: #0f172a; color: #f8fafc;
-      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 12px 24px; background: #12303d; color: #fff; font-size: 14px;
     }
-    .print-bar .pb-hint { font-size: 13px; color: #cbd5e1; }
     .print-bar button {
-      background: linear-gradient(135deg, #f59e0b, #d97706);
-      color: #fff; border: none; border-radius: 8px;
-      padding: 9px 18px; font-size: 14px; font-weight: 800; cursor: pointer;
+      background: #ffc93c; color: #2b2000; border: 0; border-radius: 9px; flex: none;
+      padding: 11px 18px; font: inherit; font-weight: 800; cursor: pointer;
     }
-    .sheet {
-      max-width: 820px; margin: 22px auto 40px;
-      background: #ffffff; border-radius: 14px;
-      padding: 32px 34px 36px;
-      box-shadow: 0 12px 36px rgba(15, 23, 42, 0.1);
-    }
-    .report-head {
-      display: flex; justify-content: space-between; align-items: flex-end;
-      padding-bottom: 16px; border-bottom: 2.5px solid #1e293b; margin-bottom: 20px;
-    }
-    .rh-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: #b45309; text-transform: uppercase; }
-    .rh-title { font-size: 26px; font-weight: 900; color: #0f172a; margin-top: 2px; letter-spacing: -0.04em; }
-    .rh-meta { text-align: right; font-size: 12.5px; color: #475569; line-height: 1.6; }
-    .winner-banner {
-      background: linear-gradient(135deg, #1e293b, #0f172a);
-      color: #fef3c7; border-radius: 12px;
-      padding: 14px 20px; margin-bottom: 18px;
-      display: flex; justify-content: space-between; align-items: center;
-      border: 1.5px solid #d97706;
-    }
-    .wb-main { font-size: 20px; font-weight: 900; }
-    .wb-sub { font-size: 13px; color: #fde68a; font-weight: 700; }
-    .team-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
-    .t-card {
-      border-radius: 10px; padding: 14px 16px; border: 1.5px solid #e2e8f0; background: #f8fafc;
-      break-inside: avoid;
-    }
-    .t-card.a { border-top: 4px solid #2563eb; }
-    .t-card.b { border-top: 4px solid #dc2626; }
-    .tc-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .tc-title { font-size: 17px; font-weight: 900; }
-    .t-card.a .tc-title { color: #1d4ed8; }
-    .t-card.b .tc-title { color: #b91c1c; }
-    .tc-lv { font-size: 12px; font-weight: 800; background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 999px; }
-    .tc-metrics { display: grid; grid-template-columns: 0.85fr 0.85fr 1.3fr; gap: 8px; margin-bottom: 10px; }
-    .metric { background: #fff; border: 1px solid #e2e8f0; border-radius: 7px; padding: 6px 6px; text-align: center; }
-    .metric span { display: block; font-size: 10.5px; color: #64748b; font-weight: 600; }
-    .metric strong { font-size: 13.5px; color: #0f172a; font-weight: 900; white-space: nowrap; }
-    .mvp-box { border-top: 1px dashed #cbd5e1; padding-top: 8px; }
-    .mvp-label { font-size: 11px; font-weight: 800; color: #475569; margin-bottom: 5px; }
-    .mvp-row { display: flex; align-items: center; gap: 6px; font-size: 12.5px; margin-bottom: 3px; }
-    .mvp-name { min-width: 58px; }
-    .mvp-meta { color: #475569; font-size: 11.5px; }
-    .mvp-empty { font-size: 12px; color: #94a3b8; }
-    .sec-title { font-size: 15px; font-weight: 900; color: #0f172a; margin: 18px 0 10px; display: flex; align-items: center; gap: 6px; }
-    .topic-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
-    .topic-card {
-      border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; background: #f8fafc;
-      break-inside: avoid;
-    }
-    .topic-card.weak { background: #fef2f2; border-color: #fecaca; }
-    .topic-card.weak .tc-stat strong { color: #dc2626; }
-    .topic-card.good { background: #f0fdf4; border-color: #bbf7d0; }
-    .topic-card.good .tc-stat strong { color: #16a34a; }
-    .tc-name { font-size: 12px; font-weight: 700; color: #1e293b; }
-    .tc-stat { font-size: 11.5px; color: #475569; margin-top: 2px; }
-    .empty-note { font-size: 12.5px; color: #94a3b8; padding: 8px 0; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .sheet { max-width: 840px; margin: 24px auto 40px; background: #fff; padding: 34px 36px; }
+    .report-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 14px; }
+    .rh-title { font-size: 25px; font-weight: 900; letter-spacing: -0.045em; line-height: 1.2; }
+    .rh-meta { text-align: right; font-size: 12.5px; color: #526a75; }
+    .rh-meta strong { color: #12303d; }
+
+    .result { background: #1c4a33; color: #fff; border-radius: 14px; padding: 22px 26px 24px; margin-bottom: 22px; break-inside: avoid; }
+    .result.win-a { background: #1858b8; }
+    .result.win-b { background: #ad2825; }
+    .r-main { font-size: 40px; font-weight: 900; letter-spacing: -0.05em; line-height: 1.15; }
+    .r-reason { font-size: 14px; font-weight: 600; min-height: 4px; }
+    .r-score { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; font-size: 14px; font-weight: 700; }
+    .r-score b { font-size: 26px; font-weight: 900; margin: 0 4px; }
+    .r-bar { display: flex; gap: 3px; height: 14px; margin-top: 5px; padding: 3px; border-radius: 8px; background: #fff; }
+    .r-bar i { border-radius: 4px; }
+    .r-bar i:first-child { background: #1f6fe0; }
+    .r-bar i:last-child { background: #cf332f; }
+
+    .team-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 26px; }
+    .t-card { border-radius: 12px; padding: 16px 18px; break-inside: avoid; }
+    .t-card.a { background: #e8f1fe; }
+    .t-card.b { background: #fdeceb; }
+    .tc-head { display: flex; justify-content: space-between; align-items: baseline; }
+    .tc-title { font-size: 18px; font-weight: 900; letter-spacing: -0.04em; }
+    .t-card.a .tc-title { color: #1650a8; }
+    .t-card.b .tc-title { color: #a02320; }
+    .tc-lv { font-size: 12.5px; font-weight: 700; color: #35505c; }
+    .tc-metrics { display: flex; justify-content: space-between; gap: 10px; margin: 10px 0 14px; }
+    .metric span { display: block; font-size: 11.5px; color: #35505c; font-weight: 600; }
+    .metric strong { font-size: 19px; font-weight: 900; letter-spacing: -0.04em; white-space: nowrap; }
+    .mvp-box { background: #fff; border-radius: 9px; padding: 10px 12px; }
+    .mvp-label { font-size: 12px; font-weight: 800; margin-bottom: 5px; }
+    .mvp-row { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; }
+    .mvp-medal { width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 900; background: #dfe6e9; flex: none; }
+    .mvp-row:nth-child(2) .mvp-medal { background: #ffc93c; }
+    .mvp-row:nth-child(4) .mvp-medal { background: #e9b48a; }
+    .mvp-meta { margin-left: auto; color: #526a75; font-size: 12px; white-space: nowrap; }
+    .mvp-empty, .empty-note { font-size: 12.5px; color: #526a75; padding: 8px 0; }
+
+    .sec-title { font-size: 17px; font-weight: 900; letter-spacing: -0.04em; margin-bottom: 10px; break-after: avoid; }
+    .topic-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px 26px; margin-bottom: 28px; }
+    .unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: end; font-size: 12.5px; break-inside: avoid; }
+    .u-name { font-weight: 700; }
+    .u-stat { color: #526a75; font-size: 12px; white-space: nowrap; }
+    .u-stat strong { color: #12303d; font-size: 14px; font-weight: 900; }
+    .unit.weak .u-stat strong { color: #a02320; }
+    .u-track { grid-column: 1 / -1; height: 7px; border-radius: 4px; background: #e3ebed; overflow: hidden; }
+    .u-track i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #3c8a55; }
+    .unit.weak .u-track i { background: #e08a1e; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
     thead { display: table-header-group; }
     tr { break-inside: avoid; }
-    thead th {
-      background: #1e293b; color: #f8fafc; font-weight: 700;
-      padding: 8px 6px; text-align: left; font-size: 11px; white-space: nowrap;
-    }
+    thead th { color: #526a75; font-weight: 700; font-size: 11.5px; padding: 6px; text-align: left; white-space: nowrap; border-bottom: 2px solid #12303d; }
     thead th.num, tbody td.num { text-align: center; white-space: nowrap; }
-    tbody td { padding: 7px 6px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
-    tbody tr:nth-child(even) { background: #f8fafc; }
-    .weak-cell { line-height: 1.5; }
-    .weak-pill {
-      display: inline-block; padding: 2px 7px; border-radius: 6px; margin: 1px 2px 1px 0;
-      background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c;
-      font-size: 10.5px; font-weight: 700; white-space: nowrap;
-    }
-    .ok-pill {
-      display: inline-block; padding: 2px 7px; border-radius: 6px;
-      background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d;
-      font-size: 10.5px; font-weight: 700; white-space: nowrap;
-    }
-    .team-pill {
-      display: inline-block; padding: 2px 8px; border-radius: 999px;
-      font-size: 11px; font-weight: 800;
-    }
-    .team-pill.team-a { background: #dbeafe; color: #1d4ed8; }
-    .team-pill.team-b { background: #fee2e2; color: #b91c1c; }
-    .acc-badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-weight: 800; font-size: 11.5px; }
-    .badge-good { background: #dcfce7; color: #15803d; }
-    .badge-mid { background: #fef3c7; color: #b45309; }
-    .badge-low { background: #fee2e2; color: #b91c1c; }
-    .report-foot {
-      margin-top: 22px; padding-top: 10px; border-top: 1px solid #e2e8f0;
-      display: flex; justify-content: space-between; font-size: 11px; color: #64748b;
+    tbody td { padding: 6px; border-bottom: 1px solid #dfe8ea; vertical-align: middle; }
+    tbody tr.split td { border-top: 2px solid #12303d; }
+    td.empty-note { text-align: center; padding: 24px; }
+    .none { color: #8299a3; }
+    .weak-pill, .ok-pill { display: inline-block; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+    .weak-pill { padding: 1px 7px; margin: 1px 2px 1px 0; border-radius: 5px; background: #fdebd2; color: #7d4600; }
+    .ok-pill { color: #1f7a3b; }
+    .team-pill { display: inline-block; padding: 1px 8px; border-radius: 5px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    .team-pill.team-a { background: #dceafe; color: #1650a8; }
+    .team-pill.team-b { background: #fde0de; color: #a02320; }
+    .acc-badge { font-weight: 800; }
+    .badge-good { color: #1f7a3b; }
+    .badge-mid { color: #8a5b00; }
+    .badge-low { color: #b32825; }
+    .report-foot { margin-top: 18px; display: flex; justify-content: space-between; font-size: 11.5px; color: #526a75; }
+    @media (max-width: 640px) {
+      .sheet { margin: 0; padding: 22px 16px; overflow-x: auto; }
+      .team-cards, .topic-grid { grid-template-columns: minmax(0, 1fr); }
     }
     @media print {
       body { background: #fff; }
       .print-bar { display: none !important; }
-      .sheet { margin: 0; padding: 0; box-shadow: none; border-radius: 0; max-width: none; }
+      .sheet { margin: 0; padding: 0; max-width: none; }
+      .team-cards { grid-template-columns: 1fr 1fr; }
     }
   </style>
 </head>
 <body>
   <div class="print-bar">
     <span class="pb-hint">${L('인쇄 창에서 대상 프린터를 [PDF로 저장]으로 선택하면 깔끔한 A4 PDF 파일로 저장됩니다.', 'Choose "Save as PDF" in the print dialog to save a crisp A4 PDF report.')}</span>
-    <button type="button" onclick="window.print()">🖨️ ${L('PDF로 저장 / 인쇄', 'Save as PDF / Print')}</button>
+    <button type="button" onclick="window.print()">${L('PDF로 저장 / 인쇄', 'Save as PDF / Print')}</button>
   </div>
   <main class="sheet">
     <header class="report-head">
       <div>
-        <div class="rh-eyebrow">MATH WAR · CLASSROOM BATTLE REPORT</div>
         <h1 class="rh-title">${L('수학전쟁 경기 결과 보고서', 'Math War Match Report')}</h1>
       </div>
       <div class="rh-meta">
@@ -1053,15 +1000,20 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
       </div>
     </header>
 
-    <section class="winner-banner">
-      <div class="wb-main">${escapeHtml(winnerText)}</div>
-      <div class="wb-sub">${escapeHtml(sumA.name)} ${sumA.totalSolved}${L('문제', '')} vs ${escapeHtml(sumB.name)} ${sumB.totalSolved}${L('문제', '')}${escapeHtml(reasonText)}</div>
+    <section class="result ${bannerCls}">
+      <div class="r-main">${escapeHtml(winnerText)}</div>
+      <div class="r-reason">${escapeHtml(reasonText)}</div>
+      <div class="r-score">
+        <span>${escapeHtml(sumA.name)} <b>${sumA.totalSolved}</b>${L('문제', 'solved')}</span>
+        <span>${escapeHtml(sumB.name)} <b>${sumB.totalSolved}</b>${L('문제', 'solved')}</span>
+      </div>
+      <div class="r-bar"><i style="flex:${shareA}"></i><i style="flex:${100 - shareA}"></i></div>
     </section>
 
     <section class="team-cards">
       <div class="t-card a">
         <div class="tc-head">
-          <span class="tc-title">🔵 ${escapeHtml(sumA.name)} (${sumA.count}${L('명', '')})</span>
+          <span class="tc-title">${escapeHtml(sumA.name)} (${sumA.count}${L('명', '')})</span>
           <span class="tc-lv">${L('군단', 'Army')} ${sumA.lvTxt}</span>
         </div>
         <div class="tc-metrics">
@@ -1070,13 +1022,13 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
           <div class="metric"><span>${L('성채 체력', 'Citadel')}</span><strong>${sumA.hpTxt}</strong></div>
         </div>
         <div class="mvp-box">
-          <div class="mvp-label">🏆 ${escapeHtml(sumA.name)} MVP TOP 3</div>
+          <div class="mvp-label">${escapeHtml(sumA.name)} MVP TOP 3</div>
           ${renderMvpList(sumA.mvps)}
         </div>
       </div>
       <div class="t-card b">
         <div class="tc-head">
-          <span class="tc-title">🔴 ${escapeHtml(sumB.name)} (${sumB.count}${L('명', '')})</span>
+          <span class="tc-title">${escapeHtml(sumB.name)} (${sumB.count}${L('명', '')})</span>
           <span class="tc-lv">${L('군단', 'Army')} ${sumB.lvTxt}</span>
         </div>
         <div class="tc-metrics">
@@ -1085,16 +1037,16 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
           <div class="metric"><span>${L('성채 체력', 'Citadel')}</span><strong>${sumB.hpTxt}</strong></div>
         </div>
         <div class="mvp-box">
-          <div class="mvp-label">🏆 ${escapeHtml(sumB.name)} MVP TOP 3</div>
+          <div class="mvp-label">${escapeHtml(sumB.name)} MVP TOP 3</div>
           ${renderMvpList(sumB.mvps)}
         </div>
       </div>
     </section>
 
-    <h2 class="sec-title">📚 ${L('단원별 정답률 분석 (낮은 순)', 'Unit Accuracy Breakdown (Lowest First)')}</h2>
+    <h2 class="sec-title">${L('단원별 정답률 분석 (낮은 순)', 'Unit Accuracy Breakdown (Lowest First)')}</h2>
     <div class="topic-grid">${topicCardsHtml}</div>
 
-    <h2 class="sec-title">📋 ${L('전체 학생별 상세 성적표', 'Student Performance Table')}</h2>
+    <h2 class="sec-title">${L('전체 학생별 상세 성적표', 'Student Performance Table')}</h2>
     <table>
       <thead>
         <tr>

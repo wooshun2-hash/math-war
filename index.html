@@ -6,109 +6,101 @@
   <title>수학전쟁 · Math War</title>
   <link rel="stylesheet" href="/src/styles/theme.css" />
   <style>
-    body {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background:
-        radial-gradient(ellipse at 50% 18%, rgba(44, 65, 102, 0.55), transparent 60%),
-        radial-gradient(ellipse at 50% 100%, rgba(140, 96, 26, 0.2), transparent 55%),
-        #080b10;
-      padding: 24px;
-    }
+    body { background: #8fd0ef; color: #12303d; }
     .hero {
-      max-width: 760px;
-      width: 100%;
-      padding: 46px 42px;
-      text-align: center;
-      border-color: var(--gold);
+      position: relative; isolation: isolate; overflow: hidden;
+      min-height: 100vh; min-height: 100svh;
+      display: flex; flex-direction: column;
+      padding: 18px max(18px, 3vw);
     }
-    .eyebrow {
-      font-family: var(--font-num);
-      font-size: 11.5px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      color: var(--gold);
-      margin-bottom: 6px;
-    }
-    .hero h1 { font-size: 46px; font-weight: 800; letter-spacing: -0.05em; margin-bottom: 6px; }
-    .hero p { color: var(--text-muted); font-size: 15.5px; line-height: 1.7; margin: 16px 0 32px; }
-    .cards {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 14px;
-    }
-    @media (max-width: 640px) { .cards { grid-template-columns: 1fr; } }
-    .nav-btn {
-      text-decoration: none;
-      flex-direction: column;
-      padding: 24px 16px;
-      font-size: 17px;
-      gap: 6px;
-    }
-    .nav-btn small { font-size: 12px; font-weight: 500; opacity: 0.82; }
-    .top-util {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 14px; font-size: 12.5px;
-    }
+    .land { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
+    .castle { position: absolute; bottom: 5vh; width: min(29vw, 52vh); z-index: -1; }
+    .castle.a { left: 1.5vw; color: #1f6fe0; }
+    .castle.b { right: 1.5vw; color: #cf332f; }
+    .top-util { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
     .util-link {
-      color: var(--gold-bright); text-decoration: none; font-weight: 700;
-      padding: 5px 11px; border-radius: 999px;
-      border: 1px solid rgba(200, 155, 60, 0.38); background: rgba(10, 14, 22, 0.72);
+      color: #12303d; text-decoration: none; font-weight: 700;
+      padding: 10px 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.72);
     }
-    .util-link:hover { border-color: var(--gold-accent); color: #fff; }
-    .sim-footer {
-      margin-top: 22px;
-      text-align: center;
+    .util-link:hover { background: #fff; }
+    .pitch {
+      width: 100%; max-width: 620px; margin: 0 auto; text-align: center;
+      padding-top: clamp(28px, 7vh, 84px);
     }
+    .pitch h1 { font-size: clamp(64px, 11vw, 132px); font-weight: 900; letter-spacing: -0.06em; line-height: 1; }
+    .pitch p { font-size: clamp(16px, 1.4vw, 19px); font-weight: 600; line-height: 1.6; margin: 20px 0 28px; color: #1f4150; }
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .nav-btn {
+      display: flex; flex-direction: column; gap: 4px; padding: 20px 14px;
+      border-radius: 14px; text-decoration: none; color: #12303d; background: #fff;
+      font-size: 21px; font-weight: 800; letter-spacing: -0.03em;
+      box-shadow: 0 5px 0 #b9cdd4, 0 14px 26px rgba(18, 48, 61, 0.2);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .nav-btn.main { background: #ffc93c; box-shadow: 0 5px 0 #c98f0c, 0 14px 26px rgba(18, 48, 61, 0.2); }
+    .nav-btn small { font-size: 13.5px; font-weight: 600; letter-spacing: -0.02em; color: #35505c; }
+    .nav-btn.main small { color: #4d3a05; }
+    .nav-btn:hover { transform: translateY(-2px); }
+    .nav-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #b9cdd4; }
+    a:focus-visible { outline: 3px solid #12303d; outline-offset: 3px; }
     .sim-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-muted);
-      text-decoration: none;
-      padding: 6px 14px;
-      border-radius: 999px;
-      transition: color 0.15s, background 0.15s;
+      display: inline-block; margin-top: 20px; padding: 11px 16px; border-radius: 10px;
+      font-size: 14.5px; font-weight: 700; color: #fff; text-decoration: none; background: #1c4a33;
     }
-    .sim-link:hover {
-      color: var(--gold-bright);
-      background: rgba(200, 155, 60, 0.1);
+    .sim-link:hover { background: #12351f; }
+    @media (max-width: 760px) {
+      .castle { width: 45vw; bottom: 3vh; }
+      .castle.a { left: 1vw; } .castle.b { right: 1vw; }
+      .pitch p br { display: none; }
+      .hero { padding-bottom: 46vw; }
     }
+    @media (max-width: 480px) { .cards { grid-template-columns: 1fr; } .nav-btn { padding: 15px 14px; } }
+    @media (prefers-reduced-motion: reduce) { .nav-btn { transition: none; } }
   </style>
 </head>
 <body>
-  <main class="hero mw-panel">
+  <main class="hero">
+    <svg class="land" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd0ef"/><stop offset=".62" stop-color="#e4f4f8"/></linearGradient>
+        <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc8e4"/><stop offset="1" stop-color="#2f8dbd"/></linearGradient>
+        <symbol id="pine" viewBox="0 0 40 60"><path fill="#5d4630" d="M17 48h6v11h-6z"/><path fill="#2f7a45" d="M20 0l13 22h-6l10 15h-6l9 14H0l9-14H3l10-15H7z"/><path fill="#1d5a35" d="M20 0l13 22h-6l10 15h-6l9 14H20z"/></symbol>
+        <symbol id="castle" viewBox="0 0 400 380"><ellipse cx="205" cy="362" rx="195" ry="16" fill="#1f4a2b" opacity=".45"/><g fill="#d3dbe0"><rect x="150" y="130" width="100" height="230"/></g><path fill="#8d9ca6" d="M212.0 130h38.0v230h-38.0z"/><path fill="#5b6a73" d="M200.0 24h3v40h-3z"/><path fill="currentColor" d="M203.0 25q12 -5 20 1t18 0v18q-10 6 -18 0t-20 -1z"/><path fill="currentColor" d="M142 130L200.0 58L258 130z"/><path fill="#000" opacity=".22" d="M200.0 58L258 130H212.0z"/><rect x="186" y="156" width="9" height="22" rx="4.5" fill="#33434d"/><g fill="#d3dbe0"><rect x="92" y="190" width="52" height="170"/><rect x="87.0" y="166" width="8.9" height="13"/><rect x="104.7" y="166" width="8.9" height="13"/><rect x="122.4" y="166" width="8.9" height="13"/><rect x="140.1" y="166" width="8.9" height="13"/><rect x="87" y="178" width="62" height="14"/></g><path fill="#8d9ca6" d="M124.24000000000001 178h24.8v170h-19.8z"/><rect x="111" y="216" width="9" height="22" rx="4.5" fill="#33434d"/><g fill="#d3dbe0"><rect x="256" y="190" width="52" height="170"/><rect x="251.0" y="166" width="8.9" height="13"/><rect x="268.7" y="166" width="8.9" height="13"/><rect x="286.4" y="166" width="8.9" height="13"/><rect x="304.1" y="166" width="8.9" height="13"/><rect x="251" y="178" width="62" height="14"/></g><path fill="#8d9ca6" d="M288.24 178h24.8v170h-19.8z"/><rect x="275" y="216" width="9" height="22" rx="4.5" fill="#33434d"/><g fill="#bcc7ce"><rect x="60" y="262" width="280" height="100"/><rect x="60.0" y="250" width="13.3" height="13"/><rect x="86.7" y="250" width="13.3" height="13"/><rect x="113.3" y="250" width="13.3" height="13"/><rect x="140.0" y="250" width="13.3" height="13"/><rect x="166.7" y="250" width="13.3" height="13"/><rect x="193.3" y="250" width="13.3" height="13"/><rect x="220.0" y="250" width="13.3" height="13"/><rect x="246.7" y="250" width="13.3" height="13"/><rect x="273.3" y="250" width="13.3" height="13"/><rect x="300.0" y="250" width="13.3" height="13"/><rect x="326.7" y="250" width="13.3" height="13"/></g><path fill="#000" opacity=".1" d="M60 262h280v9H60z"/><g fill="#d3dbe0"><rect x="18" y="214" width="62" height="148"/></g><path fill="#8d9ca6" d="M56.44 214h23.6v148h-23.6z"/><path fill="#5b6a73" d="M49.0 124h3v40h-3z"/><path fill="currentColor" d="M52.0 125q12 -5 20 1t18 0v18q-10 6 -18 0t-20 -1z"/><path fill="currentColor" d="M10 214L49.0 158L88 214z"/><path fill="#000" opacity=".22" d="M49.0 158L88 214H56.44z"/><rect x="40" y="240" width="9" height="22" rx="4.5" fill="#33434d"/><g fill="#d3dbe0"><rect x="320" y="214" width="62" height="148"/></g><path fill="#8d9ca6" d="M358.44 214h23.6v148h-23.6z"/><path fill="#5b6a73" d="M351.0 124h3v40h-3z"/><path fill="currentColor" d="M354.0 125q12 -5 20 1t18 0v18q-10 6 -18 0t-20 -1z"/><path fill="currentColor" d="M312 214L351.0 158L390 214z"/><path fill="#000" opacity=".22" d="M351.0 158L390 214H358.44z"/><rect x="342" y="240" width="9" height="22" rx="4.5" fill="#33434d"/><path fill="#2b3942" d="M166 362v-50a34 34 0 0 1 68 0v50z"/><path fill="none" stroke="#71818b" stroke-width="4" d="M183 284v78M200 279v83M217 284v78M168 322h64"/><g fill="#a5b2ba"><path d="M96 290h22v10H96zM112 318h22v10h-22zM262 296h22v10h-22zM282 326h22v10h-22z"/></g></symbol>
+      </defs>
+      <rect width="1440" height="900" fill="url(#sky)"/>
+      <path fill="#c5dfe9" d="M0 560L130 420 230 500 380 350 520 500 640 430 760 520 900 390 1010 480 1160 340 1300 480 1440 400V700H0z"/>
+      <path fill="#fff" d="M380 350l62 66-34-8-22 20-24-18-32 12zM1160 340l65 65-34-6-26 22-22-20-36 8zM130 420l45 36-28-2-18 14-34-10z"/>
+      <path fill="#8dbb8b" d="M0 610q200-90 420-30t460-10 560-10v340H0z"/>
+      <path fill="#6faa5b" d="M0 660q260-60 560-10t880-20v270H0z"/>
+      <use href="#pine" x="244" y="608" width="29" height="44"/><use href="#pine" x="465" y="607" width="31" height="46"/><use href="#pine" x="-14" y="609" width="29" height="44"/><use href="#pine" x="270" y="611" width="28" height="42"/><use href="#pine" x="18" y="608" width="30" height="45"/><use href="#pine" x="284" y="606" width="32" height="47"/><use href="#pine" x="189" y="612" width="28" height="43"/><use href="#pine" x="15" y="602" width="36" height="54"/><use href="#pine" x="216" y="602" width="36" height="54"/><use href="#pine" x="122" y="608" width="32" height="49"/><use href="#pine" x="50" y="610" width="32" height="48"/><use href="#pine" x="83" y="611" width="31" height="47"/><use href="#pine" x="259" y="614" width="29" height="44"/><use href="#pine" x="74" y="611" width="33" height="49"/><use href="#pine" x="332" y="602" width="39" height="59"/><use href="#pine" x="254" y="608" width="36" height="54"/><use href="#pine" x="-15" y="612" width="34" height="51"/><use href="#pine" x="197" y="608" width="37" height="56"/><use href="#pine" x="66" y="610" width="38" height="56"/><use href="#pine" x="475" y="606" width="41" height="62"/><use href="#pine" x="296" y="606" width="41" height="62"/><use href="#pine" x="207" y="621" width="32" height="49"/><use href="#pine" x="447" y="622" width="33" height="49"/><use href="#pine" x="23" y="623" width="33" height="49"/><use href="#pine" x="474" y="614" width="42" height="63"/><use href="#pine" x="272" y="614" width="43" height="65"/><use href="#pine" x="200" y="612" width="44" height="67"/><use href="#pine" x="235" y="624" width="37" height="55"/><use href="#pine" x="305" y="622" width="39" height="58"/><use href="#pine" x="18" y="630" width="34" height="52"/><use href="#pine" x="188" y="622" width="40" height="60"/><use href="#pine" x="534" y="617" width="44" height="65"/><use href="#pine" x="13" y="620" width="42" height="64"/><use href="#pine" x="408" y="622" width="41" height="61"/><use href="#pine" x="8" y="616" width="45" height="67"/><use href="#pine" x="220" y="627" width="38" height="57"/><use href="#pine" x="268" y="622" width="42" height="63"/><use href="#pine" x="138" y="617" width="47" height="70"/><use href="#pine" x="467" y="621" width="45" height="68"/><use href="#pine" x="372" y="632" width="38" height="58"/><use href="#pine" x="80" y="627" width="43" height="64"/><use href="#pine" x="508" y="629" width="42" height="63"/><use href="#pine" x="135" y="631" width="41" height="62"/><use href="#pine" x="24" y="631" width="42" height="63"/><use href="#pine" x="325" y="637" width="38" height="57"/><use href="#pine" x="153" y="626" width="45" height="67"/><use href="#pine" x="1021" y="597" width="30" height="45"/><use href="#pine" x="1056" y="600" width="31" height="46"/><use href="#pine" x="1336" y="590" width="38" height="58"/><use href="#pine" x="946" y="591" width="38" height="56"/><use href="#pine" x="1127" y="596" width="36" height="55"/><use href="#pine" x="864" y="595" width="37" height="56"/><use href="#pine" x="977" y="598" width="36" height="53"/><use href="#pine" x="1058" y="605" width="34" height="50"/><use href="#pine" x="1099" y="609" width="31" height="47"/><use href="#pine" x="1070" y="608" width="32" height="47"/><use href="#pine" x="996" y="603" width="36" height="55"/><use href="#pine" x="985" y="601" width="39" height="59"/><use href="#pine" x="987" y="612" width="33" height="50"/><use href="#pine" x="1134" y="619" width="33" height="49"/><use href="#pine" x="1063" y="622" width="33" height="49"/><use href="#pine" x="872" y="615" width="38" height="56"/><use href="#pine" x="876" y="614" width="39" height="58"/><use href="#pine" x="937" y="623" width="33" height="49"/><use href="#pine" x="1302" y="622" width="34" height="51"/><use href="#pine" x="1043" y="615" width="39" height="58"/><use href="#pine" x="1001" y="619" width="36" height="54"/><use href="#pine" x="1367" y="618" width="38" height="57"/><use href="#pine" x="1310" y="627" width="35" height="52"/><use href="#pine" x="1368" y="615" width="43" height="65"/><use href="#pine" x="1396" y="622" width="40" height="60"/><use href="#pine" x="1129" y="629" width="37" height="56"/><use href="#pine" x="1371" y="625" width="40" height="61"/><use href="#pine" x="1156" y="619" width="45" height="67"/><use href="#pine" x="1143" y="623" width="42" height="63"/><use href="#pine" x="1044" y="620" width="45" height="68"/><use href="#pine" x="939" y="620" width="46" height="69"/><use href="#pine" x="1275" y="632" width="38" height="58"/><use href="#pine" x="979" y="631" width="39" height="58"/><use href="#pine" x="952" y="636" width="36" height="54"/><use href="#pine" x="1329" y="630" width="43" height="64"/><use href="#pine" x="1057" y="631" width="42" height="64"/><use href="#pine" x="1139" y="630" width="43" height="65"/><use href="#pine" x="1099" y="624" width="48" height="72"/><use href="#pine" x="1409" y="623" width="49" height="74"/><use href="#pine" x="1266" y="638" width="39" height="59"/><use href="#pine" x="1156" y="639" width="39" height="58"/><use href="#pine" x="1222" y="632" width="44" height="66"/><use href="#pine" x="1080" y="635" width="42" height="64"/><use href="#pine" x="1340" y="629" width="46" height="69"/><use href="#pine" x="1227" y="636" width="42" height="63"/><use href="#pine" x="1334" y="627" width="48" height="72"/>
+      <path fill="#589846" d="M0 730q330-50 720-14t720-18v202H0z"/>
+      <path fill="#e2cf9f" d="M0 800q360-34 720-22t720-26v34q-360 14-720 26T0 834z"/>
+      <path fill="url(#water)" d="M690 652q34 40 4 78t-24 80 -70 90h260q-42-44-46-88t-34-80 0-80z"/>
+      <path fill="#fff" opacity=".45" d="M716 700q20 4 34 0v4q-16 4-34 0zM696 850q34 8 70 0v5q-36 8-70 0zM760 872q24 5 46 0v5q-22 5-46 0z"/>
+      <path fill="#8a5f38" d="M640 772q80-22 160 0v36q-80-22-160 0z"/><path fill="none" stroke="#6b4626" stroke-width="3" d="M660 768v35M684 763v35M708 760v35M732 760v35M756 763v35M780 768v35"/>
+      <path fill="#6b4626" d="M634 752h9v60h-9zM797 752h9v60h-9z"/>
+      <use href="#pine" x="513" y="751" width="80" height="120"/><use href="#pine" x="462" y="760" width="78" height="117"/><use href="#pine" x="454" y="761" width="80" height="120"/><use href="#pine" x="850" y="753" width="69" height="103"/><use href="#pine" x="941" y="748" width="85" height="127"/><use href="#pine" x="945" y="775" width="76" height="114"/>
+    </svg>
+    <svg class="castle a" viewBox="0 0 400 380" aria-hidden="true"><use href="#castle"/></svg>
+    <svg class="castle b" viewBox="0 0 400 380" aria-hidden="true"><use href="#castle"/></svg>
     <div class="top-util">
       <a id="hub-link" class="util-link" href="https://chubbyedu.com/" target="_blank" rel="noopener">← ChubbyEdu 허브</a>
-      <a id="lang-switch" class="util-link" href="/en/">🌐 English</a>
+      <a id="lang-switch" class="util-link" href="/en/">English</a>
     </div>
-    <div style="display:flex;justify-content:center;margin-bottom:12px;">
-      <svg viewBox="0 0 64 64" width="60" height="60" fill="none">
-        <circle cx="32" cy="32" r="29" fill="#131a27" stroke="#f3c869" stroke-width="2.4"/>
-        <path d="M20 44L44 20M44 44L20 20" stroke="#fff0c4" stroke-width="3.8" stroke-linecap="round"/>
-        <circle cx="32" cy="32" r="7" fill="#c89b3c" stroke="#fff0c4" stroke-width="2"/>
-      </svg>
-    </div>
-    <div class="eyebrow">REAL-TIME 3D CLASSROOM STRATEGY</div>
-    <h1 id="hero-title" class="mw-title">수학전쟁</h1>
-    <div class="mw-divider">✦</div>
-    <p id="hero-desc">초등 3~6학년 수학 문제를 풀어 3D 기사단을 출격시키고,<br/>반대항전이나 우리 반 팀전으로 성채를 수호하는 실시간 전략 대항전입니다.</p>
-    <div class="cards">
-      <a id="btn-teacher" class="mw-btn mw-btn-gold nav-btn" href="/teacher.html">
-        <span id="btn-teacher-t">교사 방 만들기</span>
-        <small id="btn-teacher-s">방 생성 · 경기 지휘 · 설정</small>
-      </a>
-      <a id="btn-student" class="mw-btn nav-btn" href="/play.html">
-        <span id="btn-student-t">학생 접속</span>
-        <small id="btn-student-s">방 코드 입력 · 문제 풀이 참전</small>
-      </a>
-    </div>
-    <div class="sim-footer">
-      <a id="btn-sim" class="sim-link" href="/display.html?sim=1">🤖 AI 시뮬레이션 (실시간 3D 봇 대결 보기)</a>
+    <div class="pitch">
+      <h1 id="hero-title">수학전쟁</h1>
+      <p id="hero-desc">초등 3~6학년 수학 문제를 풀어 3D 기사단을 출격시키고, <br/>반대항전이나 우리 반 팀전으로 성채를 지키는 실시간 전략 대항전입니다.</p>
+      <div class="cards">
+        <a id="btn-teacher" class="nav-btn main" href="/teacher.html">
+          <span id="btn-teacher-t">교사 방 만들기</span>
+          <small id="btn-teacher-s">방 생성 · 경기 지휘 · 설정</small>
+        </a>
+        <a id="btn-student" class="nav-btn" href="/play.html">
+          <span id="btn-student-t">학생 접속</span>
+          <small id="btn-student-s">방 코드 입력 · 문제 풀이 참전</small>
+        </a>
+      </div>
+      <a id="btn-sim" class="sim-link" href="/display.html?sim=1">AI 시뮬레이션 (실시간 3D 봇 대결 보기)</a>
     </div>
   </main>
   <script type="module">
@@ -119,10 +111,10 @@
       document.getElementById('hub-link').href = 'https://chubbyedu.com/en/';
       document.getElementById('hub-link').textContent = '← ChubbyEdu Hub';
       document.getElementById('lang-switch').href = '/';
-      document.getElementById('lang-switch').textContent = '🌐 한국어';
+      document.getElementById('lang-switch').textContent = '한국어';
       document.getElementById('hero-title').textContent = 'Math War';
       document.getElementById('hero-desc').innerHTML =
-        'Grades 3–6 students solve math problems to deploy 3D knights<br/>in real-time class-vs-class or single-class team castle battles!';
+        'Grades 3–6 students solve math problems to deploy 3D knights <br/>in real-time class-vs-class or single-class team castle battles!';
       document.getElementById('btn-teacher').href = '/en/teacher.html';
       document.getElementById('btn-teacher-t').textContent = 'Create Room';
       document.getElementById('btn-teacher-s').textContent = 'Create Room · Control · Settings';
@@ -130,7 +122,7 @@
       document.getElementById('btn-student-t').textContent = 'Student Join';
       document.getElementById('btn-student-s').textContent = 'Enter Room Code · Join Battle';
       document.getElementById('btn-sim').href = '/en/display.html?sim=1';
-      document.getElementById('btn-sim').textContent = '🤖 AI Simulation (Watch Live 3D Bot Battle)';
+      document.getElementById('btn-sim').textContent = 'AI Simulation (Watch Live 3D Bot Battle)';
     }
   </script>
 </body>
