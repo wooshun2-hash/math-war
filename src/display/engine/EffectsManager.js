@@ -65,14 +65,32 @@ export class EffectsManager {
     this.arrows = [];
     this.arrowGeo = new THREE.CylinderGeometry(0.08, 0.08, 2.2, 5);
     this.arrowGeo.rotateX(Math.PI / 2);
-    this.ballGeo = new THREE.SphereGeometry(1.15, 10, 8);
-    this.ballMatA = new THREE.MeshBasicMaterial({ color: 0x35c8ff });
-    this.ballMatB = new THREE.MeshBasicMaterial({ color: 0xff7a1a });
+    this.fireArrowProto = { A: this._makeFireArrow(0x35a8ff), B: this._makeFireArrow(0xff4a4a) };
     this.arrowMatA = new THREE.MeshBasicMaterial({ color: 0x99d6ff });
     this.arrowMatB = new THREE.MeshBasicMaterial({ color: 0xffb38a });
 
     // Ground battle scorch decals disabled for a clean, bright battlefield
     this.decals = [];
+  }
+
+  // Oversized flaming arrow pointing +Z (the fletching carries the team color); clones share geometry & materials
+  _makeFireArrow(teamColor) {
+    const group = new THREE.Group();
+    const add = (geo, color, z, extra = {}) => {
+      geo.rotateX(Math.PI / 2);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, ...extra }));
+      mesh.position.z = z;
+      group.add(mesh);
+    };
+    const glow = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
+    add(new THREE.CylinderGeometry(0.13, 0.13, 4.2, 6), 0x5a3a1e, 0); // shaft
+    add(new THREE.ConeGeometry(0.34, 1.0, 6), 0xffe9a8, 2.5); // glowing arrowhead
+    add(new THREE.ConeGeometry(0.42, 1.0, 4), teamColor, -1.9); // fletching
+    // Flame tongues wrap the head and taper back along the shaft
+    add(new THREE.ConeGeometry(0.62, 3.0, 8).rotateX(Math.PI), 0xff6a14, 0.9, { ...glow, opacity: 0.75 });
+    add(new THREE.ConeGeometry(0.36, 1.9, 8).rotateX(Math.PI), 0xffd24a, 1.4, { ...glow, opacity: 0.9 });
+    group.scale.setScalar(1.3); // readable on a classroom TV
+    return group;
   }
 
   spawnGroundScorch() {
@@ -366,12 +384,23 @@ export class EffectsManager {
     });
   }
 
-  // Big glowing citadel cannonball: slower, high arc, blast on impact (readable on a classroom TV)
-  spawnCannonball(start, end, team) {
-    const mesh = new THREE.Mesh(this.ballGeo, team === 'A' ? this.ballMatA : this.ballMatB);
-    mesh.position.copy(start);
-    this.scene.add(mesh);
-    this.arrows.push({ mesh, start: start.clone(), end: end.clone(), t: 0, duration: 0.7, arcHeight: 7, blast: true });
+  // Citadel volley: three flaming arrows loosed in quick succession, high arc, small fire burst on impact
+  spawnFireArrows(start, end, team) {
+    for (let i = 0; i < 3; i++) {
+      const mesh = this.fireArrowProto[team].clone();
+      mesh.visible = false; // shown once its launch delay (negative t) has passed
+      this.scene.add(mesh);
+      this.arrows.push({
+        mesh,
+        start: start.clone(),
+        end: end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 5, 0, (Math.random() - 0.5) * 5)),
+        t: -i * 0.18,
+        duration: 0.7,
+        arcHeight: 7,
+        fire: true,
+        trail: 0,
+      });
+    }
   }
 
   update(dt) {
@@ -417,12 +446,14 @@ export class EffectsManager {
       const a = this.arrows[i];
       a.t += dt / a.duration;
       if (a.t >= 1) {
-        if (a.blast) this.spawnExplosion(a.end.x, a.end.y, a.end.z, 0.4);
+        if (a.fire) this.spawnExplosion(a.end.x, a.end.y, a.end.z, 0.25);
         else this.spawnClashSpark(a.end.x, a.end.y, a.end.z);
         this.scene.remove(a.mesh);
         this.arrows.splice(i, 1);
         continue;
       }
+      if (a.t < 0) continue;
+      a.mesh.visible = true;
       this._tmpP.lerpVectors(a.start, a.end, a.t);
       this._tmpP.y += Math.sin(a.t * Math.PI) * a.arcHeight;
       const nextT = Math.min(1, a.t + 0.05);
@@ -431,6 +462,21 @@ export class EffectsManager {
 
       a.mesh.position.copy(this._tmpP);
       a.mesh.lookAt(this._tmpNext);
+
+      if (a.fire) {
+        // Ember trail, emitted by time so it looks the same at any frame rate
+        a.trail += dt * 45 * this.particleScale;
+        for (; a.trail >= 1; a.trail--) {
+          this._emit(
+            this._tmpP.x, this._tmpP.y, this._tmpP.z,
+            (Math.random() - 0.5) * 1.6, 0.6 + Math.random() * 1.4, (Math.random() - 0.5) * 1.6,
+            1.0, 0.35 + Math.random() * 0.4, 0.08,
+            2.6 + Math.random() * 1.6,
+            0.25 + Math.random() * 0.25,
+            1.5
+          );
+        }
+      }
     }
   }
 }
