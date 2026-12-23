@@ -9,6 +9,14 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/src/styles/theme.css" />
   <link rel="stylesheet" href="/src/display/display.css" />
+  <style>.i18n-pending body { visibility: hidden; }</style>
+  <script>
+    // English page: hide the Korean markup until main.js swaps the text in (same rule as detectLang)
+    if (/^\/en(\/|$)/.test(location.pathname) || new URLSearchParams(location.search).get('lang') === 'en') {
+      document.documentElement.classList.add('i18n-pending');
+      setTimeout(() => document.documentElement.classList.remove('i18n-pending'), 5000); // fallback if main.js fails
+    }
+  </script>
 </head>
 <body>
   <div id="stage-wrapper">

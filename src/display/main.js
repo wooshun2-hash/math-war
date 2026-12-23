@@ -69,6 +69,28 @@ function applyDisplayStaticI18n() {
   setText('#btn-enter-mic', 'Start with Mic (Quiet Bonus ON)');
   setText('#btn-enter-nomic', 'Enter without Mic');
   setText('#gate-note', '※ Mic only measures volume level (0–100). Audio is never recorded or sent.');
+  // HUD defaults shown until the first snapshot arrives
+  for (const [lc, name] of [['a', 'Class A'], ['b', 'Class B']]) {
+    setText(`#name-${lc}`, name);
+    setText(`#lv-${lc}`, 'Army Lv0');
+    setText(`#players-${lc}`, '0 fighting');
+  }
+  setText('#upgrade-target', 'Army Upgrade Lv1');
+  setText('.q-opt[data-q="low"]', 'Low');
+  setText('.q-opt[data-q="medium"]', 'Med');
+  setText('.q-opt[data-q="high"]', 'High');
+  const titles = {
+    'btn-bgm': 'Toggle music',
+    'btn-sfx': 'Toggle sound effects',
+    'btn-fullscreen': 'Toggle fullscreen',
+    'sim-strat-a': 'Blue Team (A) lane strategy',
+    'sim-strat-b': 'Red Team (B) lane strategy',
+  };
+  for (const [id, title] of Object.entries(titles)) {
+    const el = document.getElementById(id);
+    if (el) el.title = title;
+  }
+  document.documentElement.classList.remove('i18n-pending');
 }
 
 applyDisplayStaticI18n();
@@ -1213,10 +1235,6 @@ if (simMode) {
 
     if (qualitySwitch) {
       if (IS_EN) {
-        const mapEn = { low: 'Low', medium: 'Med', high: 'High' };
-        for (const btn of qualitySwitch.querySelectorAll('.q-opt')) {
-          if (mapEn[btn.dataset.q]) btn.textContent = mapEn[btn.dataset.q];
-        }
         qualitySwitch.setAttribute('aria-label', 'Graphics quality');
       }
       qualitySwitch.title = L(
