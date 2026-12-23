@@ -37,3 +37,7 @@ All 3D models, character rigs/animations, PBR textures, and sky HDRI used in **�
 
 ## 4. Fonts
 - **Noto Serif KR** & **Noto Sans KR** via Google Fonts (SIL Open Font License 1.1)
+
+## 이미지 출처
+
+- 홈 배경 `public/assets/ui/battlefield.webp`: Thomas Cole, *The Departure* (1837), National Gallery of Art. 퍼블릭 도메인. [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Thomas_Cole,_The_Departure,_1837,_NGA_166439.jpg) 원본을 좌우 반전하고 잘라서 사용.
