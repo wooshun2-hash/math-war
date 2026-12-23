@@ -65,6 +65,7 @@ function applyDisplayStaticI18n() {
   if (readySecLbl) readySecLbl.textContent = 'Class Ready Status';
   setText('.gate-card h1', 'Math War');
   setText('#gate-subtitle', 'Loading 3D battlefield assets...');
+  setText('#load-text', '0% · Preparing');
   setText('#btn-enter-mic', 'Start with Mic (Quiet Bonus ON)');
   setText('#btn-enter-nomic', 'Enter without Mic');
   setText('#gate-note', '※ Mic only measures volume level (0–100). Audio is never recorded or sent.');

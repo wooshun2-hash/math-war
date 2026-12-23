@@ -1,6 +1,7 @@
 // Main Three.js WebGL2 RTS Battlefield Scene Controller
 import * as THREE from 'three';
 import { LANE_IDS, sampleLane, getTerrainHeight } from '../../../shared/map.js';
+import { L } from '../../../shared/i18n.js';
 import { loadAllAssets } from './AssetLoader.js';
 import { TerrainBuilder } from './TerrainBuilder.js';
 import { EnvironmentBuilder } from './EnvironmentBuilder.js';
@@ -384,10 +385,10 @@ export class BattleScene {
       let nextTag = '';
       let nextCls = 'wfb-tag';
       if (frac > 0.82 || frac < 0.18) {
-        nextTag = '🔥 돌파 임박!';
+        nextTag = L('🔥 돌파 임박!', '🔥 Breaking Through!');
         nextCls = 'wfb-tag urgent';
       } else if (lane.clashing && powA + powB >= 45) {
-        nextTag = '⚔️ 대규모 격전';
+        nextTag = L('⚔️ 대규모 격전', '⚔️ Major Clash');
         nextCls = 'wfb-tag clash';
       }
       if (b.lastTag !== nextTag) {
@@ -408,7 +409,7 @@ export class BattleScene {
         this.worldOverlayEl.appendChild(el);
         this.slotBadges.set(slot.key, el);
       }
-      const nextLabel = slot.destroyed ? '재건 가능' : '건설 가능';
+      const nextLabel = slot.destroyed ? L('재건 가능', 'Can Rebuild') : L('건설 가능', 'Can Build');
       if (el._lastText !== nextLabel) {
         el._lastText = nextLabel;
         el.textContent = nextLabel;
@@ -463,7 +464,7 @@ export class BattleScene {
         b.lastHp = tw.hp;
         b.lastLv = tw.level;
         const pct = Math.max(0, Math.min(100, (tw.hp / Math.max(1, tw.maxHp)) * 100));
-        b.lv.textContent = tw.level >= 2 ? '2차' : '1차';
+        b.lv.textContent = tw.level >= 2 ? L('2차', 'Inner') : L('1차', 'Outer');
         b.num.textContent = `${tw.hp}`;
         b.fill.style.width = `${pct}%`;
       }
