@@ -29,3 +29,14 @@ export function withLangPrefix(path, lang = LANG) {
   }
   return clean.replace(/^\/en(?=\/|$)/, '') || '/';
 }
+
+// Static page copy: Korean lives in the HTML, English sits next to it in data-en
+// (data-en-placeholder / data-en-href / data-en-value for attributes), so markup changes can't shift labels.
+export function applyStaticI18n(root = document) {
+  if (!IS_EN) return;
+  document.documentElement.lang = 'en';
+  for (const el of root.querySelectorAll('[data-en]')) el.textContent = el.dataset.en;
+  for (const el of root.querySelectorAll('[data-en-placeholder]')) el.placeholder = el.dataset.enPlaceholder;
+  for (const el of root.querySelectorAll('[data-en-href]')) el.setAttribute('href', el.dataset.enHref);
+  for (const el of root.querySelectorAll('[data-en-value]')) el.value = el.dataset.enValue;
+}
