@@ -1,4 +1,6 @@
 // Classroom microphone volume meter using Web Audio API (0..100 RMS level only — no audio recorded or transmitted)
+import { L } from '../../shared/i18n.js';
+
 export class MicMonitor {
   constructor(onLevel) {
     this.onLevel = onLevel;
@@ -13,7 +15,7 @@ export class MicMonitor {
 
   async start() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('이 브라우저는 마이크 입력을 지원하지 않습니다.');
+      throw new Error(L('이 브라우저는 마이크 입력을 지원하지 않습니다.', "Mic input isn't supported in this browser."));
     }
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
     const AudioCtx = window.AudioContext || window.webkitAudioContext;

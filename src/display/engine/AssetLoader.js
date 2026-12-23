@@ -1,6 +1,7 @@
 // Parallel glTF and PBR texture asset loader with progress reporting
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { L } from '../../../shared/i18n.js';
 
 const MODEL_MANIFEST = {
   watchTower1: '/assets/models/rts/WatchTower_Lv1.gltf',
@@ -67,7 +68,7 @@ export async function loadAllAssets(renderer, onProgress = () => {}) {
       }
     });
     models[key] = gltf;
-    bump(`3D 모델 로딩 (${key})`);
+    bump(L(`3D 모델 로딩 (${key})`, `Loading 3D models (${key})`));
   });
 
   const texTasks = Object.entries(TEXTURE_MANIFEST).map(async ([key, cfg]) => {
@@ -77,7 +78,7 @@ export async function loadAllAssets(renderer, onProgress = () => {}) {
     tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     if (cfg.srgb) tex.colorSpace = THREE.SRGBColorSpace;
     textures[key] = tex;
-    bump(`지형 텍스처 로딩 (${key})`);
+    bump(L(`지형 텍스처 로딩 (${key})`, `Loading terrain textures (${key})`));
   });
 
   await Promise.all([...modelTasks, ...texTasks]);
