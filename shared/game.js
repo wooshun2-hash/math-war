@@ -120,6 +120,7 @@ export class Game {
     this.stageIdx = 0;
     this.stageRemaining = TIMELINE[0].duration;
     this.elapsed = 0; // total active game seconds
+    this.playedSec = 0; // same in real seconds, whatever the speed slider says
     this.manualPlanRemaining = 0;
     this.planCallerTeam = null;
     this.autoStartRemaining = 0;
@@ -498,6 +499,7 @@ export class Game {
         streak: 0,
         maxStreak: 0,
         solved: 0,
+        solvedByTier: { easy: 0, mid: 0, hard: 0 },
         wrong: 0,
         giveups: 0,
         gold: 0,
@@ -625,6 +627,7 @@ export class Game {
 
     // Correct!
     p.solved += 1;
+    if (p.solvedByTier) p.solvedByTier[p.tier] += 1;
     p.streak += 1;
     this._recordTopicStat(p, topicId, 'correct');
     if (p.streak > p.maxStreak) p.maxStreak = p.streak;
@@ -1171,6 +1174,7 @@ export class Game {
 
     // Playing state
     this.elapsed += dt;
+    this.playedSec += Math.min(0.5, realDt);
     this.stageRemaining -= dt;
     if (this.stageRemaining <= 0) {
       this._advanceStage();
@@ -1555,6 +1559,7 @@ export class Game {
         }));
 
     this.result = {
+      endedAt: Date.now(),
       winner,
       winReason,
       reason,
@@ -1900,6 +1905,7 @@ export class Game {
       stageIdx: this.stageIdx,
       stageRemaining: this.stageRemaining,
       elapsed: this.elapsed,
+      playedSec: this.playedSec,
       manualPlanRemaining: this.manualPlanRemaining,
       planCallerTeam: this.planCallerTeam,
       autoStartRemaining: this.autoStartRemaining,
@@ -1930,6 +1936,7 @@ export class Game {
     this.stageIdx = saved.stageIdx || 0;
     this.stageRemaining = typeof saved.stageRemaining === 'number' ? saved.stageRemaining : TIMELINE[0].duration;
     this.elapsed = saved.elapsed || 0;
+    this.playedSec = saved.playedSec ?? this.elapsed;
     this.manualPlanRemaining = saved.manualPlanRemaining || 0;
     this.planCallerTeam = saved.planCallerTeam || null;
     this.autoStartRemaining = saved.autoStartRemaining || 0;

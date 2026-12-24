@@ -1,0 +1,48 @@
+// Class ranking: score formula, eligibility and board grouping
+import assert from 'node:assert/strict';
+import { Game } from '../shared/game.js';
+import { boardKey, boardLabel, classScore, isRankable, tierOf } from '../ranking/rules.js';
+
+// 25 students, 30 minutes, 400 points at 80% accuracy
+const players = Array.from({ length: 25 }, () => ({ solvedByTier: { easy: 2, mid: 4, hard: 2 }, solved: 8, wrong: 2, giveups: 0 }));
+const rank = classScore(players, 1800);
+assert.equal(rank.score, 427);
+assert.equal(rank.accuracy, 80);
+assert.ok(isRankable(rank));
+
+// Students who never tried don't pull the class down
+assert.equal(classScore([...players, { solved: 0, wrong: 0, giveups: 0 }], 1800).score, 427);
+assert.equal(classScore([], 1800).score, 0);
+assert.ok(!isRankable(classScore(players, 599)));
+assert.ok(!isRankable(classScore(players.slice(0, 4), 1800)));
+
+// Real match: difficulty points, real time instead of the speed slider
+const game = new Game();
+for (let i = 0; i < 6; i++) game.joinPlayer(`p${i}`, i < 5 ? 'A' : 'B', `s${i}`);
+game.setPlayerTier('p0', 'hard');
+game.setPlayerTier('p1', 'mid');
+game.start();
+game.updateConfig({ timeScale: 2 });
+for (let i = 0; i < 1200; i++) game.tick(0.1);
+for (let i = 0; i < 5; i++) assert.ok(game.submitAnswer(`p${i}`, String(game.players.get(`p${i}`).problem.answer)).correct);
+const copy = new Game();
+copy.restoreState(JSON.parse(JSON.stringify(game.serializeState())));
+copy.endMatchBySolved();
+const A = classScore([...copy.players.values()].filter((p) => p.team === 'A'), copy.playedSec);
+assert.equal(A.points, 3 + 2 + 1 + 1 + 1);
+assert.equal(A.players, 5);
+assert.equal(A.seconds, 120);
+assert.equal(A.score, Math.round((8 / 5 / 2) * 1000));
+
+assert.equal(boardKey(['g6s1_u1'], 'ko'), 'ko:g6s1_u1');
+assert.equal(boardKey(['g3s1_u1', 'g3s1_u3'], 'ko'), 'ko:g3');
+assert.equal(boardKey(['g3s1_u1', 'g6s1_u1'], 'ko'), 'ko:mix');
+assert.equal(boardLabel('ko:g3'), '3학년 여러 단원');
+assert.equal(boardLabel('ko:g3s1_u1'), '3-1 1. 덧셈과 뺄셈');
+assert.equal(tierOf(1, 1).id, 'challenger');
+assert.deepEqual(
+  Array.from({ length: 10 }, (_, i) => tierOf(i + 1, 10).ko),
+  ['챌린저', '다이아', '다이아', '플래티넘', '플래티넘', '골드', '골드', '실버', '실버', '브론즈']
+);
+assert.deepEqual([3, 4, 10, 11, 100].map((p) => tierOf(p, 100).id), ['challenger', 'master', 'master', 'diamond', 'bronze']);
+console.log('✅ ranking tests passed');

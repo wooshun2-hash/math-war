@@ -14,6 +14,22 @@ binding = "ASSETS"
 name = "ROOMS"
 class_name = "MatchRoom"
 
+# [랭킹]
+[[durable_objects.bindings]]
+name = "RANKING"
+class_name = "RankingBoard"
+
+# [랭킹] ChubbyEdu account login (chubbyedu-home/accounts)
+[[services]]
+binding = "CHUBBY_AUTH"
+service = "chubbyedu-accounts"
+entrypoint = "AuthService"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["MatchRoom"]
+
+# [랭킹]
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["RankingBoard"]

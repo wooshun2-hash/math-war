@@ -1,0 +1,166 @@
+// Class ranking page. Opened from the result popup (through ChubbyEdu login) with ?code=&team=&match=,
+// or on its own to just look at the boards.
+import { L, LANG, applyStaticI18n } from '../shared/i18n.js';
+import { boardLabel, rankLoginUrl, tierOf, RANK_MIN_PLAYERS, RANK_SEC, TIERS } from './rules.js';
+
+applyStaticI18n();
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const match = { code: params.get('code'), team: params.get('team'), match: params.get('match') };
+const form = $('match-form');
+const select = $('board-select');
+const SCHOOL_KEY = 'mathwar_rank_school';
+select.setAttribute('aria-label', L('단원 고르기', 'Choose a unit'));
+
+function cell(text, className = '') {
+  const td = document.createElement('td');
+  td.className = className;
+  td.textContent = text;
+  return td;
+}
+
+const tierName = (tier) => L(tier.ko, tier.en);
+
+function tierBadge(place, total) {
+  const tier = tierOf(place, total);
+  const badge = document.createElement('span');
+  badge.className = `tier tier-${tier.id}`;
+  badge.textContent = tierName(tier);
+  return badge;
+}
+
+$('tier-note').textContent = L(
+  `티어는 순위표 안에서 상위 비율로 정해요: ${TIERS.map((t) => (t.top < 100 ? `${t.ko} ${t.top}%` : `나머지 ${t.ko}`)).join(' · ')}. 1위는 항상 챌린저예요.`,
+  `Tiers go by top share of each board: ${TIERS.map((t) => (t.top < 100 ? `${t.en} ${t.top}%` : `${t.en} the rest`)).join(' · ')}. First place is always Challenger.`
+);
+
+async function showBoard(asked = '', mineId = '') {
+  const empty = $('board-empty');
+  let data;
+  try {
+    const res = await fetch(`/api/rank?lang=${LANG}&board=${encodeURIComponent(asked)}`);
+    if (!res.ok) throw new Error(res.status);
+    data = await res.json();
+  } catch {
+    empty.textContent = L('순위표를 불러오지 못했어요. 새로고침해 주세요.', 'Could not load the ranking. Please refresh.');
+    return;
+  }
+  const boards = data.board && !data.boards.includes(data.board) ? [data.board, ...data.boards] : data.boards;
+  select.replaceChildren(...boards.map((key) => new Option(boardLabel(key), key, false, key === data.board)));
+  select.hidden = boards.length === 0;
+
+  $('board').hidden = data.entries.length === 0;
+  empty.hidden = data.entries.length > 0;
+  empty.textContent = L('아직 등록한 반이 없어요. 첫 번째 반이 되어 보세요!', 'No classes yet. Be the first!');
+  $('board').tBodies[0].replaceChildren(
+    ...data.entries.map((e) => {
+      const tr = document.createElement('tr');
+      if (e.id === mineId) tr.className = 'mine';
+      const name = cell('', 'name');
+      const strong = document.createElement('strong');
+      strong.textContent = e.school;
+      name.append(strong, e.className);
+      const tier = cell('');
+      tier.append(tierBadge(e.place, data.total));
+      tr.append(
+        cell(e.place),
+        tier,
+        name,
+        cell(e.score.toLocaleString(), 'num score'),
+        cell(L(`${e.solved}문제`, e.solved), 'num extra'),
+        cell(`${e.accuracy}%`, 'num extra'),
+        cell(L(`${e.players}명`, e.players), 'num extra')
+      );
+      return tr;
+    })
+  );
+}
+
+const say = (text) => { $('match-msg').textContent = text; };
+
+function askLogin() {
+  form.hidden = true;
+  $('match-login').href = rankLoginUrl(location.href, LANG);
+  $('match-login').hidden = false;
+  say(L('로그인하면 바로 랭킹에 등록할 수 있어요.', 'Sign in to add this match to the ranking.'));
+}
+
+async function showMatch() {
+  $('match').hidden = false;
+  let info;
+  try {
+    const res = await fetch(`/api/rank/match?${new URLSearchParams(match)}`);
+    if (res.status === 404 || res.status === 400) {
+      document.querySelector('.match-score').hidden = true;
+      say(L('경기 기록을 찾을 수 없어요. 방은 만든 지 48시간이 지나면 사라져요.', 'Match not found. Rooms disappear 48 hours after they are created.'));
+      return '';
+    }
+    if (!res.ok) throw new Error(res.status);
+    info = await res.json();
+  } catch {
+    document.querySelector('.match-score').hidden = true;
+    say(L('경기 기록을 불러오지 못했어요. 새로고침해 주세요.', 'Could not load the match. Please refresh.'));
+    return '';
+  }
+
+  const { rank } = info;
+  $('match-score').textContent = rank.score.toLocaleString();
+  const minutes = Math.floor(rank.seconds / 60);
+  $('match-detail').textContent = L(
+    `${rank.players}명 · ${minutes}분 · 정답 ${rank.solved}문제 · 정답률 ${rank.accuracy}%`,
+    `${rank.players} students · ${minutes} min · ${rank.solved} solved · ${rank.accuracy}% accuracy`
+  );
+
+  if (!info.rankable) {
+    say(L(
+      `${RANK_SEC / 60}분 이상 진행하고 ${RANK_MIN_PLAYERS}명 이상이 문제를 푼 경기만 등록할 수 있어요.`,
+      `Only matches of ${RANK_SEC / 60}+ minutes with ${RANK_MIN_PLAYERS}+ students solving can be registered.`
+    ));
+  } else if (info.entry && !info.entry.mine) {
+    say(L(`이미 등록된 경기예요. (${info.entry.school} ${info.entry.className})`, `Already registered as ${info.entry.school} ${info.entry.className}.`));
+  } else if (!info.loggedIn) {
+    askLogin();
+  } else {
+    form.school.value = info.entry?.school || localStorage.getItem(SCHOOL_KEY) || '';
+    form.className.value = info.entry?.className || info.className;
+    if (info.entry) form.querySelector('button').textContent = L('이름 고치기', 'Update names');
+    say(info.entry
+      ? L('이미 등록한 경기예요. 이름은 고칠 수 있어요.', 'Already registered. You can still fix the names.')
+      : L('랭킹에 보일 이름을 적어 주세요.', 'Enter the names to show on the ranking.'));
+    form.hidden = false;
+  }
+  return info.board;
+}
+
+form.addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    const res = await fetch('/api/rank/match', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...match, school: form.school.value, className: form.className.value }),
+    });
+    if (res.status === 401) return askLogin();
+    if (res.status === 409) {
+      form.hidden = true;
+      return say(L('다른 선생님이 이미 등록한 경기예요.', 'Another teacher already registered this match.'));
+    }
+    if (!res.ok) throw new Error(res.status);
+    const placed = await res.json();
+    localStorage.setItem(SCHOOL_KEY, form.school.value.trim());
+    form.hidden = true;
+    say(L(`등록했어요! 우리 반 최고 기록 ${placed.best.toLocaleString()}점, 지금 ${placed.place}위 ${tierName(tierOf(placed.place, placed.total))}예요.`, `Registered! Your best is ${placed.best.toLocaleString()}: place ${placed.place}, ${tierName(tierOf(placed.place, placed.total))}.`));
+    await showBoard(placed.board, placed.id);
+  } catch {
+    say(L('등록하지 못했어요. 잠시 뒤 다시 눌러 주세요.', 'Could not register. Please try again in a moment.'));
+  } finally {
+    button.disabled = false;
+  }
+});
+
+select.addEventListener('change', () => showBoard(select.value));
+
+(async () => showBoard(match.code ? await showMatch() : params.get('board') || ''))();
