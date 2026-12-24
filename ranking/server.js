@@ -77,19 +77,44 @@ async function chubbyUser(request, env) {
   return (await env.CHUBBY_AUTH.session(cookie, request.cf?.country)).user;
 }
 
+// Site admin (ADMIN_EMAILS of the account server). Any failure means "not an admin".
+async function isAdmin(request, env) {
+  try {
+    const user = await chubbyUser(request, env);
+    if (!user) return false;
+    if (env.CHUBBY_AUTH_ORIGIN) return user.admin === true;
+    return (await env.CHUBBY_AUTH.isAdmin(request.headers.get('Cookie'))) === true;
+  } catch (err) {
+    console.error('ranking isAdmin error:', err);
+    return false;
+  }
+}
+
 const cleanName = (value, max) =>
   String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
 
 // GET  /api/rank?lang=&board=             -> boards and the top 100 of one board
 // GET  /api/rank/match?code=&team=&match= -> this class's score and whether it can be registered
 // POST /api/rank/match (same fields + school, className) -> register, returns the class's place
+// GET  /api/rank/admin                    -> whether to show delete buttons
+// POST /api/rank/delete { id }            -> admin only: removes every record under that class name
 export async function handleRank(request, env, url) {
   try {
     if (url.pathname === '/api/rank' && request.method === 'GET') {
       const lang = url.searchParams.get('lang') === 'en' ? 'en' : 'ko';
       return json(await board(env).list(lang, url.searchParams.get('board') || ''));
     }
+    if (request.method === 'POST' && !(request.headers.get('content-type') || '').startsWith('application/json')) {
+      // A JSON body forces a CORS preflight, which we never answer, so other sites can't post with the cookie.
+      return json({ error: 'bad_request' }, 415);
+    }
     if (url.pathname === '/api/rank/match') return await handleMatch(request, env, url);
+    if (url.pathname === '/api/rank/admin' && request.method === 'GET') return json({ admin: await isAdmin(request, env) });
+    if (url.pathname === '/api/rank/delete' && request.method === 'POST') {
+      if (!(await isAdmin(request, env))) return json({ error: 'forbidden' }, 403);
+      const { id } = await request.json();
+      return json({ deleted: await board(env).removeClass(String(id)) });
+    }
     return json({ error: 'not_found' }, 404);
   } catch (err) {
     console.error('ranking error:', err);
@@ -101,10 +126,6 @@ const board = (env) => env.RANKING.get(env.RANKING.idFromName('main'));
 
 async function handleMatch(request, env, url) {
   const post = request.method === 'POST';
-  // A JSON body forces a CORS preflight, which we never answer, so other sites can't post with the cookie.
-  if (post && !(request.headers.get('content-type') || '').startsWith('application/json')) {
-    return json({ error: 'bad_request' }, 415);
-  }
   const input = post ? await request.json().catch(() => null) : Object.fromEntries(url.searchParams);
   const code = String(input?.code || '');
   const match = Number(input?.match);

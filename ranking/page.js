@@ -35,6 +35,33 @@ $('tier-note').textContent = L(
   `Tiers go by top share of each board: ${TIERS.map((t) => (t.top < 100 ? `${t.en} ${t.top}%` : `${t.en} the rest`)).join(' · ')}. First place is always Challenger.`
 );
 
+const admin = fetch('/api/rank/admin').then((r) => r.json()).then((d) => d.admin === true, () => false);
+
+function deleteButton(entry, board) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'delete';
+  button.textContent = L('삭제', 'Delete');
+  button.setAttribute('aria-label', L(`${entry.school} ${entry.className} 삭제`, `Delete ${entry.school} ${entry.className}`));
+  button.addEventListener('click', async () => {
+    const ok = confirm(L(
+      `'${entry.school} ${entry.className}' 기록을 삭제할까요?\n이 선생님이 같은 이름으로 올린 기록은 다른 순위표에서도 모두 지워지고 되돌릴 수 없어요.`,
+      `Delete '${entry.school} ${entry.className}'?\nEverything this teacher registered under the same name is removed from all boards. This can't be undone.`
+    ));
+    if (!ok) return;
+    button.disabled = true;
+    const res = await fetch('/api/rank/delete', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id: entry.id }),
+    }).catch(() => null);
+    if (res?.ok) return showBoard(board);
+    button.disabled = false;
+    alert(L('삭제하지 못했어요. 관리자 계정으로 로그인했는지 확인해 주세요.', 'Could not delete. Check that you are signed in as an admin.'));
+  });
+  return button;
+}
+
 async function showBoard(asked = '', mineId = '') {
   const empty = $('board-empty');
   let data;
@@ -46,6 +73,7 @@ async function showBoard(asked = '', mineId = '') {
     empty.textContent = L('순위표를 불러오지 못했어요. 새로고침해 주세요.', 'Could not load the ranking. Please refresh.');
     return;
   }
+  const canDelete = await admin;
   const boards = data.board && !data.boards.includes(data.board) ? [data.board, ...data.boards] : data.boards;
   select.replaceChildren(...boards.map((key) => new Option(boardLabel(key), key, false, key === data.board)));
   select.hidden = boards.length === 0;
@@ -61,6 +89,7 @@ async function showBoard(asked = '', mineId = '') {
       const strong = document.createElement('strong');
       strong.textContent = e.school;
       name.append(strong, e.className);
+      if (canDelete) name.append(deleteButton(e, data.board));
       const tier = cell('');
       tier.append(tierBadge(e.place, data.total));
       tr.append(

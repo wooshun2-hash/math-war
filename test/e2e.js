@@ -185,6 +185,12 @@ async function main() {
       body: JSON.stringify({ code, team: 'A', match: latestSnap.result.endedAt, school: '테스트초', className: '5반' }),
     });
     assert(post.status === 401, `Ranking without login must be refused, got ${post.status}`);
+    const del = await fetch(`${BASE}/api/rank/delete`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id: 'x' }),
+    });
+    assert(del.status === 403, `Ranking delete must be admin only, got ${del.status}`);
     const board = await (await fetch(`${BASE}/api/rank?lang=ko`)).json();
     assert(Array.isArray(board.entries), 'Ranking list failed');
     console.log('10b) Ranking refuses matches without login.');
