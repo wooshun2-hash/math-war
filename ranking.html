@@ -25,6 +25,15 @@
       </div>
       <div class="match-side">
         <p id="match-msg" role="status"></p>
+        <div id="match-result" role="status" hidden>
+          <div class="emblem"><span><b id="result-place"></b></span></div>
+          <div class="result-text">
+            <p id="result-of" class="muted"></p>
+            <strong id="result-tier"></strong>
+            <p id="result-gap"></p>
+          </div>
+          <ol id="result-ladder" aria-hidden="true"></ol>
+        </div>
         <a id="match-login" class="mw-btn mw-btn-gold" data-en="Sign in to ChubbyEdu" hidden>ChubbyEdu 로그인</a>
         <form id="match-form" hidden>
           <label><span data-en="School">학교</span>

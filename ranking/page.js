@@ -10,6 +10,7 @@ const params = new URLSearchParams(location.search);
 const match = { code: params.get('code'), team: params.get('team'), match: params.get('match') };
 const form = $('match-form');
 const select = $('board-select');
+let score = 0; // of the match being registered
 const SCHOOL_KEY = 'mathwar_rank_school';
 select.setAttribute('aria-label', L('학년 고르기', 'Choose a grade'));
 
@@ -71,7 +72,7 @@ async function showBoard(asked = '', mineId = '') {
     data = await res.json();
   } catch {
     empty.textContent = L('순위표를 불러오지 못했어요. 새로고침해 주세요.', 'Could not load the ranking. Please refresh.');
-    return;
+    return null;
   }
   const canDelete = await admin;
   const boards = data.board && !data.boards.includes(data.board) ? [data.board, ...data.boards] : data.boards;
@@ -107,9 +108,48 @@ async function showBoard(asked = '', mineId = '') {
       return tr;
     })
   );
+  return data;
 }
 
 const say = (text) => { $('match-msg').textContent = text; };
+
+// How far to the class right above, or the lead over the next one when in first place.
+function gapText({ best, place, total }, entries) {
+  const points = (n) => n.toLocaleString();
+  if (place > 1) {
+    const above = entries.filter((e) => e.score > best);
+    if (!above.length || above.length < place - 1) return ''; // beyond the listed top 100
+    const next = above[above.length - 1];
+    const name = `${next.school} ${next.className}`;
+    return L(`${next.place}위 ${name}까지 ${points(next.score - best)}점!`, `${points(next.score - best)} points behind #${next.place} ${name}`);
+  }
+  if (total === 1) return L('이 순위표의 첫 번째 반이에요!', 'The first class on this board!');
+  const next = entries.find((e) => e.score < best);
+  if (!entries.length) return '';
+  if (!next) return L('공동 1위예요!', 'Tied for first place!');
+  return L(`${next.place}위와 ${points(best - next.score)}점 차이!`, `${points(best - next.score)} points ahead of #${next.place}`);
+}
+
+function showResult(placed, entries) {
+  const tier = tierOf(placed.place, placed.total);
+  $('match-result').className = `tier-${tier.id}`;
+  $('result-place').textContent = L(`${placed.place}위`, `#${placed.place}`);
+  $('result-of').textContent = L(
+    `${boardLabel(placed.board)} ${placed.total}개 반 중`,
+    `${boardLabel(placed.board)} · ${placed.total} ${placed.total === 1 ? 'class' : 'classes'}`
+  );
+  $('result-tier').textContent = tierName(tier);
+  $('result-gap').textContent = gapText(placed, entries);
+  $('result-ladder').replaceChildren(
+    ...[...TIERS].reverse().map((t) => {
+      const li = document.createElement('li');
+      li.className = `tier-${t.id}${t === tier ? ' now' : ''}`;
+      li.textContent = tierName(t);
+      return li;
+    })
+  );
+  $('match-result').hidden = false;
+}
 
 function askLogin() {
   form.hidden = true;
@@ -137,7 +177,8 @@ async function showMatch() {
   }
 
   const { rank } = info;
-  $('match-score').textContent = rank.score.toLocaleString();
+  score = rank.score;
+  $('match-score').textContent = score.toLocaleString();
   const minutes = Math.floor(rank.seconds / 60);
   $('match-detail').textContent = L(
     `${rank.players}명 · ${minutes}분 · 정답률 ${rank.accuracy}%\n정답 ${rank.solved}문제 (10분당 ${solvedPer10Min(rank)}문제)`,
@@ -184,8 +225,11 @@ form.addEventListener('submit', async (ev) => {
     const placed = await res.json();
     localStorage.setItem(SCHOOL_KEY, form.school.value.trim());
     form.hidden = true;
-    say(L(`등록했어요! 우리 반 최고 기록 ${placed.best.toLocaleString()}점, 지금 ${placed.place}위 ${tierName(tierOf(placed.place, placed.total))}예요.`, `Registered! Your best is ${placed.best.toLocaleString()}: place ${placed.place}, ${tierName(tierOf(placed.place, placed.total))}.`));
-    await showBoard(placed.board, placed.id);
+    say(placed.best > score
+      ? L(`등록했어요! 우리 반 최고 기록은 ${placed.best.toLocaleString()}점이에요.`, `Registered! Your class's best is ${placed.best.toLocaleString()}.`)
+      : L('랭킹에 등록했어요!', 'You are on the ranking!'));
+    const data = await showBoard(placed.board, placed.id);
+    showResult(placed, data?.entries || []);
   } catch {
     say(L('등록하지 못했어요. 잠시 뒤 다시 눌러 주세요.', 'Could not register. Please try again in a moment.'));
   } finally {
