@@ -4,7 +4,7 @@
 
 - **권위 서버**: Cloudflare Workers + SQLite Durable Object (`MatchRoom`, 100ms 시뮬레이션 tick, 200ms 스냅샷 브로드캐스트)
 - **3D 큰 화면**: Three.js (WebGL2) + CC0 glTF 3D 모델 + 5레이어 PBR 스플랫 지형 + 흐르는 강 셰이더 + 스키닝 애니메이션 기사단 + GPU 파티클 + 포스트프로세싱(Bloom, Vignette, ACES Filmic)
-- **3종 화면**: 교사 컨트롤(`/teacher.html`), 교실 큰 화면(`/display.html`), 학생 전장(`/play.html`)
+- **3종 화면**: 교사 컨트롤(`/teacher.html`), 교실 큰 화면(`/display.html`), 학생 전장(`/play.html`) + 반별 랭킹(`/ranking.html`)
 
 ---
 
@@ -62,6 +62,9 @@ npm run test:sim
 # 2. 실력 비율(1.0 : 0.7~1.0) × 6개 시드 밸런스 스윕
 npm run test:sweep
 
+# 2-1. 반별 랭킹 점수 계산
+npm run test:ranking
+
 # 3. wrangler dev 대상 E2E WebSocket 테스트 (방 생성, 403 키 검증, 학생 8명, 작전타임, 소음 보너스)
 npm run test:e2e
 
@@ -92,6 +95,10 @@ node test/bots.js <6자리_방코드> 16
 5. 필요 시 교사가 언제든 **일시정지/재개**, **수동 작전타임 호출**, **소음 기준 조절**을 할 수 있습니다.
 
 ### 마무리 (4분)
+- 큰 화면 결과 창의 **「로그인 후 랭킹 등록하기」**를 누르면 ChubbyEdu 로그인(`auth.chubbyedu.com`)을 거쳐 `/ranking.html`에서 우리 반 점수를 등록합니다.
+  - 점수 = (하×1 + 중×2 + 상×3) ÷ 참여 학생 수 ÷ 실제 경기 시간(분) × 정답률 × 1000 (`ranking/rules.js`). 승패와 병력은 넣지 않습니다.
+  - 10분 이상, 우리 반 5명 이상이 문제를 푼 경기만 등록됩니다. 같은 단원(또는 같은 학년)끼리 순위를 매기고, 학교·반 이름만 공개합니다.
+  - 티어는 순위표 안 상위 비율: 챌린저 3% · 마스터 10% · 다이아 25% · 플래티넘 45% · 골드 65% · 실버 85% · 브론즈. 1위는 항상 챌린저입니다 (`TIERS`).
 - 성채가 함락되거나 3페이즈가 종료되면 승리 성채 불꽃놀이 & 패배 성채 붕괴 연출과 함께 **반별 MVP 순위**가 표시됩니다.
 - 많이 푼 학생과 연속 정답 기록을 함께 칭찬하며 수업을 마무리합니다.
 
@@ -107,6 +114,7 @@ math-war/
 │   └── game.js           # 권위 시뮬레이션 Game 클래스
 ├── worker/
 │   └── index.js          # Cloudflare Worker REST API + SQLite Durable Object (MatchRoom)
+├── ranking/              # 반별 랭킹 (부가 기능, 아래 6번)
 ├── src/
 │   ├── styles/theme.css  # 중세 판타지 공통 디자인 시스템
 │   ├── display/          # 큰 화면 3D 전장 (Three.js, PBR 스플랫, 건물, 기사, 파티클, PostFX)
@@ -118,3 +126,20 @@ math-war/
 ├── wrangler.toml         # Cloudflare Workers + SQLite DO 설정
 └── vite.config.js        # Vite 멀티페이지 번들 설정
 ```
+
+---
+
+## 6. 반별 랭킹 (부가 기능)
+
+랭킹 코드는 `ranking/` 폴더와 `ranking.html`에 모여 있고, 게임 코드에는 `[랭킹]` 표시가 붙은 연결 줄만 있습니다. 랭킹이나 로그인 서버가 멈추면 결과 창에 등록 버튼만 안 보이고 경기는 그대로 진행됩니다.
+
+### 떼어내는 방법
+1. `ranking/`, `ranking.html`, `test/ranking.js`를 지웁니다.
+2. `grep -rnF "[랭킹]" worker src index.html vite.config.js wrangler.toml test package.json`에 나오는 줄을 지웁니다. `wrangler.toml`은 표시 아래 묶음까지, `test/e2e.js`는 `10b` 블록을 지웁니다.
+3. `package.json`의 `test:ranking`과 `worker/index.js`의 `/en/` 주소 목록에서 `ranking`을 뺍니다(남겨도 게임에는 영향이 없습니다).
+4. **이미 배포한 뒤라면** `wrangler.toml`의 `v2` 묶음은 지우지 말고, 그 아래에 다음을 추가합니다. 배포하면 저장된 랭킹 기록이 모두 삭제됩니다.
+   ```toml
+   [[migrations]]
+   tag = "v3"
+   deleted_classes = ["RankingBoard"]
+   ```

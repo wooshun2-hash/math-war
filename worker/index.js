@@ -3,6 +3,9 @@
 // 1s player state sync. Hibernatable WebSockets let idle rooms sleep between messages.
 import { Game } from '../shared/game.js';
 import { normalizeTopics } from '../shared/problems.js';
+import { handleRank, keepFinishedMatch, readFinishedMatch } from '../ranking/server.js'; // [랭킹]
+
+export { RankingBoard } from '../ranking/board.js'; // [랭킹]
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -78,6 +81,8 @@ export default {
       return stub.fetch('https://room/info');
     }
 
+    if (pathname.startsWith('/api/rank')) return handleRank(request, env, url); // [랭킹]
+
     // WebSocket /ws?code=&role=teacher|player|display&team=&name=&pid=&key=
     if (pathname === '/ws') {
       const code = url.searchParams.get('code') || '';
@@ -112,7 +117,7 @@ export default {
         headers.delete('etag');
         return new Response(html, { status: resp.status, headers });
       }
-      const enPageMatch = pathname.match(/^\/en\/(teacher|play|display)(?:\.html)?$/);
+      const enPageMatch = pathname.match(/^\/en\/(teacher|play|display|ranking)(?:\.html)?$/);
       if (enPageMatch) {
         const resp = await fetchHtmlAsset(`/${enPageMatch[1]}`);
         const html = (await resp.text()).replace('<html lang="ko">', '<html lang="en">');
@@ -257,6 +262,7 @@ export class MatchRoom {
 
   _saveState() {
     if (!this.game || !this.meta) return;
+    keepFinishedMatch(this.sql, this.game); // [랭킹]
     try {
       const json = JSON.stringify(this.game.serializeState());
       this.sql.exec(
@@ -595,6 +601,8 @@ export class MatchRoom {
         status: this.game.status,
       });
     }
+
+    if (url.pathname === '/finished') return readFinishedMatch(this.sql, this.meta, url); // [랭킹]
 
     // WebSocket upgrade
     if (url.pathname === '/ws') {

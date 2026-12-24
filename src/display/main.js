@@ -6,6 +6,7 @@ import { SoundFX, BgmPlayer } from './sfx.js';
 import { LANE_IDS, LANE_LABELS } from '../../shared/map.js';
 import { Game, statUpgradeCost, SIM_BALANCE, SIM_BALANCE_LARGE } from '../../shared/game.js';
 import { LANG, IS_EN, L, withLangPrefix } from '../../shared/i18n.js';
+import { showRankButton } from '../../ranking/popup.js'; // [랭킹]
 
 const LANE_LABELS_EN = { top: 'Top Lane', mid: 'Mid Lane', bot: 'Bot Lane' };
 const laneLabel = (id) => (IS_EN ? LANE_LABELS_EN[id] || id : LANE_LABELS[id] || id);
@@ -737,6 +738,8 @@ function updateHUD(snap) {
       `승리 사유: ${r.winReason} · 경기 시간 ${formatClock(r.durationSec)}`,
       `Reason: ${r.winReason} · Duration ${formatClock(r.durationSec)}`
     );
+
+    if (!simMode) showRankButton(roomCode, myTeam, r.endedAt); // [랭킹]
 
     for (const t of ['A', 'B']) {
       const lc = t.toLowerCase();

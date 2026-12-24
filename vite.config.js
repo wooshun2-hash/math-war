@@ -22,6 +22,7 @@ export default defineConfig({
         teacher: resolve(__dirname, 'teacher.html'),
         display: resolve(__dirname, 'display.html'),
         play: resolve(__dirname, 'play.html'),
+        ranking: resolve(__dirname, 'ranking.html'), // [랭킹]
       },
       output: {
         manualChunks: {

@@ -175,6 +175,20 @@ async function main() {
     assert(students.every((s) => s.state && typeof s.state.rankInTeam === 'number'), 'Players must receive final ranks');
     console.log('10) Match end delivered to players.');
 
+    // [랭킹] the score is there, but a short match with few students can't be registered
+    const rankUrl = `${BASE}/api/rank/match?code=${code}&team=A&match=${latestSnap.result.endedAt}`;
+    const rankInfo = await (await fetch(rankUrl)).json();
+    assert(rankInfo.loggedIn === false && rankInfo.rankable === false && rankInfo.className === '5반', `Unexpected ranking info ${JSON.stringify(rankInfo)}`);
+    const post = await fetch(`${BASE}/api/rank/match`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code, team: 'A', match: latestSnap.result.endedAt, school: '테스트초', className: '5반' }),
+    });
+    assert(post.status === 401, `Ranking without login must be refused, got ${post.status}`);
+    const board = await (await fetch(`${BASE}/api/rank?lang=ko`)).json();
+    assert(Array.isArray(board.entries), 'Ranking list failed');
+    console.log('10b) Ranking refuses matches without login.');
+
     // Idle room still reacts immediately: a late join shows up for the teacher
     const lateWs = new WebSocket(`${WS_BASE}/ws?code=${code}&role=player&team=A&name=late&pid=e2e_late`);
     const late = { state: null };
