@@ -8,7 +8,7 @@ import {
   DEFAULT_TOPIC_IDS_EN,
 } from '../../shared/problems.js';
 import QRCode from 'qrcode';
-import { LANG, IS_EN, L, withLangPrefix } from '../../shared/i18n.js';
+import { LANG, IS_EN, L, applyStaticI18n, withLangPrefix } from '../../shared/i18n.js';
 
 const STORAGE_KEY = IS_EN ? 'mathwar_teacher_room_en' : 'mathwar_teacher_room';
 
@@ -23,133 +23,15 @@ let selectedMode = 'vs'; // 'vs' | 'intra'
 const inTeamA = document.getElementById('in-team-a');
 const inTeamB = document.getElementById('in-team-b');
 
-function applyTeacherStaticI18n() {
-  if (!IS_EN) return;
-  document.documentElement.lang = 'en';
-  document.title = 'Math War · Teacher Console';
-  const h1 = document.querySelector('header h1');
-  if (h1) h1.textContent = 'Math War · Teacher Console';
-  const langSw = document.getElementById('teacher-lang-switch');
-  if (langSw) {
-    langSw.href = '/teacher.html';
-    langSw.textContent = '🌐 한국어';
-  }
-  const homeLk = document.getElementById('teacher-home-link');
-  if (homeLk) {
-    homeLk.href = '/en/';
-    homeLk.textContent = 'Home';
-  }
-  const connEl = document.getElementById('conn-status');
-  if (connEl) connEl.textContent = 'Ready';
-
-  // Setup Panel
-  const setupCards = document.querySelectorAll('#setup-panel .card');
-  if (setupCards[0]) {
-    const h2 = setupCards[0].querySelector('h2');
-    if (h2) h2.textContent = 'Create New Battle Room';
-    const p = setupCards[0].querySelector('p');
-    if (p) {
-      p.textContent =
-        'Enter two class/team names and select math units. A 6-digit room code and links for classroom displays and students will be generated instantly.';
-    }
-  }
-  const modeVs = document.getElementById('mode-vs');
-  if (modeVs) modeVs.innerHTML = '<strong>🏫 Class vs Class</strong><span>2 classroom displays · Teacher Ultimate ON</span>';
-  const modeIntra = document.getElementById('mode-intra');
-  if (modeIntra) modeIntra.innerHTML = '<strong>👥 Single-Class Team Battle</strong><span>1 shared display · No Teacher Ultimate</span>';
-
-  const lblA = document.querySelector('.field.team-a label');
-  const lblB = document.querySelector('.field.team-b label');
-  if (lblA) lblA.textContent = 'Team A (Blue Citadel)';
-  if (lblB) lblB.textContent = 'Team B (Red Citadel)';
-  if (inTeamA) {
-    inTeamA.value = 'Class A';
-    inTeamA.placeholder = 'e.g. Class 5A';
-  }
-  if (inTeamB) {
-    inTeamB.value = 'Class B';
-    inTeamB.placeholder = 'e.g. Class 5B';
-  }
-  const topicLbl = document.querySelector('.topic-head label');
-  if (topicLbl) topicLbl.textContent = 'Select Math Units (Grades 3–6)';
-  const btnCreate = document.getElementById('btn-create');
-  if (btnCreate) btnCreate.textContent = 'Create Battle Room';
-
-  // Guide Card
-  if (setupCards[1]) {
-    const h2 = setupCards[1].querySelector('h2');
-    if (h2) h2.textContent = 'Quick Classroom Guide';
-    const steps = setupCards[1].querySelectorAll('.step-body');
-    if (steps[0]) {
-      steps[0].innerHTML =
-        '<strong>Open Classroom Display Links (3 min)</strong><span>Open each display link on the classroom TV/projector. Students scan the QR code or enter the 6-digit room code, then teachers click Ready.</span>';
-    }
-    if (steps[1]) {
-      steps[1].innerHTML =
-        '<strong>Real-Time 3D Battle & Teacher Skills</strong><span>Battle auto-starts 5s after both classes are ready. Homeroom teachers can trigger 1-min Timeouts (×2) and Territory Purge Ultimate (×1).</span>';
-    }
-    if (steps[2]) {
-      steps[2].innerHTML =
-        '<strong>Army EXP Upgrades & Personal Gold Shop</strong><span>Correct answers grant team EXP for automatic whole-army buffs, plus personal Gold for ATK/SPD/DEF upgrades and Citadel Heal Potions.</span>';
-    }
-  }
-
-  // Dashboard KPI & Cards
-  const kpiLabels = document.querySelectorAll('.kpi-label');
-  if (kpiLabels[0]) kpiLabels[0].textContent = 'ROOM CODE (6-DIGIT)';
-  if (kpiLabels[1]) kpiLabels[1].textContent = 'TIME REMAINING';
-  const kpiSubs = document.querySelectorAll('.kpi-sub');
-  if (kpiSubs[0]) kpiSubs[0].textContent = 'Share with students';
-  if (kpiSubs[1]) kpiSubs[1].textContent = 'Waiting for battle';
-
-  const dashH2s = document.querySelectorAll('#dash .card h2');
-  if (dashH2s[0]?.querySelector('span')) dashH2s[0].querySelector('span').textContent = 'Classroom Big Screen';
-  const linkTip = document.getElementById('link-qr-tip');
-  if (linkTip) linkTip.textContent = '💡 Opening the Big Screen automatically displays the student QR code and 6-digit room code.';
-  const btnNew = document.getElementById('btn-new-room');
-  if (btnNew) btnNew.textContent = 'New Room';
-  const rowIntraSpan = document.querySelector('#row-display-intra span');
-  if (rowIntraSpan) rowIntraSpan.textContent = 'Shared Big Screen';
-  document.querySelectorAll('.link-open-btn').forEach((el) => (el.textContent = 'Open'));
-  document.querySelectorAll('.copy-btn').forEach((el) => (el.textContent = 'Copy'));
-
-  if (dashH2s[1]) dashH2s[1].textContent = 'Match Controls';
-  const ctlStart = document.getElementById('ctl-start');
-  if (ctlStart) ctlStart.textContent = '⚔️ Start Battle';
-  const ctlPause = document.getElementById('ctl-pause');
-  if (ctlPause) ctlPause.textContent = '⏸️ Pause';
-  const ctlResume = document.getElementById('ctl-resume');
-  if (ctlResume) ctlResume.textContent = '▶️ Resume';
-  const ctlEnd = document.getElementById('ctl-end');
-  if (ctlEnd) ctlEnd.textContent = '🏁 End Match';
-
-  if (dashH2s[2]) dashH2s[2].textContent = 'Live Balance & Quiet Bonus';
-  const slLabels = document.querySelectorAll('.slider-row label span');
-  if (slLabels[0]) slLabels[0].textContent = 'Noise Threshold (Quiet Bonus below this)';
-  if (slLabels[1]) slLabels[1].textContent = 'Time Speed (Testing)';
-  if (slLabels[2]) slLabels[2].textContent = 'Citadel Base HP';
-
-  if (dashH2s[3]) dashH2s[3].textContent = 'Team Battle Status';
-  if (dashH2s[4]) dashH2s[4].textContent = 'Live Herald Log';
-  if (dashH2s[5]?.querySelector('span')) dashH2s[5].querySelector('span').textContent = 'Live Student Monitor & Export';
-
-  const btnCsv = document.getElementById('btn-export-csv');
-  if (btnCsv) btnCsv.textContent = '📄 Save PDF Report';
-  const allTab = document.querySelector('.filter-tab[data-filter="all"]');
-  if (allTab) allTab.innerHTML = 'All (<span id="cnt-stu-all">0</span>)';
-  const ths = document.querySelectorAll('.student-table thead th');
-  const enThs = ['Team', 'Name', 'Status', 'Solved / Wrong (Skip)', 'Accuracy', 'Streak (Max)', 'Knights', 'Stats (A/S/D)', 'Action'];
-  ths.forEach((th, i) => {
-    if (enThs[i]) th.textContent = enThs[i];
-  });
-}
-
-applyTeacherStaticI18n();
+applyStaticI18n();
 
 for (const btn of document.querySelectorAll('.mode-btn')) {
   btn.addEventListener('click', () => {
     selectedMode = btn.dataset.mode === 'intra' ? 'intra' : 'vs';
-    document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.mode-btn').forEach((b) => {
+      b.classList.toggle('active', b === btn);
+      b.setAttribute('aria-pressed', String(b === btn));
+    });
     if (IS_EN) {
       if (selectedMode === 'intra') {
         if (inTeamA.value.trim() === 'Class A') inTeamA.value = 'Blue Team';
@@ -167,6 +49,7 @@ for (const btn of document.querySelectorAll('.mode-btn')) {
         if (inTeamB.value.trim() === '레드팀') inTeamB.value = '6반';
       }
     }
+    renderMatchup();
   });
 }
 
@@ -179,6 +62,8 @@ const topicTree = document.getElementById('topic-tree');
 const topicCountEl = document.getElementById('topic-selected-count');
 const btnToggleTopics = document.getElementById('btn-toggle-topics');
 const activeTopicsBar = document.getElementById('active-topics-bar');
+const btnCreate = document.getElementById('btn-create');
+const qCountEl = document.getElementById('q-count');
 
 const TOPIC_LABEL_MAP = Object.fromEntries(
   [...MATH_TOPICS, ...MATH_TOPICS_EN].map((t) => [t.id, t.label])
@@ -203,16 +88,16 @@ if (topicTree) {
             `;
           })
           .join('');
-        const semTitle = IS_EN ? `📂 ${g.label} · ${s.label}` : `📂 ${g.grade}학년 ${s.label}`;
+        const semTitle = IS_EN ? `${g.label} · ${s.label}` : `${g.grade}학년 ${s.label}`;
         return `
           <div class="tree-sem" data-sem="${semKey}">
             <div class="tree-row sem-row">
-              <button type="button" class="tree-expander" data-target="sem-body-${semKey}" aria-label="Toggle">${isExpanded ? '▾' : '▸'}</button>
-              <input type="checkbox" class="tree-cb cb-sem" data-grade="${g.grade}" data-sem="${semKey}" />
+              <button type="button" class="tree-expander" data-target="sem-body-${semKey}" aria-label="${L('펼치기/접기', 'Toggle')}" aria-expanded="true"></button>
+              <input type="checkbox" class="tree-cb cb-sem" aria-label="${semTitle}" data-grade="${g.grade}" data-sem="${semKey}" />
               <span class="tree-label" data-toggle-cb="cb-sem">${semTitle}</span>
               <span class="tree-cnt" id="cnt-${semKey}"></span>
             </div>
-            <div id="sem-body-${semKey}" class="tree-children ${isExpanded ? '' : 'collapsed'}">
+            <div id="sem-body-${semKey}" class="tree-children unit-list">
               ${unitsHtml}
             </div>
           </div>
@@ -222,9 +107,9 @@ if (topicTree) {
     return `
       <div class="tree-grade" data-grade="${g.grade}">
         <div class="tree-row grade-row">
-          <button type="button" class="tree-expander" data-target="grade-body-${g.grade}" aria-label="Toggle">${isExpanded ? '▾' : '▸'}</button>
-          <input type="checkbox" class="tree-cb cb-grade" data-grade="${g.grade}" />
-          <span class="tree-label" data-toggle-cb="cb-grade">📁 ${g.label}</span>
+          <button type="button" class="tree-expander" data-target="grade-body-${g.grade}" aria-label="${L('펼치기/접기', 'Toggle')}" aria-expanded="${isExpanded}"></button>
+          <input type="checkbox" class="tree-cb cb-grade" aria-label="${g.label}" data-grade="${g.grade}" />
+          <span class="tree-label" data-toggle-cb="cb-grade">${g.label}</span>
           <span class="tree-cnt" id="cnt-g${g.grade}"></span>
         </div>
         <div id="grade-body-${g.grade}" class="tree-children ${isExpanded ? '' : 'collapsed'}">
@@ -270,6 +155,7 @@ if (topicTree) {
       btnToggleTopics.textContent =
         totalChecked === allUnits.length ? L('전체 해제', 'Deselect All') : L('전체 선택', 'Select All');
     }
+    renderMatchup();
   };
 
   topicTree.addEventListener('click', (e) => {
@@ -278,7 +164,7 @@ if (topicTree) {
       const targetEl = document.getElementById(exp.dataset.target);
       if (targetEl) {
         const collapsed = targetEl.classList.toggle('collapsed');
-        exp.textContent = collapsed ? '▸' : '▾';
+        exp.setAttribute('aria-expanded', String(!collapsed));
       }
       return;
     }
@@ -326,17 +212,38 @@ function getSelectedTopics() {
   return [...topicTree.querySelectorAll('.cb-unit:checked')].map((cb) => cb.value);
 }
 
+function defaultTeamName(team) {
+  const intra = selectedMode === 'intra';
+  if (team === 'A') return IS_EN ? (intra ? 'Blue Team' : 'Class A') : intra ? '블루팀' : '5반';
+  return IS_EN ? (intra ? 'Red Team' : 'Class B') : intra ? '레드팀' : '6반';
+}
+
+// "Ready for battle" card: mirrors the form so the teacher can check it before creating the room.
+function renderMatchup() {
+  document.getElementById('pv-a').textContent = inTeamA.value.trim() || defaultTeamName('A');
+  document.getElementById('pv-b').textContent = inTeamB.value.trim() || defaultTeamName('B');
+  document.getElementById('pv-mode').textContent =
+    selectedMode === 'intra' ? L('한 반 대결', 'Single-Class Battle') : L('반대항전', 'Class vs Class');
+  const n = getSelectedTopics().length;
+  const pvQ = document.getElementById('pv-q');
+  pvQ.textContent = n ? L(`${n}개`, `${n} selected`) : L('단원을 골라주세요', 'Pick a unit');
+  pvQ.classList.toggle('todo', n === 0);
+}
+
+inTeamA.addEventListener('input', renderMatchup);
+inTeamB.addEventListener('input', renderMatchup);
+
+function setSetupMsg(text, isError = false) {
+  setupMsg.textContent = text;
+  setupMsg.classList.toggle('error', isError);
+}
+
 function renderActiveTopics(topics) {
   if (!activeTopicsBar || !Array.isArray(topics)) return;
-  const shown = topics.slice(0, 8);
-  const more =
-    topics.length > 8
-      ? `<span class="active-topic-chip">${L(`외 ${topics.length - 8}개 단원`, `+${topics.length - 8} more`)}</span>`
-      : '';
-  activeTopicsBar.innerHTML =
-    `<span style="font-size:11.5px;color:var(--text-muted);align-self:center;margin-right:2px;">${L('출제 단원:', 'Units:')}</span>` +
-    shown.map((id) => `<span class="active-topic-chip">${escapeHtml(TOPIC_LABEL_MAP[id] || id)}</span>`).join('') +
-    more;
+  qCountEl.textContent = L(`출제 단원 ${topics.length}개`, `${topics.length} math units`);
+  const names = topics.slice(0, 8).map((id) => TOPIC_LABEL_MAP[id] || id);
+  if (topics.length > 8) names.push(L(`외 ${topics.length - 8}개`, `+${topics.length - 8} more`));
+  activeTopicsBar.textContent = names.join(', ');
 }
 
 function formatClock(sec) {
@@ -353,24 +260,28 @@ function loadSavedRoom() {
   }
 }
 
-const saved = loadSavedRoom();
-if (saved && saved.code && saved.key) {
-  btnResumeSaved.classList.remove('hidden');
-  btnResumeSaved.textContent = L(`이전 방 이어서 열기 (${saved.code})`, `Reopen Previous Room (${saved.code})`);
-  btnResumeSaved.addEventListener('click', () => openRoom(saved));
+function refreshResumeButton() {
+  const saved = loadSavedRoom();
+  const ok = Boolean(saved && saved.code && saved.key);
+  btnResumeSaved.classList.toggle('hidden', !ok);
+  if (ok) btnResumeSaved.textContent = L(`이전 방 이어서 열기 (${saved.code})`, `Reopen previous room (${saved.code})`);
 }
+refreshResumeButton();
+btnResumeSaved.addEventListener('click', () => {
+  const saved = loadSavedRoom();
+  if (saved) openRoom(saved);
+});
 
-document.getElementById('btn-create').addEventListener('click', async () => {
-  const defaultA = IS_EN ? (selectedMode === 'intra' ? 'Blue Team' : 'Class A') : (selectedMode === 'intra' ? '블루팀' : '5반');
-  const defaultB = IS_EN ? (selectedMode === 'intra' ? 'Red Team' : 'Class B') : (selectedMode === 'intra' ? '레드팀' : '6반');
-  const teamA = document.getElementById('in-team-a').value.trim() || defaultA;
-  const teamB = document.getElementById('in-team-b').value.trim() || defaultB;
+btnCreate.addEventListener('click', async () => {
+  const teamA = inTeamA.value.trim() || defaultTeamName('A');
+  const teamB = inTeamB.value.trim() || defaultTeamName('B');
   const topics = getSelectedTopics();
   if (topics.length === 0) {
-    setupMsg.textContent = L('최소 1개 이상의 문제 출제 영역을 선택하세요.', 'Please select at least 1 math unit.');
+    setSetupMsg(L('출제 단원을 1개 이상 골라주세요.', 'Pick at least 1 math unit.'), true);
     return;
   }
-  setupMsg.textContent = L('방을 생성하는 중...', 'Creating room...');
+  setSetupMsg(L('방을 생성하는 중...', 'Creating room...'));
+  btnCreate.disabled = true;
   try {
     const res = await fetch('/api/create', {
       method: 'POST',
@@ -382,7 +293,9 @@ document.getElementById('btn-create').addEventListener('click', async () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     openRoom(data);
   } catch (err) {
-    setupMsg.textContent = L(`방 생성 실패: ${err.message}`, `Failed to create room: ${err.message}`);
+    setSetupMsg(L(`방 생성 실패: ${err.message}`, `Failed to create room: ${err.message}`), true);
+  } finally {
+    btnCreate.disabled = false;
   }
 });
 
@@ -403,10 +316,18 @@ document.getElementById('btn-new-room').addEventListener('click', () => {
   }
   dash.classList.add('hidden');
   setupPanel.classList.remove('hidden');
+  setSetupMsg('');
+  setConnStatus('', L('방 대기 중', 'No room yet'));
+  refreshResumeButton();
 });
 
+function setConnStatus(state, text) {
+  connStatus.dataset.state = state;
+  connStatus.textContent = text;
+}
+
 function renderJoinQr(key, url, title) {
-  document.getElementById(`qr-title-${key}`).textContent = `📱 ${title}`;
+  document.getElementById(`qr-title-${key}`).textContent = title;
   document.getElementById(`qr-tip-${key}`).textContent = L(
     '경기 중 튕긴 학생은 쓰던 기기로 이 QR을 찍으면 골드·강화 그대로 이어서 합니다.',
     'Dropped out mid-battle? Scan with the same device to continue with gold and upgrades intact.'
@@ -422,6 +343,7 @@ function openRoom(data) {
   room = data;
   setupPanel.classList.add('hidden');
   dash.classList.remove('hidden');
+  window.scrollTo(0, 0);
 
   document.getElementById('room-code').textContent = room.code;
   const origin = location.origin;
@@ -438,6 +360,7 @@ function openRoom(data) {
   document.getElementById('row-display-a')?.classList.toggle('hidden', isIntra);
   document.getElementById('row-display-b')?.classList.toggle('hidden', isIntra);
 
+  document.getElementById('label-display-intra').textContent = L('우리 반 큰 화면', 'Our Big Screen');
   document.getElementById('link-display-intra').textContent = urlIntra;
   document.getElementById('open-display-intra').href = urlIntra;
   document.getElementById('label-display-a').textContent = L(`${nameA} 큰 화면`, `${nameA} Big Screen`);
@@ -456,23 +379,15 @@ function openRoom(data) {
     renderJoinQr('b', `${playUrl}&team=B`, L(`${nameB} 학생 입장 · 재접속 QR`, `${nameB} Join / Rejoin QR`));
   }
 
-  // Configure Hero Big-Screen Header text
-  const nsTitle = document.getElementById('next-step-title');
-  const nsDesc = document.getElementById('next-step-desc');
-  if (nsTitle) {
-    nsTitle.textContent = L('📺 교실 큰 화면 열기 · 링크 공유', '📺 Open Classroom Big Screen & Share Link');
-  }
-  if (nsDesc) {
-    nsDesc.innerHTML = isIntra
-      ? L(
-          '아래 <strong>[교실 큰 화면 바로 열기]</strong>를 눌러 TV에 띄우면 학생 입장 QR과 대기실이 바로 열립니다.',
-          'Click <strong>[Open Big Screen]</strong> below on your classroom TV to show the student QR code and lobby.'
-        )
-      : L(
-          '각 반 교실 TV에서 <strong>큰 화면 링크</strong>를 열어주세요. 상대 반 선생님께는 링크를 복사해 전달하시면 됩니다.',
-          'Open each class’s <strong>Big Screen</strong> link on the TV, or copy and share the link with the other teacher.'
-        );
-  }
+  document.getElementById('next-step-desc').textContent = isIntra
+    ? L(
+        '교실 TV에 띄우면 학생 입장 QR과 대기실이 바로 열려요.',
+        'Put it on the classroom TV to show the student QR code and lobby.'
+      )
+    : L(
+        '각 반 교실 TV에 띄우면 학생 입장 QR이 떠요. 상대 반 선생님께는 링크를 복사해 보내주세요.',
+        'Put each one on that class’s TV to show the student QR code. Copy the link to send it to the other teacher.'
+      );
 
   if (room.topics) renderActiveTopics(room.topics);
 
@@ -500,7 +415,7 @@ function connectWs() {
 
   curWs.addEventListener('open', () => {
     if (ws !== curWs) return;
-    connStatus.textContent = L(`🟢 연결됨 (${room.code})`, `🟢 Connected (${room.code})`);
+    setConnStatus('on', L('연결됨', 'Connected'));
     teacherPingTimer = setInterval(() => {
       if (ws === curWs && curWs.readyState === WebSocket.OPEN) {
         try { curWs.send(JSON.stringify({ type: 'ping' })); } catch { /* ignore */ }
@@ -509,7 +424,7 @@ function connectWs() {
   });
   curWs.addEventListener('close', () => {
     if (curWs._intentionalClose || ws !== curWs) return;
-    connStatus.textContent = L('🔴 연결 끊김 (재연결 중...)', '🔴 Disconnected (reconnecting...)');
+    setConnStatus('off', L('연결 끊김, 다시 연결하는 중', 'Disconnected, reconnecting'));
     setTimeout(() => {
       if (room && ws === curWs) connectWs();
     }, 2000);
@@ -563,18 +478,27 @@ slHp.addEventListener('change', () => sendCtl('cfg', { baseMaxHp: Number(slHp.va
 for (const btn of document.querySelectorAll('.copy-btn')) {
   btn.addEventListener('click', async () => {
     const text = document.getElementById(btn.dataset.target).textContent;
-    await navigator.clipboard.writeText(text);
-    const prev = btn.textContent;
-    btn.textContent = L('복사됨!', 'Copied!');
-    setTimeout(() => (btn.textContent = prev), 1200);
+    const label = L('링크 복사', 'Copy link');
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = L('복사됨!', 'Copied!');
+      setTimeout(() => (btn.textContent = label), 1200);
+    } catch {
+      prompt(L('아래 링크를 직접 복사해주세요.', 'Copy this link:'), text);
+    }
   });
 }
 
+const STATUS_LABELS = {
+  lobby: L('학생 입장 대기 중', 'Waiting for students'),
+  playing: L('전투 진행 중', 'Battle in progress'),
+  plan: L('작전타임', 'Timeout'),
+  paused: L('일시정지', 'Paused'),
+  ended: L('경기 종료', 'Match over'),
+};
+
 function renderSnap(snap) {
   if (snap.cfg?.topics) renderActiveTopics(snap.cfg.topics);
-
-  // Show next-step onboarding banner only while in lobby
-  document.getElementById('next-step-banner')?.classList.toggle('hidden', snap.status !== 'lobby');
 
   // Enable only valid match control buttons for current status
   const btnStart = document.getElementById('ctl-start');
@@ -590,12 +514,12 @@ function renderSnap(snap) {
   if (snap.status === 'lobby' && snap.autoStartRemaining > 0) {
     if (clockEl) clockEl.textContent = `00:0${snap.autoStartRemaining}`;
     document.getElementById('timeline-info').textContent = L(
-      `⚔️ 양 반 준비완료 · ${snap.autoStartRemaining}초 뒤 자동 시작!`,
-      `⚔️ Both Ready · Auto-start in ${snap.autoStartRemaining}s!`
+      `양 반 준비완료! ${snap.autoStartRemaining}초 뒤 자동 시작`,
+      `Both ready! Auto-start in ${snap.autoStartRemaining}s`
     );
   } else {
     if (clockEl) clockEl.textContent = formatClock(snap.stageRemaining);
-    document.getElementById('timeline-info').textContent = `${snap.stageLabel} (${snap.status.toUpperCase()})`;
+    document.getElementById('timeline-info').textContent = STATUS_LABELS[snap.status] || snap.stageLabel;
   }
 
   if (snap.cfg) {
@@ -616,66 +540,35 @@ function renderSnap(snap) {
     }
   }
 
+  const setTxt = (id, text) => {
+    document.getElementById(id).textContent = text;
+  };
+  const times = (n) => L(`${n}회`, `${n}`);
   for (const t of ['A', 'B']) {
     const lc = t.toLowerCase();
     const tm = snap.teams[t];
     const pct = Math.max(0, Math.min(100, (tm.baseHp / Math.max(1, tm.baseMaxHp)) * 100));
-    document.getElementById(`t-name-${lc}`).textContent = tm.name;
-    const lvEl = document.getElementById(`t-lv-${lc}`);
-    if (lvEl) lvEl.textContent = L(`군단 Lv${tm.armyLevel ?? 0}`, `Army Lv${tm.armyLevel ?? 0}`);
-    const barEl = document.getElementById(`t-bar-${lc}`);
-    if (barEl) barEl.style.width = `${pct}%`;
-
-    const kName = document.getElementById(`kpi-name-${lc}`);
-    if (kName) kName.textContent = `${tm.name} (${t === 'A' ? L('블루', 'Blue') : L('레드', 'Red')})`;
-    const kHp = document.getElementById(`kpi-hp-${lc}`);
-    if (kHp) kHp.textContent = `${tm.baseHp} / ${tm.baseMaxHp}`;
-    const kSub = document.getElementById(`kpi-sub-${lc}`);
-    if (kSub) {
-      const readyTxt =
-        snap.status === 'lobby'
-          ? tm.ready
-            ? L(' · ✅ 준비완료', ' · ✅ Ready')
-            : L(' · ⏳ 대기중', ' · ⏳ Waiting')
-          : L(` · 군단 Lv${tm.armyLevel ?? 0}`, ` · Army Lv${tm.armyLevel ?? 0}`);
-      kSub.textContent = L(`접속 ${tm.players}명${readyTxt}`, `${tm.players} online${readyTxt}`);
-    }
+    setTxt(`t-name-${lc}`, tm.name);
+    setTxt(`t-lv-${lc}`, L(`군단 Lv${tm.armyLevel ?? 0}`, `Army Lv${tm.armyLevel ?? 0}`));
+    setTxt(`t-hp-${lc}`, `${tm.baseHp} / ${tm.baseMaxHp}`);
+    document.getElementById(`t-bar-${lc}`).style.width = `${pct}%`;
 
     const readyEl = document.getElementById(`t-ready-${lc}`);
-    if (readyEl) {
-      if (snap.status === 'lobby') {
-        readyEl.classList.remove('hidden');
-        readyEl.classList.toggle('is-ready', Boolean(tm.ready));
-        readyEl.textContent = tm.ready ? L('✅ 준비완료', '✅ Ready') : L('⏳ 대기 중', '⏳ Waiting');
-      } else {
-        readyEl.classList.add('hidden');
-      }
-    }
+    readyEl.classList.toggle('hidden', snap.status !== 'lobby');
+    readyEl.classList.toggle('is-ready', Boolean(tm.ready));
+    readyEl.textContent = tm.ready ? L('준비완료', 'Ready') : L('대기 중', 'Waiting');
 
-    document.getElementById(`t-players-${lc}`).textContent = L(`접속 인원: ${tm.players}명`, `Students online: ${tm.players}`);
-    document.getElementById(`t-hp-${lc}`).textContent = L(`성채: ${tm.baseHp} / ${tm.baseMaxHp}`, `Citadel: ${tm.baseHp} / ${tm.baseMaxHp}`);
-    document.getElementById(`t-gold-${lc}`).textContent = L(
-      `경험치: ${tm.exp ?? 0} EXP · 누적 정답 ${tm.totalSolved}개`,
-      `EXP: ${tm.exp ?? 0} · Solved: ${tm.totalSolved}`
+    setTxt(`t-players-${lc}`, L(`${tm.players}명`, `${tm.players}`));
+    setTxt(`t-solved-${lc}`, L(`${tm.totalSolved}개`, `${tm.totalSolved}`));
+    setTxt(`t-exp-${lc}`, `${tm.exp ?? 0}`);
+    setTxt(`t-timeouts-${lc}`, times(tm.timeoutsLeft ?? 2));
+    setTxt(`t-ult-${lc}`, snap.mode === 'intra' ? L('없음', 'Off') : times(tm.ultCharges ?? 3));
+    setTxt(
+      `t-noise-${lc}`,
+      tm.noiseActive
+        ? L(`${tm.noiseLevel} (보너스 ${tm.noiseBonuses}회)`, `${tm.noiseLevel} (${tm.noiseBonuses} bonuses)`)
+        : L('마이크 꺼짐', 'Mic off')
     );
-    const skillsEl = document.getElementById(`t-skills-${lc}`);
-    if (skillsEl) {
-      if (snap.mode === 'intra') {
-        skillsEl.textContent = L('한 반 대결 모드 · 담임 궁극기 비활성', 'Single-class mode · Ultimate disabled');
-      } else {
-        const uLeft = tm.ultCharges ?? 3;
-        skillsEl.textContent = L(
-          `타임아웃: ${tm.timeoutsLeft ?? 2}회 남음 · 궁극기: ${uLeft > 0 ? `⚡ ${uLeft}회 남음` : '사용 완료'}`,
-          `Timeouts: ${tm.timeoutsLeft ?? 2} left · Ultimate: ${uLeft > 0 ? `⚡ ${uLeft} left` : 'Used'}`
-        );
-      }
-    }
-    document.getElementById(`t-noise-${lc}`).textContent = tm.noiseActive
-      ? L(
-          `소음: ${tm.noiseLevel} / 기준 ${snap.cfg.noiseThreshold} (보너스 ${tm.noiseBonuses}회)`,
-          `Noise: ${tm.noiseLevel} / Thresh ${snap.cfg.noiseThreshold} (Bonuses: ${tm.noiseBonuses})`
-        )
-      : L('소음: 마이크 미연결', 'Noise: Mic OFF');
   }
 
   const logList = document.getElementById('log-list');
@@ -730,7 +623,7 @@ function renderTeacherReport(report) {
   const tbody = document.getElementById('student-tbody');
   if (tbody) {
     if (filtered.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:18px;">${L('표시할 학생이 없습니다.', 'No students connected yet.')}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="9" class="empty">${L('아직 들어온 학생이 없어요. 큰 화면의 QR로 입장하면 여기에 나타나요.', 'No students yet. They appear here once they join with the QR code on the big screen.')}</td></tr>`;
     } else {
       tbody.innerHTML = filtered
         .map((p) => {
@@ -743,10 +636,10 @@ function renderTeacherReport(report) {
               <td><span class="stu-team-tag ${teamCls}">${escapeHtml(teamLabel)}</span></td>
               <td><strong>${escapeHtml(p.name)}</strong></td>
               <td><span class="stu-status-dot ${p.connected ? 'on' : 'off'}"></span>${p.connected ? L('접속', 'Online') : L('이탈', 'Offline')}</td>
-              <td>${p.solved} / ${p.wrong} <span style="color:var(--text-muted);">(${p.giveups})</span></td>
+              <td>${p.solved} / ${p.wrong} <span class="muted">(${p.giveups})</span></td>
               <td class="${accCls}">${accTxt}</td>
-              <td>${p.streak} <span style="color:var(--text-muted);">(${L('최대', 'Max')} ${p.maxStreak})</span></td>
-              <td>⚔️ ${p.soldiersSpawned}</td>
+              <td>${p.streak} <span class="muted">(${L('최대', 'Max')} ${p.maxStreak})</span></td>
+              <td>${p.soldiersSpawned}</td>
               <td>${p.atkLevel}/${p.spdLevel}/${p.defLevel}</td>
               <td><button type="button" class="kick-btn" data-pid="${escapeHtml(p.pid)}" data-name="${escapeHtml(p.name)}">${L('내보내기', 'Kick')}</button></td>
             </tr>
@@ -772,7 +665,7 @@ function renderTeacherReport(report) {
       topicWrap.innerHTML = '';
     } else {
       topicWrap.innerHTML =
-        `<span style="font-size:11.5px;color:var(--text-muted);font-weight:700;">${L('단원별 정답률:', 'Unit Accuracy:')}</span>` +
+        `<span class="muted">${L('단원별 정답률:', 'Unit Accuracy:')}</span>` +
         entries
           .map((e) => {
             const weak = e.acc !== null && e.acc < 60;

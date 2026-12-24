@@ -18,7 +18,7 @@ All 3D models, character rigs/animations, PBR textures, and sky HDRI used in **�
 - **License**: CC0 1.0 Universal (Public Domain)
 - **Used Models**:
   - **Defense Towers (Lv1~3)**: `WatchTower_SecondAge_Level1.gltf`, `WatchTower_SecondAge_Level2.gltf`, `WatchTower_SecondAge_Level3.gltf`
-  - **Citadel Evolution (Lv0~3)**: `TownCenter_SecondAge_Level1.gltf`, `TownCenter_SecondAge_Level2.gltf`, `TownCenter_SecondAge_Level3.gltf`, `Wonder_SecondAge_Level3.gltf`
+  - **Citadel (Lv2~3)**: `Wonder_SecondAge_Level3.gltf` (Lv0~1 is assembled from the fortification, garrison & watchtower models)
   - **Fortifications & Garrison**: `Wall_SecondAge.gltf`, `WallTowers_SecondAge.gltf`, `WallTowers_Door_SecondAge.gltf`, `Barracks_SecondAge_Level2.gltf`, `Windmill_SecondAge.gltf`
   - **Nature & Environment**: `Resource_PineTree.gltf`, `Resource_Tree1.gltf`, `Resource_Tree2.gltf`, `Resource_Rock_1.gltf`, `Resource_Rock_2.gltf`, `Resource_Rock_3.gltf`, `Mountain_Single.gltf`
   - *(Note: Direct automated download from `kenney.nl` returned HTTP 403 in this sandbox, so Citadel walls/gates/fortifications are unified using Quaternius Ultimate Fantasy RTS CC0 glTF assets, which also ensures seamless art-style consistency across all buildings.)*
@@ -37,3 +37,7 @@ All 3D models, character rigs/animations, PBR textures, and sky HDRI used in **�
 
 ## 4. Fonts
 - **Noto Serif KR** & **Noto Sans KR** via Google Fonts (SIL Open Font License 1.1)
+
+## 이미지 출처
+
+- 홈 배경 `public/assets/ui/battlefield.webp`: Thomas Cole, *The Departure* (1837), National Gallery of Art. 퍼블릭 도메인. [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Thomas_Cole,_The_Departure,_1837,_NGA_166439.jpg) 원본을 좌우 반전하고 잘라서 사용.

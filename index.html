@@ -3,138 +3,127 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>수학전쟁 · Math War</title>
-  <link rel="icon" href="/favicon.ico" sizes="64x64" />
-  <link rel="icon" href="/favicon.png" type="image/png" sizes="128x128" />
+  <title data-en="Math War · 3D Classroom Math Battle">수학전쟁 · Math War</title>
+  <link rel="icon" href="/favicon.ico?v=2" sizes="64x64" />
+  <link rel="icon" href="/favicon.png?v=2" type="image/png" sizes="128x128" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="preload" as="image" type="image/webp" href="/assets/ui/battlefield.webp" />
   <link rel="stylesheet" href="/src/styles/theme.css" />
   <style>
-    body {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+    /* The bundled theme.css loads after this block, so overrides need the extra specificity. */
+    body.home {
+      min-height: 100vh; min-height: 100dvh;
+      display: grid; grid-template-rows: auto 1fr;
+      background: #080b10;
+      overflow-x: hidden;
+      isolation: isolate;
+    }
+
+    /* Knights riding out from a castle (source in CREDITS.md). The left side is darkened for the title and buttons. */
+    .scene {
+      position: fixed; inset: 0; z-index: -1;
+      background: url('/assets/ui/battlefield.webp') 50% 70% / cover no-repeat;
+    }
+    .scene::after {
+      content: ''; position: absolute; inset: 0;
       background:
-        radial-gradient(ellipse at 50% 18%, rgba(44, 65, 102, 0.55), transparent 60%),
-        radial-gradient(ellipse at 50% 100%, rgba(140, 96, 26, 0.2), transparent 55%),
-        #080b10;
-      padding: 24px;
+        linear-gradient(90deg, rgba(8, 11, 16, 0.94) 0%, rgba(8, 11, 16, 0.8) 27%, transparent 50%),
+        linear-gradient(180deg, rgba(8, 11, 16, 0.4) 0%, transparent 22%);
     }
-    .hero {
-      max-width: 760px;
-      width: 100%;
-      padding: 46px 42px;
-      text-align: center;
-      border-color: var(--gold);
-    }
-    .eyebrow {
-      font-family: var(--font-num);
-      font-size: 11.5px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      color: var(--gold);
-      margin-bottom: 6px;
-    }
-    .hero h1 { font-size: 46px; font-weight: 800; letter-spacing: -0.05em; margin-bottom: 6px; }
-    .hero p { color: var(--text-muted); font-size: 15.5px; line-height: 1.7; margin: 16px 0 32px; }
-    .cards {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 14px;
-    }
-    @media (max-width: 640px) { .cards { grid-template-columns: 1fr; } }
-    .nav-btn {
-      text-decoration: none;
-      flex-direction: column;
-      padding: 24px 16px;
-      font-size: 17px;
-      gap: 6px;
-    }
-    .nav-btn small { font-size: 12px; font-weight: 500; opacity: 0.82; }
+
     .top-util {
       display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 14px; font-size: 12.5px;
+      padding: 18px clamp(20px, 5vw, 76px);
     }
     .util-link {
-      color: var(--gold-bright); text-decoration: none; font-weight: 700;
-      padding: 5px 11px; border-radius: 999px;
-      border: 1px solid rgba(200, 155, 60, 0.38); background: rgba(10, 14, 22, 0.72);
+      display: inline-flex; align-items: center; min-height: 40px;
+      padding: 0 15px; border-radius: 999px;
+      font-size: 14px; font-weight: 600; text-decoration: none; color: var(--gold-bright);
+      background: rgba(10, 14, 22, 0.78); border: 1px solid rgba(200, 155, 60, 0.38);
+      transition: border-color 0.15s, color 0.15s;
     }
     .util-link:hover { border-color: var(--gold-accent); color: #fff; }
-    .sim-footer {
-      margin-top: 22px;
-      text-align: center;
+
+    .hero {
+      align-self: center;
+      width: 100%; max-width: 620px;
+      padding: 16px clamp(20px, 5vw, 76px) 72px;
     }
+    .hero h1 { font-size: clamp(60px, 7.4vw, 104px); line-height: 1.12; letter-spacing: -0.06em; padding-right: 0.06em; }
+    .hero p {
+      margin: 14px 0 32px; max-width: 27em;
+      font-size: 18px; line-height: 1.65; color: #d3d9e5; text-wrap: pretty;
+    }
+
+    .entries { display: grid; gap: 12px; max-width: 430px; }
+    .mw-btn.entry {
+      display: grid; grid-template-columns: 44px 1fr auto; justify-content: stretch; gap: 16px;
+      padding: 17px 22px; text-align: left; text-decoration: none; border-radius: 10px;
+    }
+    .entry svg { display: block; }
+    .entry strong { display: block; font-size: 20px; font-weight: 800; line-height: 1.3; }
+    .entry small { display: block; margin-top: 2px; font-size: 14px; font-weight: 500; opacity: 0.86; }
+    .entry .go { font-size: 22px; line-height: 1; }
+
     .sim-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-muted);
-      text-decoration: none;
-      padding: 6px 14px;
-      border-radius: 999px;
-      transition: color 0.15s, background 0.15s;
+      display: inline-flex; align-items: center; gap: 9px; min-height: 44px; margin-top: 14px;
+      font-size: 15px; font-weight: 600; color: var(--gold-bright);
+      text-decoration: underline; text-decoration-color: rgba(243, 200, 105, 0.45); text-underline-offset: 5px;
     }
-    .sim-link:hover {
-      color: var(--gold-bright);
-      background: rgba(200, 155, 60, 0.1);
+    .sim-link:hover { text-decoration-color: var(--gold-accent); color: #fff; }
+
+    a:focus-visible { outline: 3px solid #fff3cf; outline-offset: 3px; }
+
+    @media (max-width: 1100px) {
+      .scene { position: absolute; inset: 0 0 auto 0; height: 52vh; background-position: 85% 70%; }
+      .scene::after { background: linear-gradient(0deg, #080b10 0%, transparent 45%); }
+      .hero { align-self: end; max-width: 760px; padding-top: 38vh; padding-bottom: 48px; }
+    }
+    @media (min-width: 761px) and (max-width: 1100px) and (max-height: 840px) {
+      .scene { height: 48vh; }
+      .hero { padding-top: 24vh; padding-bottom: 24px; }
+      .hero h1 { font-size: 60px; }
+      .hero p { margin: 6px 0 18px; }
+    }
+    @media (max-width: 760px) {
+      .scene { height: 47vh; }
+      .hero { align-self: end; max-width: none; padding-top: 32vh; padding-bottom: 28px; }
+      .hero p { font-size: 16px; margin: 8px 0 24px; }
+      .entries { max-width: none; }
+      .mw-btn.entry { padding: 15px 18px; }
     }
   </style>
 </head>
-<body>
-  <main class="hero mw-panel">
-    <div class="top-util">
-      <a id="hub-link" class="util-link" href="https://chubbyedu.com/" target="_blank" rel="noopener">← ChubbyEdu 허브</a>
-      <a id="lang-switch" class="util-link" href="/en/">🌐 English</a>
-    </div>
-    <div style="display:flex;justify-content:center;margin-bottom:12px;">
-      <svg viewBox="0 0 64 64" width="60" height="60" fill="none">
-        <circle cx="32" cy="32" r="29" fill="#131a27" stroke="#f3c869" stroke-width="2.4"/>
-        <path d="M20 44L44 20M44 44L20 20" stroke="#fff0c4" stroke-width="3.8" stroke-linecap="round"/>
-        <circle cx="32" cy="32" r="7" fill="#c89b3c" stroke="#fff0c4" stroke-width="2"/>
-      </svg>
-    </div>
-    <div class="eyebrow">REAL-TIME 3D CLASSROOM STRATEGY</div>
-    <h1 id="hero-title" class="mw-title">수학전쟁</h1>
-    <div class="mw-divider">✦</div>
-    <p id="hero-desc">초등 3~6학년 수학 문제를 풀어 3D 기사단을 출격시키고,<br/>반대항전이나 우리 반 팀전으로 성채를 수호하는 실시간 전략 대항전입니다.</p>
-    <div class="cards">
-      <a id="btn-teacher" class="mw-btn mw-btn-gold nav-btn" href="/teacher.html">
-        <span id="btn-teacher-t">교사 방 만들기</span>
-        <small id="btn-teacher-s">방 생성 · 경기 지휘 · 설정</small>
+<body class="home">
+  <div class="scene" aria-hidden="true"></div>
+  <nav class="top-util">
+    <a id="hub-link" class="util-link" href="https://chubbyedu.com/" data-en-href="https://chubbyedu.com/en/" target="_blank" rel="noopener" data-en="← ChubbyEdu Hub">← ChubbyEdu 허브</a>
+    <a id="lang-switch" class="util-link" href="/en/" data-en-href="/" data-en="한국어">English</a>
+  </nav>
+  <main class="hero">
+    <h1 id="hero-title" class="mw-title" data-en="Math War">수학전쟁</h1>
+    <p id="hero-desc" data-en="Solve grade 3–6 math problems to send out 3D knights. A real-time castle battle, class against class or split within one class.">초등 3~6학년 수학 문제를 풀어 3D 기사단을 출격시키세요. 반대항전이나 우리 반 팀전으로 성채를 지키는 실시간 전략 대항전입니다.</p>
+    <div class="entries">
+      <a id="btn-teacher" class="mw-btn mw-btn-gold entry" href="/teacher.html" data-en-href="/en/teacher.html">
+        <svg viewBox="0 0 44 44" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path d="M7 38V13h6v5h5v-5h8v5h5v-5h6v25Z" /><path d="M18 38v-8a4 4 0 0 1 8 0v8M22 13V4l9 3.2-9 3.3" />
+        </svg>
+        <span><strong data-en="Create Room">교사 방 만들기</strong><small data-en="Pick units, run the battle">단원 고르기 · 경기 지휘 · 설정</small></span>
+        <span class="go" aria-hidden="true">→</span>
       </a>
-      <a id="btn-student" class="mw-btn nav-btn" href="/play.html">
-        <span id="btn-student-t">학생 접속</span>
-        <small id="btn-student-s">방 코드 입력 · 문제 풀이 참전</small>
+      <a id="btn-student" class="mw-btn entry" href="/play.html" data-en-href="/en/play.html">
+        <svg viewBox="0 0 44 44" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path d="M8 6l5 1 18 20-4 4L8 12ZM36 6l-5 1-7.5 8.4M18.5 21 13 27l4 4 6.2-5.2M9 26l9 9M35 26l-9 9M12.5 31.5 7 38M31.5 31.5 37 38" />
+        </svg>
+        <span><strong data-en="Student Join">학생 접속</strong><small data-en="Enter the room code and join">방 코드 입력 · 문제 풀이 참전</small></span>
+        <span class="go" aria-hidden="true">→</span>
       </a>
     </div>
-    <div class="sim-footer">
-      <a id="btn-sim" class="sim-link" href="/display.html?sim=1">🤖 AI 시뮬레이션 (실시간 3D 봇 대결 보기)</a>
-    </div>
+    <a id="btn-sim" class="sim-link" href="/display.html?sim=1" data-en-href="/en/display.html?sim=1" data-en="Watch a live AI bot battle in 3D">AI 봇끼리 싸우는 3D 전투 구경하기</a>
   </main>
   <script type="module">
-    import { IS_EN } from '/shared/i18n.js';
-    if (IS_EN) {
-      document.documentElement.lang = 'en';
-      document.title = 'Math War · 3D Classroom Math Battle';
-      document.getElementById('hub-link').href = 'https://chubbyedu.com/en/';
-      document.getElementById('hub-link').textContent = '← ChubbyEdu Hub';
-      document.getElementById('lang-switch').href = '/';
-      document.getElementById('lang-switch').textContent = '🌐 한국어';
-      document.getElementById('hero-title').textContent = 'Math War';
-      document.getElementById('hero-desc').innerHTML =
-        'Grades 3–6 students solve math problems to deploy 3D knights<br/>in real-time class-vs-class or single-class team castle battles!';
-      document.getElementById('btn-teacher').href = '/en/teacher.html';
-      document.getElementById('btn-teacher-t').textContent = 'Create Room';
-      document.getElementById('btn-teacher-s').textContent = 'Create Room · Control · Settings';
-      document.getElementById('btn-student').href = '/en/play.html';
-      document.getElementById('btn-student-t').textContent = 'Student Join';
-      document.getElementById('btn-student-s').textContent = 'Enter Room Code · Join Battle';
-      document.getElementById('btn-sim').href = '/en/display.html?sim=1';
-      document.getElementById('btn-sim').textContent = '🤖 AI Simulation (Watch Live 3D Bot Battle)';
-    }
+    import { applyStaticI18n } from '/shared/i18n.js';
+    applyStaticI18n();
   </script>
 </body>
 </html>
