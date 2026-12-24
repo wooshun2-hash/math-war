@@ -66,8 +66,9 @@
     .entry small { display: block; margin-top: 2px; font-size: 14px; font-weight: 500; opacity: 0.86; }
     .entry .go { font-size: 22px; line-height: 1; }
 
+    .sub-links { display: flex; flex-wrap: wrap; column-gap: 24px; margin-top: 14px; }
     .sim-link {
-      display: inline-flex; align-items: center; gap: 9px; min-height: 44px; margin-top: 14px;
+      display: inline-flex; align-items: center; min-height: 44px;
       font-size: 15px; font-weight: 600; color: var(--gold-bright);
       text-decoration: underline; text-decoration-color: rgba(243, 200, 105, 0.45); text-underline-offset: 5px;
     }
@@ -120,8 +121,10 @@
         <span class="go" aria-hidden="true">→</span>
       </a>
     </div>
-    <a id="btn-sim" class="sim-link" href="/display.html?sim=1" data-en-href="/en/display.html?sim=1" data-en="Watch a live AI bot battle in 3D">AI 봇끼리 싸우는 3D 전투 구경하기</a><br />
-    <!-- [랭킹] --><a class="sim-link" style="margin-top:0" href="/ranking.html" data-en-href="/en/ranking.html" data-en="See the class ranking">반별 랭킹 보기</a>
+    <div class="sub-links">
+      <a id="btn-sim" class="sim-link" href="/display.html?sim=1" data-en-href="/en/display.html?sim=1" data-en="Watch a live AI bot battle in 3D">AI 봇끼리 싸우는 3D 전투 구경하기</a>
+      <!-- [랭킹] --><a class="sim-link" href="/ranking.html" data-en-href="/en/ranking.html" data-en="See the class ranking">반별 랭킹 보기</a>
+    </div>
   </main>
   <p hidden data-en="This is a copyrighted work of Chubbyedu.">Chubbyedu의 저작물입니다.</p>
   <script type="module">
