@@ -18,6 +18,7 @@ body {
 
 #match { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px; align-items: center; }
 .match-score { display: grid; gap: 2px; }
+#match-detail { white-space: pre-line; }
 .match-score strong { font-size: 60px; line-height: 1.1; font-weight: 900; color: var(--gold-accent); }
 .match-side { display: grid; gap: 14px; justify-items: start; }
 #match-msg { font-size: 17px; font-weight: 700; }

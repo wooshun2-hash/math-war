@@ -137,8 +137,8 @@ async function showMatch() {
   $('match-score').textContent = rank.score.toLocaleString();
   const minutes = Math.floor(rank.seconds / 60);
   $('match-detail').textContent = L(
-    `${rank.players}명 · ${minutes}분 · 정답 ${rank.solved}문제(10분당 ${solvedPer10Min(rank)}) · 정답률 ${rank.accuracy}%`,
-    `${rank.players} students · ${minutes} min · ${rank.solved} solved (${solvedPer10Min(rank)} per 10 min) · ${rank.accuracy}% accuracy`
+    `${rank.players}명 · ${minutes}분 · 정답률 ${rank.accuracy}%\n정답 ${rank.solved}문제 (10분당 ${solvedPer10Min(rank)}문제)`,
+    `${rank.players} students · ${minutes} min · ${rank.accuracy}% accuracy\n${rank.solved} solved (${solvedPer10Min(rank)} per 10 min)`
   );
 
   if (!info.rankable) {
