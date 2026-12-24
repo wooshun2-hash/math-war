@@ -2,7 +2,7 @@
 import { MATH_TOPICS, MATH_TOPICS_EN } from '../shared/problems.js';
 
 export const TIER_POINTS = { easy: 1, mid: 2, hard: 3 };
-export const RANK_SEC = 600; // only the first 10 real minutes count
+export const RANK_SEC = 600; // matches shorter than 10 real minutes can't be registered
 export const RANK_MIN_PLAYERS = 5;
 
 // Points per student per minute, times accuracy, times 1000. Only students who tried a problem count.
@@ -29,6 +29,9 @@ export function classScore(players, sec) {
     seconds: Math.round(sec),
   };
 }
+
+// Solved problems per 10 minutes: 40 minutes of play divides the total by 4.
+export const solvedPer10Min = (rank) => Math.round((rank.solved * 600) / (rank.seconds || 600));
 
 export function isRankable(rank) {
   return Boolean(rank) && rank.seconds >= RANK_SEC && rank.players >= RANK_MIN_PLAYERS;

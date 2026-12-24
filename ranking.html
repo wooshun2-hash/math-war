@@ -19,7 +19,7 @@
 
     <section id="match" class="card mw-panel" hidden>
       <div class="match-score">
-        <span data-en="Our first 10 minutes">첫 10분 우리 반 점수</span>
+        <span data-en="Our class score">우리 반 점수</span>
         <strong id="match-score"></strong>
         <span id="match-detail" class="muted"></span>
       </div>
@@ -47,12 +47,12 @@
         <thead>
           <tr>
             <th data-en="Place">순위</th><th data-en="Tier">티어</th><th data-en="Class">반</th><th class="num" data-en="Score">점수</th>
-            <th class="num extra" data-en="Solved">정답</th><th class="num extra" data-en="Accuracy">정답률</th><th class="num extra" data-en="Students">참여</th>
+            <th class="num extra" data-en="Solved / 10 min">10분당 정답</th><th class="num extra" data-en="Accuracy">정답률</th><th class="num extra" data-en="Students">참여</th>
           </tr>
         </thead>
         <tbody></tbody>
       </table>
-      <p class="muted formula" data-en="Score = (easy ×1 + medium ×2 + hard ×3) ÷ students ÷ 10 minutes × accuracy × 1000. Only the first 10 minutes count, and each class shows its best match.">점수 = (하×1 + 중×2 + 상×3) ÷ 참여 학생 수 ÷ 10분 × 정답률 × 1000. 경기 시작 후 첫 10분만 계산하고, 반마다 가장 높은 기록 하나만 보여요.</p>
+      <p class="muted formula" data-en="Score = (easy ×1 + medium ×2 + hard ×3) ÷ students ÷ minutes played × accuracy × 1000. Longer matches are divided by their longer time, and each class shows its best match.">점수 = (하×1 + 중×2 + 상×3) ÷ 참여 학생 수 ÷ 경기 시간(분) × 정답률 × 1000. 오래 한 경기는 그 시간만큼 나누고, 반마다 가장 높은 기록 하나만 보여요.</p>
       <p id="tier-note" class="muted"></p>
     </section>
   </div>

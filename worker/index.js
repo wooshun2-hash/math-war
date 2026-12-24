@@ -3,7 +3,7 @@
 // 1s player state sync. Hibernatable WebSockets let idle rooms sleep between messages.
 import { Game } from '../shared/game.js';
 import { normalizeTopics } from '../shared/problems.js';
-import { handleRank, keepFinishedMatch, keepTenMinuteScore, readFinishedMatch } from '../ranking/server.js'; // [랭킹]
+import { handleRank, keepFinishedMatch, readFinishedMatch } from '../ranking/server.js'; // [랭킹]
 
 export { RankingBoard } from '../ranking/board.js'; // [랭킹]
 
@@ -378,9 +378,7 @@ export class MatchRoom {
       this.lastTickMs = now;
 
       const prevStatus = this.game.status;
-      const playedBefore = this.game.playedSec; // [랭킹]
       this.game.tick(dt);
-      keepTenMinuteScore(this.sql, this.game, playedBefore); // [랭킹]
       this.tickCount++;
 
       // If status just transitioned (e.g. lobby -> playing or playing -> ended), immediately persist & push states

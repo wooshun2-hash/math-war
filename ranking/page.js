@@ -1,7 +1,7 @@
 // Class ranking page. Opened from the result popup (through ChubbyEdu login) with ?code=&team=&match=,
 // or on its own to just look at the boards.
 import { L, LANG, applyStaticI18n } from '../shared/i18n.js';
-import { boardLabel, rankLoginUrl, tierOf, RANK_MIN_PLAYERS, RANK_SEC, TIERS } from './rules.js';
+import { boardLabel, rankLoginUrl, solvedPer10Min, tierOf, RANK_MIN_PLAYERS, RANK_SEC, TIERS } from './rules.js';
 
 applyStaticI18n();
 
@@ -97,7 +97,7 @@ async function showBoard(asked = '', mineId = '') {
         tier,
         name,
         cell(e.score.toLocaleString(), 'num score'),
-        cell(L(`${e.solved}문제`, e.solved), 'num extra'),
+        cell(L(`${solvedPer10Min(e)}문제`, solvedPer10Min(e)), 'num extra'),
         cell(`${e.accuracy}%`, 'num extra'),
         cell(L(`${e.players}명`, e.players), 'num extra')
       );
@@ -137,8 +137,8 @@ async function showMatch() {
   $('match-score').textContent = rank.score.toLocaleString();
   const minutes = Math.floor(rank.seconds / 60);
   $('match-detail').textContent = L(
-    `${rank.players}명 · ${minutes}분 · 정답 ${rank.solved}문제 · 정답률 ${rank.accuracy}%`,
-    `${rank.players} students · ${minutes} min · ${rank.solved} solved · ${rank.accuracy}% accuracy`
+    `${rank.players}명 · ${minutes}분 · 정답 ${rank.solved}문제(10분당 ${solvedPer10Min(rank)}) · 정답률 ${rank.accuracy}%`,
+    `${rank.players} students · ${minutes} min · ${rank.solved} solved (${solvedPer10Min(rank)} per 10 min) · ${rank.accuracy}% accuracy`
   );
 
   if (!info.rankable) {
