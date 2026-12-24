@@ -2,7 +2,7 @@
 import { MATH_TOPICS, MATH_TOPICS_EN } from '../shared/problems.js';
 
 export const TIER_POINTS = { easy: 1, mid: 2, hard: 3 };
-export const RANK_MIN_SEC = 600;
+export const RANK_SEC = 600; // only the first 10 real minutes count
 export const RANK_MIN_PLAYERS = 5;
 
 // Points per student per minute, times accuracy, times 1000. Only students who tried a problem count.
@@ -31,7 +31,7 @@ export function classScore(players, sec) {
 }
 
 export function isRankable(rank) {
-  return Boolean(rank) && rank.seconds >= RANK_MIN_SEC && rank.players >= RANK_MIN_PLAYERS;
+  return Boolean(rank) && rank.seconds >= RANK_SEC && rank.players >= RANK_MIN_PLAYERS;
 }
 
 // Tiers by share of classes placed above, within one board. First place is always Challenger.

@@ -1,7 +1,7 @@
 // Class ranking page. Opened from the result popup (through ChubbyEdu login) with ?code=&team=&match=,
 // or on its own to just look at the boards.
 import { L, LANG, applyStaticI18n } from '../shared/i18n.js';
-import { boardLabel, rankLoginUrl, tierOf, RANK_MIN_PLAYERS, RANK_MIN_SEC, TIERS } from './rules.js';
+import { boardLabel, rankLoginUrl, tierOf, RANK_MIN_PLAYERS, RANK_SEC, TIERS } from './rules.js';
 
 applyStaticI18n();
 
@@ -114,8 +114,8 @@ async function showMatch() {
 
   if (!info.rankable) {
     say(L(
-      `${RANK_MIN_SEC / 60}분 이상 진행하고 ${RANK_MIN_PLAYERS}명 이상이 문제를 푼 경기만 등록할 수 있어요.`,
-      `Only matches of ${RANK_MIN_SEC / 60}+ minutes with ${RANK_MIN_PLAYERS}+ students solving can be registered.`
+      `${RANK_SEC / 60}분 이상 진행하고 ${RANK_MIN_PLAYERS}명 이상이 문제를 푼 경기만 등록할 수 있어요.`,
+      `Only matches of ${RANK_SEC / 60}+ minutes with ${RANK_MIN_PLAYERS}+ students solving can be registered.`
     ));
   } else if (info.entry && !info.entry.mine) {
     say(L(`이미 등록된 경기예요. (${info.entry.school} ${info.entry.className})`, `Already registered as ${info.entry.school} ${info.entry.className}.`));
