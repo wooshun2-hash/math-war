@@ -1,7 +1,7 @@
 // Class ranking page. Opened from the result popup (through ChubbyEdu login) with ?code=&team=&match=,
 // or on its own to just look at the boards.
 import { L, LANG, applyStaticI18n } from '../shared/i18n.js';
-import { boardLabel, rankLoginUrl, solvedPer10Min, tierOf, RANK_MIN_PLAYERS, RANK_SEC, TIERS } from './rules.js';
+import { boardLabel, rankLoginUrl, solvedPer10Min, tierOf, unitLabel, RANK_MIN_PLAYERS, RANK_SEC, TIERS } from './rules.js';
 
 applyStaticI18n();
 
@@ -11,7 +11,7 @@ const match = { code: params.get('code'), team: params.get('team'), match: param
 const form = $('match-form');
 const select = $('board-select');
 const SCHOOL_KEY = 'mathwar_rank_school';
-select.setAttribute('aria-label', L('단원 고르기', 'Choose a unit'));
+select.setAttribute('aria-label', L('학년 고르기', 'Choose a grade'));
 
 function cell(text, className = '') {
   const td = document.createElement('td');
@@ -88,8 +88,11 @@ async function showBoard(asked = '', mineId = '') {
       const name = cell('', 'name');
       const strong = document.createElement('strong');
       strong.textContent = e.school;
+      const unit = document.createElement('small');
+      unit.textContent = unitLabel(e.topics.split(','), LANG);
       name.append(strong, e.className);
       if (canDelete) name.append(deleteButton(e, data.board));
+      name.append(unit);
       const tier = cell('');
       tier.append(tierBadge(e.place, data.total));
       tr.append(

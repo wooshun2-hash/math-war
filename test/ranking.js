@@ -1,7 +1,7 @@
 // Class ranking: score formula, eligibility and board grouping
 import assert from 'node:assert/strict';
 import { Game } from '../shared/game.js';
-import { boardKey, boardLabel, classScore, isRankable, solvedPer10Min, tierOf } from '../ranking/rules.js';
+import { boardKey, boardLabel, classScore, isRankable, solvedPer10Min, tierOf, unitLabel } from '../ranking/rules.js';
 import { keepFinishedMatch } from '../ranking/server.js';
 
 // 25 students, 30 minutes, 400 points at 80% accuracy
@@ -49,11 +49,13 @@ assert.equal(finished(2400, 4).score, 1280);
 assert.equal(finished(2400, 1).score, 320);
 assert.equal(solvedPer10Min(finished(2400, 4)), 200);
 
-assert.equal(boardKey(['g6s1_u1'], 'ko'), 'ko:g6s1_u1');
+assert.equal(boardKey(['g6s1_u1'], 'ko'), 'ko:g6');
 assert.equal(boardKey(['g3s1_u1', 'g3s1_u3'], 'ko'), 'ko:g3');
 assert.equal(boardKey(['g3s1_u1', 'g6s1_u1'], 'ko'), 'ko:mix');
-assert.equal(boardLabel('ko:g3'), '3학년 여러 단원');
-assert.equal(boardLabel('ko:g3s1_u1'), '3-1 1. 덧셈과 뺄셈');
+assert.equal(boardLabel('ko:g3'), '3학년');
+assert.equal(unitLabel(['g3s1_u1'], 'ko'), '3-1 1. 덧셈과 뺄셈');
+assert.equal(unitLabel(['g3s1_u1', 'g3s1_u3'], 'ko'), '단원 2개');
+assert.equal(unitLabel([''], 'ko'), '');
 assert.equal(tierOf(1, 1).id, 'challenger');
 assert.deepEqual(
   Array.from({ length: 10 }, (_, i) => tierOf(i + 1, 10).ko),

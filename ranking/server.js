@@ -141,6 +141,6 @@ async function handleMatch(request, env, url) {
   const school = cleanName(input.school, 20);
   const className = cleanName(input.className, 12);
   if (!school || !className) return json({ error: 'name' }, 400);
-  const placed = await board(env).register({ id, owner: user.id, board: key, school, className, ...rank });
+  const placed = await board(env).register({ id, owner: user.id, board: key, school, className, topics: finished.topics.join(), ...rank });
   return placed ? json({ board: key, ...placed }) : json({ error: 'taken' }, 409);
 }
