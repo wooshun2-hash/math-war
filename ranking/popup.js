@@ -1,4 +1,4 @@
-// "Sign in to join the ranking" on the big-screen result popup. Adds its own elements,
+// "Join the ranking" button on the big-screen result popup. Adds its own elements,
 // and adds nothing at all when the ranking server doesn't answer.
 import { L, LANG, withLangPrefix } from '../shared/i18n.js';
 import { rankLoginUrl, RANK_MIN_PLAYERS, RANK_SEC } from './rules.js';
@@ -14,15 +14,18 @@ export async function showRankButton(code, team, endedAt) {
     const query = new URLSearchParams({ code, team, match: endedAt });
     const res = await fetch(`/api/rank/match?${query}`);
     if (!res.ok) throw new Error(`ranking ${res.status}`);
-    const { rankable } = await res.json();
+    const { rankable, loggedIn } = await res.json();
     if (shownFor !== endedAt) return;
 
     if (rankable) {
       added = document.createElement('a');
       added.className = 'mw-btn mw-btn-gold';
       added.style.textDecoration = 'none';
-      added.href = rankLoginUrl(`${location.origin}${withLangPrefix('/ranking.html')}?${query}`, LANG);
-      added.textContent = L('🏅 로그인 후 랭킹 등록하기', '🏅 Sign in to Join the Ranking');
+      const page = `${location.origin}${withLangPrefix('/ranking.html')}?${query}`;
+      added.href = loggedIn ? page : rankLoginUrl(page, LANG);
+      added.textContent = loggedIn
+        ? L('🏅 랭킹 등록하기', '🏅 Join the Ranking')
+        : L('🏅 로그인 후 랭킹 등록하기', '🏅 Sign in to Join the Ranking');
       document.querySelector('.end-actions').prepend(added);
     } else {
       added = document.createElement('p');
