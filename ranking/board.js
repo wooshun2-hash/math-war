@@ -73,6 +73,16 @@ export class RankingBoard extends DurableObject {
     return { id: best.id, best: best.score, place: above + 1, total: this._total(e.board) };
   }
 
+  // Admin removal. Every record this teacher put under the same name goes, on all boards,
+  // or the class's next best match would bring the name straight back.
+  removeClass(id) {
+    const e = this.find(id);
+    if (!e) return 0;
+    return this.sql
+      .exec('DELETE FROM entries WHERE owner = ? AND school = ? AND class_name = ? RETURNING id', e.owner, e.school, e.class_name)
+      .toArray().length;
+  }
+
   _total(board) {
     return this.sql.exec(`SELECT COUNT(*) AS n FROM (${BEST})`, board).one().n;
   }
