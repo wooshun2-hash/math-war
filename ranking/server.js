@@ -1,5 +1,5 @@
 // Class ranking, server side. Everything here fails on its own: the match never depends on it.
-import { boardKey, classScore, isRankable, RANK_SEC } from './rules.js';
+import { boardKey, classScore, isRankable } from './rules.js';
 
 const json = (data, status = 200) =>
   Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
@@ -7,10 +7,11 @@ const json = (data, status = 200) =>
 // ---- Inside the match room ----
 
 const FINISHED_TABLE = 'CREATE TABLE IF NOT EXISTS finished_matches (ended_at INTEGER PRIMARY KEY, rank_json TEXT NOT NULL)';
-const TEN_MIN_TABLE = 'CREATE TABLE IF NOT EXISTS ten_min_score (id INTEGER PRIMARY KEY CHECK (id = 1), rank_json TEXT NOT NULL)';
 
-function rankOf(game, sec) {
+// The whole match counts, divided by its real playing time (pauses and strategy breaks excluded).
+function rankOf(game) {
   const all = [...game.players.values()];
+  const sec = game.playedSec;
   return {
     A: classScore(all.filter((p) => p.team === 'A'), sec),
     B: classScore(all.filter((p) => p.team === 'B'), sec),
@@ -18,32 +19,13 @@ function rankOf(game, sec) {
   };
 }
 
-// Called after every tick: takes the score at the moment the match passes the 10-minute mark.
-export function keepTenMinuteScore(sql, game, playedBefore) {
-  if (playedBefore >= RANK_SEC || game.playedSec < RANK_SEC) return;
-  try {
-    sql.exec(TEN_MIN_TABLE);
-    sql.exec('INSERT OR REPLACE INTO ten_min_score (id, rank_json) VALUES (1, ?)', JSON.stringify(rankOf(game, RANK_SEC)));
-  } catch (err) {
-    console.error('ranking keepTenMinuteScore error:', err);
-  }
-}
-
 // Called on every room save. The first save after the end wins, so later joins, kicks or a restart
 // can't change or lose the score while a teacher is still signing in.
 export function keepFinishedMatch(sql, game) {
   if (game.status !== 'ended' || !game.result?.endedAt) return;
   try {
-    // Shorter matches keep their score only to show why they can't be registered.
-    let rank = rankOf(game, game.playedSec);
-    if (game.playedSec >= RANK_SEC) {
-      sql.exec(TEN_MIN_TABLE);
-      const row = sql.exec('SELECT rank_json FROM ten_min_score').toArray()[0];
-      if (!row) return; // was already past 10 minutes when this feature was deployed
-      rank = JSON.parse(row.rank_json);
-    }
     sql.exec(FINISHED_TABLE);
-    sql.exec('INSERT OR IGNORE INTO finished_matches (ended_at, rank_json) VALUES (?, ?)', game.result.endedAt, JSON.stringify(rank));
+    sql.exec('INSERT OR IGNORE INTO finished_matches (ended_at, rank_json) VALUES (?, ?)', game.result.endedAt, JSON.stringify(rankOf(game)));
   } catch (err) {
     console.error('ranking keepFinishedMatch error:', err);
   }
@@ -159,6 +141,6 @@ async function handleMatch(request, env, url) {
   const school = cleanName(input.school, 20);
   const className = cleanName(input.className, 12);
   if (!school || !className) return json({ error: 'name' }, 400);
-  const placed = await board(env).register({ id, owner: user.id, board: key, school, className, ...rank });
+  const placed = await board(env).register({ id, owner: user.id, board: key, school, className, topics: finished.topics.join(), ...rank });
   return placed ? json({ board: key, ...placed }) : json({ error: 'taken' }, 409);
 }

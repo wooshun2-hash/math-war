@@ -19,12 +19,21 @@
 
     <section id="match" class="card mw-panel" hidden>
       <div class="match-score">
-        <span data-en="Our first 10 minutes">첫 10분 우리 반 점수</span>
+        <span data-en="Our class score">우리 반 점수</span>
         <strong id="match-score"></strong>
         <span id="match-detail" class="muted"></span>
       </div>
       <div class="match-side">
         <p id="match-msg" role="status"></p>
+        <div id="match-result" role="status" hidden>
+          <div class="emblem"><span><b id="result-place"></b></span></div>
+          <div class="result-text">
+            <p id="result-of" class="muted"></p>
+            <strong id="result-tier"></strong>
+            <p id="result-gap"></p>
+          </div>
+          <ol id="result-ladder" aria-hidden="true"></ol>
+        </div>
         <a id="match-login" class="mw-btn mw-btn-gold" data-en="Sign in to ChubbyEdu" hidden>ChubbyEdu 로그인</a>
         <form id="match-form" hidden>
           <label><span data-en="School">학교</span>
@@ -40,19 +49,19 @@
     <section class="card mw-panel">
       <div class="board-head">
         <h2 id="board-title" data-en="Ranking">순위표</h2>
-        <select id="board-select" aria-label="단원 고르기" hidden></select>
+        <select id="board-select" aria-label="학년 고르기" hidden></select>
       </div>
       <p id="board-empty" class="muted" role="status" data-en="Loading…">불러오는 중…</p>
       <table id="board" hidden>
         <thead>
           <tr>
             <th data-en="Place">순위</th><th data-en="Tier">티어</th><th data-en="Class">반</th><th class="num" data-en="Score">점수</th>
-            <th class="num extra" data-en="Solved">정답</th><th class="num extra" data-en="Accuracy">정답률</th><th class="num extra" data-en="Students">참여</th>
+            <th class="num extra" data-en="Solved / 10 min">10분당 정답</th><th class="num extra" data-en="Accuracy">정답률</th><th class="num extra" data-en="Students">참여</th>
           </tr>
         </thead>
         <tbody></tbody>
       </table>
-      <p class="muted formula" data-en="Score = (easy ×1 + medium ×2 + hard ×3) ÷ students ÷ 10 minutes × accuracy × 1000. Only the first 10 minutes count, and each class shows its best match.">점수 = (하×1 + 중×2 + 상×3) ÷ 참여 학생 수 ÷ 10분 × 정답률 × 1000. 경기 시작 후 첫 10분만 계산하고, 반마다 가장 높은 기록 하나만 보여요.</p>
+      <p class="muted formula" data-en="Score = (easy ×1 + medium ×2 + hard ×3) ÷ students ÷ minutes played × accuracy × 1000. Longer matches are divided by their longer time, and each class shows its best match.">점수 = (하×1 + 중×2 + 상×3) ÷ 참여 학생 수 ÷ 경기 시간(분) × 정답률 × 1000. 오래 한 경기는 그 시간만큼 나누고, 반마다 가장 높은 기록 하나만 보여요.</p>
       <p id="tier-note" class="muted"></p>
     </section>
   </div>

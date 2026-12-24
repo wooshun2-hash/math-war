@@ -2,7 +2,7 @@
 import { MATH_TOPICS, MATH_TOPICS_EN } from '../shared/problems.js';
 
 export const TIER_POINTS = { easy: 1, mid: 2, hard: 3 };
-export const RANK_SEC = 600; // only the first 10 real minutes count
+export const RANK_SEC = 600; // matches shorter than 10 real minutes can't be registered
 export const RANK_MIN_PLAYERS = 5;
 
 // Points per student per minute, times accuracy, times 1000. Only students who tried a problem count.
@@ -30,6 +30,9 @@ export function classScore(players, sec) {
   };
 }
 
+// Solved problems per 10 minutes: 40 minutes of play divides the total by 4.
+export const solvedPer10Min = (rank) => Math.round((rank.solved * 600) / (rank.seconds || 600));
+
 export function isRankable(rank) {
   return Boolean(rank) && rank.seconds >= RANK_SEC && rank.players >= RANK_MIN_PLAYERS;
 }
@@ -51,9 +54,8 @@ export function tierOf(place, total) {
 
 const topicList = (lang) => (lang === 'en' ? MATH_TOPICS_EN : MATH_TOPICS);
 
-// Only comparable matches share a board: same single unit, same grade, or mixed grades.
+// One board per grade, however many of its units were played, plus one for mixed grades.
 export function boardKey(topics, lang) {
-  if (topics.length === 1) return `${lang}:${topics[0]}`;
   const grades = new Set(topicList(lang).filter((t) => topics.includes(t.id)).map((t) => t.grade));
   return grades.size === 1 ? `${lang}:g${[...grades][0]}` : `${lang}:mix`;
 }
@@ -63,8 +65,13 @@ export function boardLabel(key) {
   const en = lang === 'en';
   if (id === 'mix') return en ? 'Mixed grades' : '여러 학년 섞어서';
   const grade = /^g(\d)$/.exec(id);
-  if (grade) return en ? `Grade ${grade[1]} · several units` : `${grade[1]}학년 여러 단원`;
-  return topicList(lang).find((t) => t.id === id)?.label || id;
+  return grade ? (en ? `Grade ${grade[1]}` : `${grade[1]}학년`) : id;
+}
+
+// Units a class played, shown with its score because some units are easier than others.
+export function unitLabel(topics, lang) {
+  if (topics.length > 1) return lang === 'en' ? `${topics.length} units` : `단원 ${topics.length}개`;
+  return topicList(lang).find((t) => t.id === topics[0])?.label || '';
 }
 
 // ChubbyEdu login that comes back to the registration form for this match.

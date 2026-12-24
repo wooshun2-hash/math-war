@@ -1,7 +1,8 @@
 // Class ranking: score formula, eligibility and board grouping
 import assert from 'node:assert/strict';
 import { Game } from '../shared/game.js';
-import { boardKey, boardLabel, classScore, isRankable, tierOf } from '../ranking/rules.js';
+import { boardKey, boardLabel, classScore, isRankable, solvedPer10Min, tierOf, unitLabel } from '../ranking/rules.js';
+import { keepFinishedMatch } from '../ranking/server.js';
 
 // 25 students, 30 minutes, 400 points at 80% accuracy
 const players = Array.from({ length: 25 }, () => ({ solvedByTier: { easy: 2, mid: 4, hard: 2 }, solved: 8, wrong: 2, giveups: 0 }));
@@ -34,11 +35,27 @@ assert.equal(A.players, 5);
 assert.equal(A.seconds, 120);
 assert.equal(A.score, Math.round((8 / 5 / 2) * 1000));
 
-assert.equal(boardKey(['g6s1_u1'], 'ko'), 'ko:g6s1_u1');
+// The whole match is kept, divided by all of its time: 40 minutes at the 10-minute pace scores the same,
+// and going hard for only 10 of the 40 minutes scores a quarter.
+const finished = (sec, times) => {
+  let saved;
+  const list = players.map((p) => ({ ...p, team: 'A', solved: p.solved * times, wrong: p.wrong * times, solvedByTier: { easy: 2 * times, mid: 4 * times, hard: 2 * times } }));
+  keepFinishedMatch({ exec: (q, ...args) => { if (q.startsWith('INSERT')) saved = JSON.parse(args[1]); } },
+    { status: 'ended', result: { endedAt: 1 }, playedSec: sec, players: new Map(list.map((p, i) => [i, p])) });
+  return saved.A;
+};
+assert.equal(finished(600, 1).score, 1280);
+assert.equal(finished(2400, 4).score, 1280);
+assert.equal(finished(2400, 1).score, 320);
+assert.equal(solvedPer10Min(finished(2400, 4)), 200);
+
+assert.equal(boardKey(['g6s1_u1'], 'ko'), 'ko:g6');
 assert.equal(boardKey(['g3s1_u1', 'g3s1_u3'], 'ko'), 'ko:g3');
 assert.equal(boardKey(['g3s1_u1', 'g6s1_u1'], 'ko'), 'ko:mix');
-assert.equal(boardLabel('ko:g3'), '3학년 여러 단원');
-assert.equal(boardLabel('ko:g3s1_u1'), '3-1 1. 덧셈과 뺄셈');
+assert.equal(boardLabel('ko:g3'), '3학년');
+assert.equal(unitLabel(['g3s1_u1'], 'ko'), '3-1 1. 덧셈과 뺄셈');
+assert.equal(unitLabel(['g3s1_u1', 'g3s1_u3'], 'ko'), '단원 2개');
+assert.equal(unitLabel([''], 'ko'), '');
 assert.equal(tierOf(1, 1).id, 'challenger');
 assert.deepEqual(
   Array.from({ length: 10 }, (_, i) => tierOf(i + 1, 10).ko),

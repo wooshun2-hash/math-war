@@ -3,7 +3,7 @@
 import { DurableObject } from 'cloudflare:workers';
 
 // Each class appears once per board, with its best match.
-const BEST = `SELECT id, school, class_name AS className, MAX(score) AS score, solved, accuracy, players, seconds, created_at
+const BEST = `SELECT id, school, class_name AS className, MAX(score) AS score, solved, accuracy, players, seconds, topics, created_at
   FROM entries WHERE board = ? GROUP BY owner, school, class_name`;
 
 export class RankingBoard extends DurableObject {
@@ -23,10 +23,15 @@ export class RankingBoard extends DurableObject {
         accuracy INTEGER NOT NULL,
         players INTEGER NOT NULL,
         seconds INTEGER NOT NULL,
-        created_at INTEGER NOT NULL
+        created_at INTEGER NOT NULL,
+        topics TEXT NOT NULL DEFAULT ''
       );
       CREATE INDEX IF NOT EXISTS entries_board ON entries (board);
     `);
+    // Boards created before units were stored
+    if (!this.sql.exec("SELECT 1 FROM pragma_table_info('entries') WHERE name = 'topics'").toArray().length) {
+      this.sql.exec("ALTER TABLE entries ADD COLUMN topics TEXT NOT NULL DEFAULT ''");
+    }
   }
 
   find(id) {
@@ -58,10 +63,10 @@ export class RankingBoard extends DurableObject {
     const old = this.find(e.id);
     if (old && old.owner !== e.owner) return null;
     this.sql.exec(
-      `INSERT INTO entries (id, owner, board, school, class_name, score, points, solved, accuracy, players, seconds, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO entries (id, owner, board, school, class_name, score, points, solved, accuracy, players, seconds, created_at, topics)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET school = excluded.school, class_name = excluded.class_name`,
-      e.id, e.owner, e.board, e.school, e.className, e.score, e.points, e.solved, e.accuracy, e.players, e.seconds, Date.now()
+      e.id, e.owner, e.board, e.school, e.className, e.score, e.points, e.solved, e.accuracy, e.players, e.seconds, Date.now(), e.topics
     );
     const best = this.sql
       .exec(
