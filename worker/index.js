@@ -2,6 +2,7 @@
 // Authoritative 100ms simulation tick (only while the match moves), 200ms snapshot broadcast,
 // 1s player state sync. Hibernatable WebSockets let idle rooms sleep between messages.
 import { Game } from '../shared/game.js';
+import { reportPlayers, withRoomOpened } from './room-stats.js';
 import { normalizeTopics } from '../shared/problems.js';
 import { handleRank, keepFinishedMatch, readFinishedMatch } from '../ranking/server.js'; // [랭킹]
 
@@ -61,7 +62,8 @@ export default {
           body: JSON.stringify({ code, key, lang, mode, teamA, teamB, topics }),
         });
         if (res.status === 200) {
-          return jsonResponse({ code, key, lang, mode, teamA, teamB, topics }, 200);
+          const created = jsonResponse({ code, key, lang, mode, teamA, teamB, topics }, 200);
+          return withRoomOpened(created, request, env, 'math-war', code);
         }
         if (res.status !== 409) {
           return res;
@@ -260,7 +262,17 @@ export class MatchRoom {
     `);
   }
 
+  // Once a match is on, reports the class size whenever it grows. Only the number leaves the room.
+  _reportPlayers() {
+    if (!this.game || !this.meta || this.game.status === 'lobby') return;
+    const players = this.game.players.size;
+    if (players <= (this.reportedPlayers || 0)) return;
+    this.reportedPlayers = players;
+    this.state.waitUntil(reportPlayers(this.env, 'math-war', this.meta.code, players));
+  }
+
   _saveState() {
+    this._reportPlayers();
     if (!this.game || !this.meta) return;
     keepFinishedMatch(this.sql, this.game); // [랭킹]
     try {
