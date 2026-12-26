@@ -1084,9 +1084,14 @@ html, body {
   bottom: 84px;
   left: 50%;
   transform: translateX(-50%);
+  /* left: 50% alone would cap the dock at half the screen and squeeze the labels onto 2-3 lines */
+  width: max-content;
+  max-width: calc(100% - 260px); /* keeps clear of the BGM / SFX / Fullscreen buttons */
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  gap: 8px 12px;
   z-index: 15;
   pointer-events: auto;
 }
@@ -1186,6 +1191,7 @@ html, body {
   padding: 9px 18px;
   font-size: 14px;
   font-weight: 900;
+  white-space: nowrap;
   border-radius: 999px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.68);
   transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.2s ease;
@@ -1228,6 +1234,12 @@ html, body {
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.42);
   border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+@media (max-width: 1200px) {
+  .teacher-dock { gap: 8px; }
+  .dock-btn { gap: 6px; padding: 8px 11px; font-size: 12.5px; }
+  .dock-badge { padding: 1px 6px; font-size: 11px; }
 }
 
 /* Dramatic Ultimate Banner */
