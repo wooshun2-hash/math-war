@@ -510,6 +510,10 @@ function renderSnap(snap) {
   if (btnResume) btnResume.disabled = snap.status !== 'paused';
   if (btnEnd) btnEnd.disabled = snap.status === 'lobby' || snap.status === 'ended';
 
+  // Student results only live in the room, so remind the teacher to save them once a match ends.
+  const joined = snap.teams.A.players + snap.teams.B.players + snap.teams.A.totalSolved + snap.teams.B.totalSolved;
+  document.getElementById('keep-notice').classList.toggle('hidden', snap.status !== 'ended' || joined === 0);
+
   const clockEl = document.getElementById('kpi-clock');
   if (snap.status === 'lobby' && snap.autoStartRemaining > 0) {
     if (clockEl) clockEl.textContent = `00:0${snap.autoStartRemaining}`;
@@ -682,6 +686,8 @@ function csvCell(val) {
   const s = String(val ?? '');
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
+
+document.getElementById('btn-keep-pdf').addEventListener('click', () => document.getElementById('btn-export-csv').click());
 
 document.getElementById('btn-export-csv')?.addEventListener('click', () => {
   if (!latestReport) {
