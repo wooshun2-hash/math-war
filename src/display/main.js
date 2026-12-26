@@ -976,6 +976,13 @@ btnSfx?.addEventListener('click', () => {
 
 document.getElementById('btn-end-restart')?.addEventListener('click', () => {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  const ok = confirm(
+    L(
+      '새 경기를 시작하면 이번 경기의 학생별 결과가 지워져요.\n필요하면 방을 만든 선생님 화면에서 「결과지 PDF 출력」을 먼저 눌러 주세요.\n\n새 경기를 시작할까요?',
+      'Starting a new match erases the student results of this one.\nTo keep them, first press "Save PDF report" on the screen of the teacher who made the room.\n\nStart a new match?'
+    )
+  );
+  if (!ok) return;
   endOverlayDismissed = false;
   seenUltEvents.clear();
   ws.send(JSON.stringify({ type: 'restart_match' }));

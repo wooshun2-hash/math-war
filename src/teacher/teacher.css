@@ -217,6 +217,9 @@ body {
   border: 1px solid rgba(248, 113, 113, 0.4); background: transparent; color: #ffb4b4;
 }
 .kick-btn:hover { background: #991b1b; color: #fff; }
+.keep-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 16px 20px; }
+.keep-notice.hidden { display: none; }
+.keep-notice p { flex: 1 1 320px; margin: 0; font-size: 15px; line-height: 1.6; word-break: keep-all; }
 .topic-stats-wrap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
 .topic-stats-wrap:not(:empty) { margin-top: 16px; }
 .topic-stat-chip { font-weight: 600; padding: 4px 12px; border-radius: 999px; background: rgba(148, 163, 184, 0.15); color: #dbe6f8; }
