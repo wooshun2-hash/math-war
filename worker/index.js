@@ -3,6 +3,7 @@
 // 1s player state sync. Hibernatable WebSockets let idle rooms sleep between messages.
 import { Game } from '../shared/game.js';
 import { reportPlayers, withRoomOpened } from './room-stats.js';
+import { toolLock } from './tool-lock.js';
 import { normalizeTopics } from '../shared/problems.js';
 import { handleRank, keepFinishedMatch, readFinishedMatch } from '../ranking/server.js'; // [랭킹]
 
@@ -43,8 +44,10 @@ export default {
       } catch {
         body = {};
       }
-      const key = randomTeacherKey();
       const lang = body.lang === 'en' ? 'en' : 'ko';
+      const lock = await toolLock(request, env, 'math-war', lang);
+      if (lock) return jsonResponse({ error: lock.message, lock }, 403);
+      const key = randomTeacherKey();
       const mode = body.mode === 'intra' ? 'intra' : 'vs';
       const defaultA = lang === 'en' ? (mode === 'intra' ? 'Blue Team' : 'Class A') : (mode === 'intra' ? '블루팀' : '5반');
       const defaultB = lang === 'en' ? (mode === 'intra' ? 'Red Team' : 'Class B') : (mode === 'intra' ? '레드팀' : '6반');

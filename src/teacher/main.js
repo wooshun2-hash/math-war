@@ -272,6 +272,13 @@ btnResumeSaved.addEventListener('click', () => {
   if (saved) openRoom(saved);
 });
 
+function showToolLock(lock) {
+  const script = document.createElement('script');
+  script.src = 'https://auth.chubbyedu.com/lock.js';
+  script.onload = () => window.chubbyLock?.(lock);
+  document.head.append(script);
+}
+
 btnCreate.addEventListener('click', async () => {
   const teamA = inTeamA.value.trim() || defaultTeamName('A');
   const teamB = inTeamB.value.trim() || defaultTeamName('B');
@@ -288,7 +295,16 @@ btnCreate.addEventListener('click', async () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ lang: LANG, mode: selectedMode, teamA, teamB, topics }),
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      // 관리자가 잠근 도구면 계정 서버의 안내 창을 띄운다
+      if (errBody.lock) {
+        setSetupMsg(errBody.error, true);
+        showToolLock(errBody.lock);
+        return;
+      }
+      throw new Error(errBody.error || `HTTP ${res.status}`);
+    }
     const data = await res.json();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     openRoom(data);
