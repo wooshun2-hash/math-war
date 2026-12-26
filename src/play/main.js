@@ -432,7 +432,7 @@ function connectWs() {
       sessionStorage.removeItem('mathwar_active_code');
       playView.classList.add('hidden');
       joinView.classList.remove('hidden');
-      joinErr.textContent = msg.reason || '선생님이 대기실에서 내보냈습니다.';
+      joinErr.textContent = msg.reason || L('선생님이 대기실에서 내보냈습니다.', 'Your teacher removed you from this room.');
       return;
     }
     if (msg.type === 'player_state') {

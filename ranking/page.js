@@ -10,6 +10,7 @@ const params = new URLSearchParams(location.search);
 const match = { code: params.get('code'), team: params.get('team'), match: params.get('match') };
 const form = $('match-form');
 const select = $('board-select');
+select.setAttribute('aria-label', L('학년 고르기', 'Choose a grade'));
 let score = 0; // of the match being registered
 const SCHOOL_KEY = 'mathwar_rank_school';
 select.setAttribute('aria-label', L('학년 고르기', 'Choose a grade'));

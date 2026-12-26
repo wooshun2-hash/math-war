@@ -224,6 +224,32 @@ async function main() {
     assert(idleSnaps === 0, `Idle room should not stream snapshots, got ${idleSnaps}`);
     console.log('12) Idle room is quiet (tick loop stopped).');
 
+    // English room: nothing sent to a student may contain Korean, including the kick message
+    const enRoom = await (
+      await fetch(`${BASE}/api/create`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ lang: 'en' }),
+      })
+    ).json();
+    const enTeacher = await connectWs(`/ws?code=${enRoom.code}&role=teacher&key=${enRoom.key}`);
+    const enStudent = new WebSocket(`${WS_BASE}/ws?code=${enRoom.code}&role=player&team=A&name=Ava&pid=e2e_en`);
+    const enMessages = [];
+    enStudent.on('message', (raw) => enMessages.push(raw.toString()));
+    await new Promise((resolve, reject) => {
+      enStudent.once('open', resolve);
+      enStudent.once('error', reject);
+    });
+    enTeacher.send(JSON.stringify({ type: 'ctl', cmd: 'start' }));
+    await sleep(800);
+    enTeacher.send(JSON.stringify({ type: 'ctl', cmd: 'kick', pid: 'e2e_en' }));
+    await sleep(500);
+    enTeacher.close();
+    assert(enMessages.some((m) => m.includes('Your teacher removed you')), 'Kicked student must see an English message');
+    const korean = enMessages.find((m) => /[가-힣]/.test(m));
+    assert(!korean, `English room sent Korean text: ${korean?.match(/"[^"]*[가-힣][^"]*"/)?.[0]}`);
+    console.log('13) English room sends no Korean text.');
+
     // Clean close
     teacherWs.close();
     displayAWs.close();

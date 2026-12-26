@@ -508,10 +508,16 @@ export class MatchRoom {
     }
   }
 
-  _kickPlayer(pid, reason = '선생님이 방에서 내보냈습니다.') {
+  _kickPlayer(pid, fromLobby = false) {
     if (!this.game || !pid) return false;
     const kicked = this.game.kickPlayer(pid);
     if (!kicked) return false;
+    const reason =
+      this.meta?.lang === 'en'
+        ? 'Your teacher removed you from this room.'
+        : fromLobby
+          ? '선생님이 대기실에서 내보냈습니다.'
+          : '선생님이 방에서 내보냈습니다.';
     for (const [cWs, cInfo] of this.clients) {
       if (cInfo.role === 'player' && cInfo.pid === pid) {
         try {
@@ -810,7 +816,7 @@ export class MatchRoom {
       } else if (msg.type === 'kick' && typeof msg.pid === 'string') {
         const target = this.game.players.get(msg.pid);
         if (target && (this.game.cfg.mode === 'intra' || target.team === info.team)) {
-          this._kickPlayer(msg.pid, '선생님이 대기실에서 내보냈습니다.');
+          this._kickPlayer(msg.pid, true);
         }
       } else if (msg.type === 'ultimate') {
         const res = this.game.useUltimate(info.team);
@@ -871,7 +877,7 @@ export class MatchRoom {
             break;
           case 'kick':
             if (typeof msg.pid === 'string') {
-              this._kickPlayer(msg.pid, '선생님이 방에서 내보냈습니다.');
+              this._kickPlayer(msg.pid);
               return;
             }
             break;
