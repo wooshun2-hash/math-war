@@ -7,7 +7,7 @@ import { toolLock } from './tool-lock.js';
 import { normalizeTopics } from '../shared/problems.js';
 import { handleRank, keepFinishedMatch, readFinishedMatch } from '../ranking/server.js'; // [랭킹]
 
-export { RankingBoard } from '../ranking/board.js'; // [랭킹]
+export { ChubbyHooks, RankingBoard } from '../ranking/board.js'; // [랭킹]
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
