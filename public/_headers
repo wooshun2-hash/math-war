@@ -6,3 +6,6 @@
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 /assets/textures/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+# 학생 입장 화면: no-transform이면 Cloudflare가 방문 통계 스크립트를 넣지 않는다
+/play
+  Cache-Control: public, max-age=0, must-revalidate, no-transform

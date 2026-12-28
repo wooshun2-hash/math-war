@@ -1,6 +1,6 @@
 // Class ranking storage: one SQLite-backed Durable Object for the whole site.
 // Holds school and class names only, never student names.
-import { DurableObject } from 'cloudflare:workers';
+import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 
 // Each class appears once per board, with its best match.
 const BEST = `SELECT id, school, class_name AS className, MAX(score) AS score, solved, accuracy, players, seconds, topics, created_at
@@ -88,7 +88,20 @@ export class RankingBoard extends DurableObject {
       .toArray().length;
   }
 
+  // Everything one teacher registered, when their ChubbyEdu account is deleted.
+  removeOwner(owner) {
+    return this.sql.exec('DELETE FROM entries WHERE owner = ? RETURNING id', owner).toArray().length;
+  }
+
   _total(board) {
     return this.sql.exec(`SELECT COUNT(*) AS n FROM (${BEST})`, board).one().n;
+  }
+}
+
+// Called by the ChubbyEdu account server when an account is deleted. Reachable only through a service binding.
+export class ChubbyHooks extends WorkerEntrypoint {
+  async deleteUser(userId) {
+    if (!userId) throw new Error('user id required');
+    return { entries: await this.env.RANKING.get(this.env.RANKING.idFromName('main')).removeOwner(String(userId)) };
   }
 }
