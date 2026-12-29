@@ -53,6 +53,7 @@ input, select {
 
 .board-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px 16px; margin-bottom: 14px; }
 .board-head h2 { font-size: 21px; color: #fff6dc; }
+.board-head h2 { margin-right: auto; }
 .board-head select { width: auto; max-width: 100%; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th { padding: 8px 10px; text-align: left; font-size: 13px; font-weight: 600; color: #aeb7c9; white-space: nowrap; }
@@ -70,7 +71,7 @@ td.score { font-size: 19px; font-weight: 800; color: var(--gold-accent); }
 .delete:hover { background: #7a1f1f; color: #fff; }
 tr.mine td { background: rgba(243, 200, 105, 0.14); }
 .formula { margin-top: 16px; }
-#tier-note { margin-top: 6px; }
+#tier-note, #season-note { margin-top: 6px; }
 
 .tier {
   display: inline-block; min-width: 76px; padding: 3px 10px; border-radius: 5px;

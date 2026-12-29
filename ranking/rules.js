@@ -75,6 +75,37 @@ export function boardLabel(key) {
   return grade ? (en ? `Grade ${grade[1]}` : `${grade[1]}학년`) : id;
 }
 
+// ---- Seasons ----
+// Every board starts over with each Korean school semester: season 1 is March to August,
+// season 2 is September to February and keeps the year it began in. Written as "2027-1".
+
+const KST = 9 * 3600 * 1000;
+
+export function seasonOf(ms) {
+  const day = new Date(ms + KST);
+  const year = day.getUTCFullYear();
+  const month = day.getUTCMonth() + 1;
+  if (month < 3) return `${year - 1}-2`;
+  return `${year}-${month < 9 ? 1 : 2}`;
+}
+
+// A match belongs to the season it was played in, even if it is registered later.
+// Entry ids are "room code:end of match:team".
+export const seasonOfEntry = (id) => seasonOf(Number(id.split(':')[1]));
+
+export function seasonLabel(season, lang) {
+  const [year, half] = season.split('-');
+  return lang === 'en' ? `${year} Season ${half}` : `${year} 시즌 ${half}`;
+}
+
+export function seasonPeriod(season, lang) {
+  const [year, half] = season.split('-').map(Number);
+  const days = half === 1
+    ? [[year, 3, 1], [year, 8, 31]]
+    : [[year, 9, 1], [year + 1, 2, new Date(Date.UTC(year + 1, 2, 0)).getUTCDate()]];
+  return days.map((d) => (lang === 'en' ? d.join('/') : `${d.join('.')}.`)).join(' ~ ');
+}
+
 // Units a class played, shown with its score because some units are easier than others.
 export function unitLabel(topics, lang) {
   if (topics.length > 1) {
