@@ -1,10 +1,9 @@
 // Class ranking storage: one SQLite-backed Durable Object for the whole site.
 // Holds school and class names only, never student names.
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
+import { bestPerClass, boardKey, sameClass, shownClassName } from './rules.js';
 
-// Each class appears once per board, with its best match.
-const BEST = `SELECT id, school, class_name AS className, MAX(score) AS score, solved, accuracy, players, seconds, topics, created_at
-  FROM entries WHERE board = ? GROUP BY owner, school, class_name`;
+const COLUMNS = 'id, owner, board, school, class_name AS className, score, solved, accuracy, players, seconds, topics';
 
 export class RankingBoard extends DurableObject {
   constructor(ctx, env) {
@@ -32,6 +31,10 @@ export class RankingBoard extends DurableObject {
     if (!this.sql.exec("SELECT 1 FROM pragma_table_info('entries') WHERE name = 'topics'").toArray().length) {
       this.sql.exec("ALTER TABLE entries ADD COLUMN topics TEXT NOT NULL DEFAULT ''");
     }
+    // Matches that mixed grades used to sit on a board of their own
+    for (const row of this.sql.exec(`SELECT ${COLUMNS} FROM entries WHERE board LIKE '%:mix'`).toArray()) {
+      this.sql.exec('UPDATE entries SET board = ? WHERE id = ?', boardKey(row.topics.split(','), row.board.split(':')[0], row), row.id);
+    }
   }
 
   find(id) {
@@ -46,15 +49,16 @@ export class RankingBoard extends DurableObject {
     const board = asked || boards[0] || '';
     let place = 0;
     let prev = null;
-    const entries = this.sql
-      .exec(`${BEST} ORDER BY score DESC, created_at LIMIT 100`, board)
-      .toArray()
-      .map(({ created_at, ...entry }, i) => {
+    const best = this._best(board);
+    const entries = best
+      .slice(0, 100)
+      .map(({ owner, ...row }, i) => {
+        const { board: _board, ...entry } = { ...row, className: shownClassName(row) };
         if (entry.score !== prev) place = i + 1; // equal scores share a place
         prev = entry.score;
         return { place, ...entry };
       });
-    return { boards, board, total: this._total(board), entries };
+    return { boards, board, total: best.length, entries };
   }
 
   // Returns the class's best entry and place, or null if someone else registered this match.
@@ -65,27 +69,23 @@ export class RankingBoard extends DurableObject {
     this.sql.exec(
       `INSERT INTO entries (id, owner, board, school, class_name, score, points, solved, accuracy, players, seconds, created_at, topics)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (id) DO UPDATE SET school = excluded.school, class_name = excluded.class_name`,
+       ON CONFLICT (id) DO UPDATE SET board = excluded.board, school = excluded.school, class_name = excluded.class_name`,
       e.id, e.owner, e.board, e.school, e.className, e.score, e.points, e.solved, e.accuracy, e.players, e.seconds, Date.now(), e.topics
     );
-    const best = this.sql
-      .exec(
-        'SELECT id, score FROM entries WHERE board = ? AND owner = ? AND school = ? AND class_name = ? ORDER BY score DESC LIMIT 1',
-        e.board, e.owner, e.school, e.className
-      )
-      .one();
-    const { above } = this.sql.exec(`SELECT COUNT(*) AS above FROM (${BEST}) WHERE score > ?`, e.board, best.score).one();
-    return { id: best.id, best: best.score, place: above + 1, total: this._total(e.board) };
+    const classes = this._best(e.board);
+    const best = classes.find((c) => c.owner === e.owner && sameClass(c, e));
+    const above = classes.filter((c) => c.score > best.score).length;
+    return { id: best.id, best: best.score, place: above + 1, total: classes.length };
   }
 
-  // Admin removal. Every record this teacher put under the same name goes, on all boards,
+  // Admin removal. Every record this teacher put up for the same class goes, on all boards,
   // or the class's next best match would bring the name straight back.
   removeClass(id) {
-    const e = this.find(id);
+    const e = this.sql.exec(`SELECT ${COLUMNS} FROM entries WHERE id = ?`, id).toArray()[0];
     if (!e) return 0;
-    return this.sql
-      .exec('DELETE FROM entries WHERE owner = ? AND school = ? AND class_name = ? RETURNING id', e.owner, e.school, e.class_name)
-      .toArray().length;
+    const same = this.sql.exec(`SELECT ${COLUMNS} FROM entries WHERE owner = ?`, e.owner).toArray().filter((o) => sameClass(o, e));
+    for (const o of same) this.sql.exec('DELETE FROM entries WHERE id = ?', o.id);
+    return same.length;
   }
 
   // Everything one teacher registered, when their ChubbyEdu account is deleted.
@@ -93,8 +93,9 @@ export class RankingBoard extends DurableObject {
     return this.sql.exec('DELETE FROM entries WHERE owner = ? RETURNING id', owner).toArray().length;
   }
 
-  _total(board) {
-    return this.sql.exec(`SELECT COUNT(*) AS n FROM (${BEST})`, board).one().n;
+  // Each class appears once per board, with its best match.
+  _best(board) {
+    return bestPerClass(this.sql.exec(`SELECT ${COLUMNS} FROM entries WHERE board = ? ORDER BY score DESC, created_at`, board).toArray());
   }
 }
 

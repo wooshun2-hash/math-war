@@ -121,17 +121,17 @@ async function handleMatch(request, env, url) {
   const team = finished.mode === 'intra' ? 'all' : input.team === 'B' ? 'B' : 'A';
   const rank = finished.rank[team];
   const id = `${code}:${match}:${team}`;
-  const key = boardKey(finished.topics, finished.lang);
   const user = await chubbyUser(request, env);
 
   if (!post) {
     const entry = await board(env).find(id);
+    const className = team === 'all' ? '' : finished.teamNames[team];
     return json({
       loggedIn: Boolean(user),
       rankable: isRankable(rank),
       rank,
-      board: key,
-      className: team === 'all' ? '' : finished.teamNames[team],
+      board: boardKey(finished.topics, finished.lang, entry ? { school: entry.school, className: entry.class_name } : { className }),
+      className,
       entry: entry && { school: entry.school, className: entry.class_name, mine: entry.owner === user?.id },
     });
   }
@@ -141,6 +141,7 @@ async function handleMatch(request, env, url) {
   const school = cleanName(input.school, 20);
   const className = cleanName(input.className, 12);
   if (!school || !className) return json({ error: 'name' }, 400);
+  const key = boardKey(finished.topics, finished.lang, { school, className });
   const placed = await board(env).register({ id, owner: user.id, board: key, school, className, topics: finished.topics.join(), ...rank });
   return placed ? json({ board: key, ...placed }) : json({ error: 'taken' }, 409);
 }
