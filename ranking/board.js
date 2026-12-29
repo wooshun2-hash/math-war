@@ -1,7 +1,7 @@
 // Class ranking storage: one SQLite-backed Durable Object for the whole site.
 // Holds school and class names only, never student names.
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
-import { bestPerClass, boardKey, sameClass, shownClassName } from './rules.js';
+import { bestPerClass, boardKeys, sameClass, shownClassName } from './rules.js';
 
 const COLUMNS = 'id, owner, board, school, class_name AS className, score, solved, accuracy, players, seconds, topics';
 
@@ -31,10 +31,6 @@ export class RankingBoard extends DurableObject {
     if (!this.sql.exec("SELECT 1 FROM pragma_table_info('entries') WHERE name = 'topics'").toArray().length) {
       this.sql.exec("ALTER TABLE entries ADD COLUMN topics TEXT NOT NULL DEFAULT ''");
     }
-    // Matches that mixed grades used to sit on a board of their own
-    for (const row of this.sql.exec(`SELECT ${COLUMNS} FROM entries WHERE board LIKE '%:mix'`).toArray()) {
-      this.sql.exec('UPDATE entries SET board = ? WHERE id = ?', boardKey(row.topics.split(','), row.board.split(':')[0], row), row.id);
-    }
   }
 
   find(id) {
@@ -42,11 +38,12 @@ export class RankingBoard extends DurableObject {
   }
 
   list(lang, asked) {
-    const boards = this.sql
-      .exec('SELECT board, COUNT(*) AS n FROM entries WHERE board LIKE ? GROUP BY board ORDER BY n DESC, board', `${lang}:%`)
-      .toArray()
-      .map((row) => row.board);
-    const board = asked || boards[0] || '';
+    const boards = boardKeys(lang);
+    // Opens on the busiest board
+    const busiest = this.sql
+      .exec('SELECT board FROM entries WHERE board LIKE ? GROUP BY board ORDER BY COUNT(*) DESC, board LIMIT 1', `${lang}:%`)
+      .toArray()[0];
+    const board = asked || busiest?.board || boards[0];
     let place = 0;
     let prev = null;
     const best = this._best(board);
@@ -69,7 +66,7 @@ export class RankingBoard extends DurableObject {
     this.sql.exec(
       `INSERT INTO entries (id, owner, board, school, class_name, score, points, solved, accuracy, players, seconds, created_at, topics)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (id) DO UPDATE SET board = excluded.board, school = excluded.school, class_name = excluded.class_name`,
+       ON CONFLICT (id) DO UPDATE SET school = excluded.school, class_name = excluded.class_name`,
       e.id, e.owner, e.board, e.school, e.className, e.score, e.points, e.solved, e.accuracy, e.players, e.seconds, Date.now(), e.topics
     );
     const classes = this._best(e.board);

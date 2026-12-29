@@ -1,7 +1,7 @@
 // Class ranking: score formula, eligibility and board grouping
 import assert from 'node:assert/strict';
 import { Game } from '../shared/game.js';
-import { bestPerClass, shownClassName, boardKey, boardLabel, classScore, isRankable, sameClass, solvedPer10Min, tierOf, unitLabel } from '../ranking/rules.js';
+import { bestPerClass, shownClassName, boardKey, boardKeys, boardLabel, classScore, isRankable, sameClass, solvedPer10Min, tierOf, unitLabel } from '../ranking/rules.js';
 import { keepFinishedMatch } from '../ranking/server.js';
 
 // 25 students, 30 minutes, 400 points at 80% accuracy
@@ -51,11 +51,9 @@ assert.equal(solvedPer10Min(finished(2400, 4)), 200);
 
 assert.equal(boardKey(['g6s1_u1'], 'ko'), 'ko:g6');
 assert.equal(boardKey(['g3s1_u1', 'g3s1_u3'], 'ko'), 'ko:g3');
-assert.equal(boardKey(['g3s1_u1', 'g6s1_u1'], 'ko'), 'ko:g6');
-assert.equal(boardKey(['g3s1_u1', 'g4s1_u1', 'g6s1_u1'], 'ko', { school: '부안초', className: '4학년 2반' }), 'ko:g4');
-assert.equal(boardKey(['g3s1_u1', 'g6s1_u1'], 'ko', { school: '대운초 6학년', className: '3반' }), 'ko:g6');
-assert.equal(boardKey(['g3s1_u1'], 'ko', { school: '부안초', className: '6학년 2반' }), 'ko:g3'); // what was played decides
-assert.equal(boardKey(['gone'], 'ko'), 'ko:mix');
+assert.equal(boardKey(['g3s1_u1', 'g6s1_u1'], 'ko'), 'ko:mix');
+assert.deepEqual(boardKeys('ko'), ['ko:g3', 'ko:g4', 'ko:g5', 'ko:g6', 'ko:mix']);
+assert.ok(boardKeys('en').length > 1 && boardKeys('en').every((k) => k.startsWith('en:')));
 assert.equal(boardLabel('ko:g3'), '3학년');
 assert.equal(unitLabel(['g3s1_u1'], 'ko'), '3-1 1. 덧셈과 뺄셈');
 assert.equal(unitLabel(['g3s1_u1', 'g3s1_u3'], 'ko'), '단원 2개');

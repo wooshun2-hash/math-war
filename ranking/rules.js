@@ -57,14 +57,15 @@ const topicList = (lang) => (lang === 'en' ? MATH_TOPICS_EN : MATH_TOPICS);
 const gradesOf = (topics, lang) =>
   [...new Set(topicList(lang).filter((t) => topics.includes(t.id)).map((t) => Number(t.grade)))].sort((a, b) => a - b);
 
-// One board per grade, however many of its units were played. A match that mixed grades goes to the grade
-// the teacher typed with the names, or to the highest one played. 'mix' is left for units that no longer exist.
-export function boardKey(topics, lang, names = {}) {
+// One board per grade, however many of its units were played, plus one for mixed grades: points don't depend
+// on the grade, so easier units would lift a class on a grade board.
+export function boardKey(topics, lang) {
   const grades = gradesOf(topics, lang);
-  if (!grades.length) return `${lang}:mix`;
-  const typed = Number(classParts(names).grade);
-  return `${lang}:g${grades.includes(typed) ? typed : grades[grades.length - 1]}`;
+  return grades.length === 1 ? `${lang}:g${grades[0]}` : `${lang}:mix`;
 }
+
+// Every board of a language, also the ones nobody is on yet.
+export const boardKeys = (lang) => [...gradesOf(topicList(lang).map((t) => t.id), lang).map((g) => `${lang}:g${g}`), `${lang}:mix`];
 
 export function boardLabel(key) {
   const [lang, id] = key.split(':');
