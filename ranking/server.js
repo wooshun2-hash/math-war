@@ -1,5 +1,5 @@
 // Class ranking, server side. Everything here fails on its own: the match never depends on it.
-import { boardKey, classScore, isRankable } from './rules.js';
+import { boardKey, classScore, isRankable, seasonOf } from './rules.js';
 
 const json = (data, status = 200) =>
   Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
@@ -75,16 +75,16 @@ async function isAdmin(request, env) {
 const cleanName = (value, max) =>
   String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
 
-// GET  /api/rank?lang=&board=             -> boards and the top 100 of one board
+// GET  /api/rank?lang=&board=&season=     -> boards, seasons and the top 100 of one board
 // GET  /api/rank/match?code=&team=&match= -> this class's score and whether it can be registered
 // POST /api/rank/match (same fields + school, className) -> register, returns the class's place
 // GET  /api/rank/admin                    -> whether to show delete buttons
-// POST /api/rank/delete { id }            -> admin only: removes every record under that class name
+// POST /api/rank/delete { id }            -> admin only: removes that class's records of the season
 export async function handleRank(request, env, url) {
   try {
     if (url.pathname === '/api/rank' && request.method === 'GET') {
       const lang = url.searchParams.get('lang') === 'en' ? 'en' : 'ko';
-      return json(await board(env).list(lang, url.searchParams.get('board') || ''));
+      return json(await board(env).list(lang, url.searchParams.get('board') || '', url.searchParams.get('season') || ''));
     }
     if (request.method === 'POST' && !(request.headers.get('content-type') || '').startsWith('application/json')) {
       // A JSON body forces a CORS preflight, which we never answer, so other sites can't post with the cookie.
@@ -131,6 +131,7 @@ async function handleMatch(request, env, url) {
       rankable: isRankable(rank),
       rank,
       board: key,
+      season: seasonOf(match),
       topics: finished.topics,
       className: team === 'all' ? '' : finished.teamNames[team],
       entry: entry && { school: entry.school, className: entry.class_name, mine: entry.owner === user?.id },

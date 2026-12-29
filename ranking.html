@@ -49,6 +49,7 @@
     <section class="card mw-panel">
       <div class="board-head">
         <h2 id="board-title" data-en="Ranking">순위표</h2>
+        <select id="season-select" aria-label="시즌 고르기" hidden></select>
         <select id="board-select" aria-label="학년 고르기" hidden></select>
       </div>
       <p id="board-empty" class="muted" role="status" data-en="Loading…">불러오는 중…</p>
@@ -61,8 +62,9 @@
         </thead>
         <tbody></tbody>
       </table>
-      <p class="muted formula" data-en="Score = (easy ×1 + medium ×2 + hard ×3) ÷ students ÷ minutes played × accuracy × 1000. Longer matches are divided by their longer time, and each class shows its best match.">점수 = (하×1 + 중×2 + 상×3) ÷ 참여 학생 수 ÷ 경기 시간(분) × 정답률 × 1000. 오래 한 경기는 그 시간만큼 나누고, 반마다 가장 높은 기록 하나만 보여요.</p>
+      <p class="muted formula" data-en="Score = (easy ×1 + medium ×2 + hard ×3) ÷ students ÷ minutes played × accuracy × 1000. Longer matches are divided by their longer time, and each class shows its best match of the season.">점수 = (하×1 + 중×2 + 상×3) ÷ 참여 학생 수 ÷ 경기 시간(분) × 정답률 × 1000. 오래 한 경기는 그 시간만큼 나누고, 반마다 이번 시즌에 가장 높은 기록 하나만 보여요.</p>
       <p id="tier-note" class="muted"></p>
+      <p id="season-note" class="muted"></p>
     </section>
   </div>
   <script type="module" src="/ranking/page.js"></script>

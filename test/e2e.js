@@ -208,7 +208,7 @@ async function main() {
     });
     assert(del.status === 403, `Ranking delete must be admin only, got ${del.status}`);
     const board = await (await fetch(`${BASE}/api/rank?lang=ko`)).json();
-    assert(Array.isArray(board.entries) && board.boards.includes('ko:g3') && board.boards.includes('ko:mix'), 'Ranking list failed');
+    assert(Array.isArray(board.entries) && board.boards.includes('ko:g3') && board.boards.includes('ko:mix') && board.seasons.includes(board.season), 'Ranking list failed');
     console.log('10b) Ranking refuses matches without login.');
 
     // The same student in a second tab: the first tab is told it was replaced

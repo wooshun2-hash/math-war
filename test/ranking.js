@@ -1,7 +1,7 @@
 // Class ranking: score formula, eligibility and board grouping
 import assert from 'node:assert/strict';
 import { Game } from '../shared/game.js';
-import { bestPerClass, shownClassName, boardKey, boardKeys, boardLabel, classScore, isRankable, sameClass, solvedPer10Min, tierOf, unitLabel } from '../ranking/rules.js';
+import { bestPerClass, shownClassName, boardKey, boardKeys, boardLabel, classScore, isRankable, sameClass, seasonLabel, seasonOf, seasonOfEntry, seasonPeriod, solvedPer10Min, tierOf, unitLabel } from '../ranking/rules.js';
 import { keepFinishedMatch } from '../ranking/server.js';
 
 // 25 students, 30 minutes, 400 points at 80% accuracy
@@ -93,4 +93,17 @@ assert.deepEqual(
 assert.equal(shownClassName(cls('군산부설초', '군산부설초 6학년 2반')), '6학년 2반');
 assert.equal(shownClassName(cls('월계초', '3')), '3반');
 assert.equal(shownClassName(cls('부안초', '6학년 연꽃반')), '6학년 연꽃반');
+
+// Seasons change at midnight in Korea on March 1 and September 1
+const kst = (text) => Date.parse(`${text}+09:00`);
+assert.equal(seasonOf(kst('2026-12-30T10:00:00')), '2026-2');
+assert.equal(seasonOf(kst('2027-01-15T10:00:00')), '2026-2');
+assert.equal(seasonOf(kst('2027-02-28T23:59:59')), '2026-2');
+assert.equal(seasonOf(kst('2027-03-01T00:00:00')), '2027-1');
+assert.equal(seasonOf(kst('2027-08-31T23:59:59')), '2027-1');
+assert.equal(seasonOf(kst('2027-09-01T00:00:00')), '2027-2');
+assert.equal(seasonOfEntry('812951:1798516671660:B'), '2026-2');
+assert.equal(seasonLabel('2027-1', 'ko'), '2027 시즌 1');
+assert.equal(seasonPeriod('2027-1', 'ko'), '2027.3.1. ~ 2027.8.31.');
+assert.equal(seasonPeriod('2027-2', 'ko'), '2027.9.1. ~ 2028.2.29.');
 console.log('✅ ranking tests passed');

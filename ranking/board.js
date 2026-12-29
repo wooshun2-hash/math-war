@@ -1,7 +1,7 @@
 // Class ranking storage: one SQLite-backed Durable Object for the whole site.
 // Holds school and class names only, never student names.
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
-import { bestPerClass, boardKeys, sameClass, shownClassName } from './rules.js';
+import { bestPerClass, boardKeys, sameClass, seasonOf, seasonOfEntry, shownClassName } from './rules.js';
 
 const COLUMNS = 'id, owner, board, school, class_name AS className, score, solved, accuracy, players, seconds, topics';
 
@@ -37,16 +37,18 @@ export class RankingBoard extends DurableObject {
     return this.sql.exec('SELECT owner, school, class_name FROM entries WHERE id = ?', id).toArray()[0] || null;
   }
 
-  list(lang, asked) {
+  list(lang, asked, askedSeason) {
     const boards = boardKeys(lang);
+    const rows = this.sql.exec('SELECT id, board FROM entries WHERE board LIKE ?', `${lang}:%`).toArray();
+    // This season, and every one somebody played in, newest first
+    const seasons = [...new Set([seasonOf(Date.now()), ...rows.map((row) => seasonOfEntry(row.id))])].sort().reverse();
+    const season = seasons.includes(askedSeason) ? askedSeason : seasonOf(Date.now());
     // Opens on the busiest board
-    const busiest = this.sql
-      .exec('SELECT board FROM entries WHERE board LIKE ? GROUP BY board ORDER BY COUNT(*) DESC, board LIMIT 1', `${lang}:%`)
-      .toArray()[0];
-    const board = asked || busiest?.board || boards[0];
+    const count = (key) => rows.filter((row) => row.board === key && seasonOfEntry(row.id) === season).length;
+    const board = asked || boards.reduce((busiest, key) => (count(key) > count(busiest) ? key : busiest));
     let place = 0;
     let prev = null;
-    const best = this._best(board);
+    const best = this._best(board, season);
     const entries = best
       .slice(0, 100)
       .map(({ owner, ...row }, i) => {
@@ -55,7 +57,7 @@ export class RankingBoard extends DurableObject {
         prev = entry.score;
         return { place, ...entry };
       });
-    return { boards, board, total: best.length, entries };
+    return { boards, board, seasons, season, total: best.length, entries };
   }
 
   // Returns the class's best entry and place, or null if someone else registered this match.
@@ -69,18 +71,22 @@ export class RankingBoard extends DurableObject {
        ON CONFLICT (id) DO UPDATE SET school = excluded.school, class_name = excluded.class_name`,
       e.id, e.owner, e.board, e.school, e.className, e.score, e.points, e.solved, e.accuracy, e.players, e.seconds, Date.now(), e.topics
     );
-    const classes = this._best(e.board);
+    const season = seasonOfEntry(e.id);
+    const classes = this._best(e.board, season);
     const best = classes.find((c) => c.owner === e.owner && sameClass(c, e));
     const above = classes.filter((c) => c.score > best.score).length;
-    return { id: best.id, best: best.score, place: above + 1, total: classes.length };
+    return { season, id: best.id, best: best.score, place: above + 1, total: classes.length };
   }
 
-  // Admin removal. Every record this teacher put up for the same class goes, on all boards,
+  // Admin removal. Every record this teacher put up for the same class goes, on all boards of the season,
   // or the class's next best match would bring the name straight back.
   removeClass(id) {
     const e = this.sql.exec(`SELECT ${COLUMNS} FROM entries WHERE id = ?`, id).toArray()[0];
     if (!e) return 0;
-    const same = this.sql.exec(`SELECT ${COLUMNS} FROM entries WHERE owner = ?`, e.owner).toArray().filter((o) => sameClass(o, e));
+    const same = this.sql
+      .exec(`SELECT ${COLUMNS} FROM entries WHERE owner = ?`, e.owner)
+      .toArray()
+      .filter((o) => sameClass(o, e) && seasonOfEntry(o.id) === seasonOfEntry(id));
     for (const o of same) this.sql.exec('DELETE FROM entries WHERE id = ?', o.id);
     return same.length;
   }
@@ -90,9 +96,10 @@ export class RankingBoard extends DurableObject {
     return this.sql.exec('DELETE FROM entries WHERE owner = ? RETURNING id', owner).toArray().length;
   }
 
-  // Each class appears once per board, with its best match.
-  _best(board) {
-    return bestPerClass(this.sql.exec(`SELECT ${COLUMNS} FROM entries WHERE board = ? ORDER BY score DESC, created_at`, board).toArray());
+  // Each class appears once per board and season, with its best match.
+  _best(board, season) {
+    const entries = this.sql.exec(`SELECT ${COLUMNS} FROM entries WHERE board = ? ORDER BY score DESC, created_at`, board).toArray();
+    return bestPerClass(entries.filter((e) => seasonOfEntry(e.id) === season));
   }
 }
 

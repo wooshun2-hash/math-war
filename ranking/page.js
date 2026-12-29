@@ -1,7 +1,7 @@
 // Class ranking page. Opened from the result popup (through ChubbyEdu login) with ?code=&team=&match=,
 // or on its own to just look at the boards.
 import { L, LANG, applyStaticI18n } from '../shared/i18n.js';
-import { boardLabel, rankLoginUrl, solvedPer10Min, tierOf, unitLabel, RANK_MIN_PLAYERS, RANK_SEC, TIERS } from './rules.js';
+import { boardLabel, rankLoginUrl, seasonLabel, seasonPeriod, solvedPer10Min, tierOf, unitLabel, RANK_MIN_PLAYERS, RANK_SEC, TIERS } from './rules.js';
 
 applyStaticI18n();
 
@@ -10,6 +10,8 @@ const params = new URLSearchParams(location.search);
 const match = { code: params.get('code'), team: params.get('team'), match: params.get('match') };
 const form = $('match-form');
 const select = $('board-select');
+const seasonSelect = $('season-select');
+seasonSelect.setAttribute('aria-label', L('시즌 고르기', 'Choose a season'));
 select.setAttribute('aria-label', L('학년 고르기', 'Choose a grade'));
 let score = 0; // of the match being registered
 const SCHOOL_KEY = 'mathwar_rank_school';
@@ -47,8 +49,8 @@ function deleteButton(entry, board) {
   button.setAttribute('aria-label', L(`${entry.school} ${entry.className} 삭제`, `Delete ${entry.school} ${entry.className}`));
   button.addEventListener('click', async () => {
     const ok = confirm(L(
-      `'${entry.school} ${entry.className}' 기록을 삭제할까요?\n이 선생님이 같은 이름으로 올린 기록은 다른 순위표에서도 모두 지워지고 되돌릴 수 없어요.`,
-      `Delete '${entry.school} ${entry.className}'?\nEverything this teacher registered under the same name is removed from all boards. This can't be undone.`
+      `'${entry.school} ${entry.className}' 기록을 삭제할까요?\n이 선생님이 그 시즌에 같은 반으로 올린 기록은 다른 순위표에서도 모두 지워지고 되돌릴 수 없어요.`,
+      `Delete '${entry.school} ${entry.className}'?\nEverything this teacher registered for this class in that season is removed from all boards. This can't be undone.`
     ));
     if (!ok) return;
     button.disabled = true;
@@ -57,18 +59,18 @@ function deleteButton(entry, board) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ id: entry.id }),
     }).catch(() => null);
-    if (res?.ok) return showBoard(board);
+    if (res?.ok) return showBoard(board, seasonSelect.value);
     button.disabled = false;
     alert(L('삭제하지 못했어요. 관리자 계정으로 로그인했는지 확인해 주세요.', 'Could not delete. Check that you are signed in as an admin.'));
   });
   return button;
 }
 
-async function showBoard(asked = '', mineId = '') {
+async function showBoard(asked = '', season = '', mineId = '') {
   const empty = $('board-empty');
   let data;
   try {
-    const res = await fetch(`/api/rank?lang=${LANG}&board=${encodeURIComponent(asked)}`);
+    const res = await fetch(`/api/rank?lang=${LANG}&board=${encodeURIComponent(asked)}&season=${encodeURIComponent(season)}`);
     if (!res.ok) throw new Error(res.status);
     data = await res.json();
   } catch {
@@ -79,6 +81,12 @@ async function showBoard(asked = '', mineId = '') {
   const boards = data.board && !data.boards.includes(data.board) ? [data.board, ...data.boards] : data.boards;
   select.replaceChildren(...boards.map((key) => new Option(boardLabel(key), key, false, key === data.board)));
   select.hidden = boards.length === 0;
+  seasonSelect.replaceChildren(...data.seasons.map((key) => new Option(seasonLabel(key, LANG), key, false, key === data.season)));
+  seasonSelect.hidden = false;
+  $('season-note').textContent = L(
+    `${seasonLabel(data.season, LANG)}: ${seasonPeriod(data.season, LANG)} 새 시즌이 되면 순위표를 처음부터 다시 시작해요. 지난 시즌 기록은 시즌을 골라 볼 수 있어요.`,
+    `${seasonLabel(data.season, LANG)}: ${seasonPeriod(data.season, LANG)}. Boards start over each season. Pick a season to see past results.`
+  );
 
   $('board').hidden = data.entries.length === 0;
   empty.hidden = data.entries.length > 0;
@@ -136,8 +144,8 @@ function showResult(placed, entries) {
   $('match-result').className = `tier-${tier.id}`;
   $('result-place').textContent = L(`${placed.place}위`, `#${placed.place}`);
   $('result-of').textContent = L(
-    `${boardLabel(placed.board)} ${placed.total}개 반 중`,
-    `${boardLabel(placed.board)} · ${placed.total} ${placed.total === 1 ? 'class' : 'classes'}`
+    `${seasonLabel(placed.season, LANG)} · ${boardLabel(placed.board)} ${placed.total}개 반 중`,
+    `${seasonLabel(placed.season, LANG)} · ${boardLabel(placed.board)} · ${placed.total} ${placed.total === 1 ? 'class' : 'classes'}`
   );
   $('result-tier').textContent = tierName(tier);
   $('result-gap').textContent = gapText(placed, entries);
@@ -167,14 +175,14 @@ async function showMatch() {
     if (res.status === 404 || res.status === 400) {
       document.querySelector('.match-score').hidden = true;
       say(L('경기 기록을 찾을 수 없어요. 방은 만든 지 48시간이 지나면 사라져요.', 'Match not found. Rooms disappear 48 hours after they are created.'));
-      return '';
+      return [];
     }
     if (!res.ok) throw new Error(res.status);
     info = await res.json();
   } catch {
     document.querySelector('.match-score').hidden = true;
     say(L('경기 기록을 불러오지 못했어요. 새로고침해 주세요.', 'Could not load the match. Please refresh.'));
-    return '';
+    return [];
   }
 
   const { rank } = info;
@@ -210,7 +218,7 @@ async function showMatch() {
     }
     form.hidden = false;
   }
-  return info.board;
+  return [info.board, info.season];
 }
 
 form.addEventListener('submit', async (ev) => {
@@ -233,9 +241,9 @@ form.addEventListener('submit', async (ev) => {
     localStorage.setItem(SCHOOL_KEY, form.school.value.trim());
     form.hidden = true;
     say(placed.best > score
-      ? L(`등록했어요! 우리 반 최고 기록은 ${placed.best.toLocaleString()}점이에요.`, `Registered! Your class's best is ${placed.best.toLocaleString()}.`)
+      ? L(`등록했어요! 이번 시즌 우리 반 최고 기록은 ${placed.best.toLocaleString()}점이에요.`, `Registered! Your class's best this season is ${placed.best.toLocaleString()}.`)
       : L('랭킹에 등록했어요!', 'You are on the ranking!'));
-    const data = await showBoard(placed.board, placed.id);
+    const data = await showBoard(placed.board, placed.season, placed.id);
     showResult(placed, data?.entries || []);
   } catch {
     say(L('등록하지 못했어요. 잠시 뒤 다시 눌러 주세요.', 'Could not register. Please try again in a moment.'));
@@ -244,6 +252,6 @@ form.addEventListener('submit', async (ev) => {
   }
 });
 
-select.addEventListener('change', () => showBoard(select.value));
+for (const menu of [select, seasonSelect]) menu.addEventListener('change', () => showBoard(select.value, seasonSelect.value));
 
-(async () => showBoard(match.code ? await showMatch() : params.get('board') || ''))();
+(async () => showBoard(...(match.code ? await showMatch() : [params.get('board') || '', params.get('season') || ''])))();
