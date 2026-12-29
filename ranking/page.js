@@ -202,6 +202,12 @@ async function showMatch() {
     say(info.entry
       ? L('이미 등록한 경기예요. 이름은 고칠 수 있어요.', 'Already registered. You can still fix the names.')
       : L('랭킹에 보일 이름을 적어 주세요.', 'Enter the names to show on the ranking.'));
+    if (info.board.endsWith(':mix')) {
+      $('match-msg').append(document.createElement('br'), L(
+        `${unitLabel(info.topics, LANG)}를 섞은 경기라 「${boardLabel(info.board)}」 순위표에 올라가요. 학년 순위표에는 한 학년 단원만 고른 경기가 올라가요.`,
+        `This match mixed grades (${unitLabel(info.topics, LANG)}), so it goes on the "${boardLabel(info.board)}" board. Grade boards take matches with units from one grade.`
+      ));
+    }
     form.hidden = false;
   }
   return info.board;

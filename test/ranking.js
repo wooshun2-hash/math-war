@@ -1,7 +1,7 @@
 // Class ranking: score formula, eligibility and board grouping
 import assert from 'node:assert/strict';
 import { Game } from '../shared/game.js';
-import { boardKey, boardLabel, classScore, isRankable, solvedPer10Min, tierOf, unitLabel } from '../ranking/rules.js';
+import { bestPerClass, shownClassName, boardKey, boardKeys, boardLabel, classScore, isRankable, sameClass, solvedPer10Min, tierOf, unitLabel } from '../ranking/rules.js';
 import { keepFinishedMatch } from '../ranking/server.js';
 
 // 25 students, 30 minutes, 400 points at 80% accuracy
@@ -52,9 +52,12 @@ assert.equal(solvedPer10Min(finished(2400, 4)), 200);
 assert.equal(boardKey(['g6s1_u1'], 'ko'), 'ko:g6');
 assert.equal(boardKey(['g3s1_u1', 'g3s1_u3'], 'ko'), 'ko:g3');
 assert.equal(boardKey(['g3s1_u1', 'g6s1_u1'], 'ko'), 'ko:mix');
+assert.deepEqual(boardKeys('ko'), ['ko:g3', 'ko:g4', 'ko:g5', 'ko:g6', 'ko:mix']);
+assert.ok(boardKeys('en').length > 1 && boardKeys('en').every((k) => k.startsWith('en:')));
 assert.equal(boardLabel('ko:g3'), '3학년');
 assert.equal(unitLabel(['g3s1_u1'], 'ko'), '3-1 1. 덧셈과 뺄셈');
 assert.equal(unitLabel(['g3s1_u1', 'g3s1_u3'], 'ko'), '단원 2개');
+assert.equal(unitLabel(['g3s1_u1', 'g6s1_u1'], 'ko'), '3~6학년 단원 2개');
 assert.equal(unitLabel([''], 'ko'), '');
 assert.equal(tierOf(1, 1).id, 'challenger');
 assert.deepEqual(
@@ -62,4 +65,32 @@ assert.deepEqual(
   ['챌린저', '다이아', '다이아', '플래티넘', '플래티넘', '골드', '골드', '실버', '실버', '브론즈']
 );
 assert.deepEqual([3, 4, 10, 11, 100].map((p) => tierOf(p, 100).id), ['challenger', 'master', 'master', 'diamond', 'bronze']);
+
+// One teacher's class counts once however its name was typed
+const cls = (school, className, board = 'ko:g6') => ({ school, className, board });
+const same = (a, b) => assert.ok(sameClass(a, b) && sameClass(b, a), `${a.school} ${a.className} = ${b.school} ${b.className}`);
+const differ = (a, b) => assert.ok(!sameClass(a, b) && !sameClass(b, a), `${a.school} ${a.className} != ${b.school} ${b.className}`);
+same(cls('광주 월계초', '3'), cls('광주 월계초', '3반'));
+same(cls('월계초등학교', '6학년 3반'), cls('광주 월계초', '3반'));
+same(cls('군산부설초', '군산부설초 6학년 2반'), cls('군산부설초', '6-2'));
+same(cls('대운초 6학년', '6반', 'ko:mix'), cls('대운초', '6학년 6반', 'ko:mix'));
+same(cls('부안초', '6학년 연꽃반'), cls('부안초', '연꽃반'));
+same(cls('Oak School', 'Class 3', 'en:g6'), cls('oak school', '3', 'en:g6'));
+differ(cls('월계초등학교', '4반'), cls('광주 월계초', '3반'));
+differ(cls('부안초', '3반'), cls('부안초', '13반'));
+differ(cls('부안초', '5학년 3반'), cls('부안초', '6학년 3반'));
+differ(cls('부안초', '5학년 3반'), cls('부안초', '3반'));
+differ(cls('부안초', '3반'), cls('월계초', '3반'));
+assert.deepEqual(
+  bestPerClass([
+    { id: 1, owner: 'a', ...cls('월계초', '3반') },
+    { id: 2, owner: 'b', ...cls('월계초', '3반') }, // another account
+    { id: 3, owner: 'a', ...cls('월계초', '3') },
+    { id: 4, owner: 'a', ...cls('월계초', '4반') },
+  ]).map((e) => e.id),
+  [1, 2, 4]
+);
+assert.equal(shownClassName(cls('군산부설초', '군산부설초 6학년 2반')), '6학년 2반');
+assert.equal(shownClassName(cls('월계초', '3')), '3반');
+assert.equal(shownClassName(cls('부안초', '6학년 연꽃반')), '6학년 연꽃반');
 console.log('✅ ranking tests passed');

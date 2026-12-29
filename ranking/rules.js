@@ -54,11 +54,18 @@ export function tierOf(place, total) {
 
 const topicList = (lang) => (lang === 'en' ? MATH_TOPICS_EN : MATH_TOPICS);
 
-// One board per grade, however many of its units were played, plus one for mixed grades.
+const gradesOf = (topics, lang) =>
+  [...new Set(topicList(lang).filter((t) => topics.includes(t.id)).map((t) => Number(t.grade)))].sort((a, b) => a - b);
+
+// One board per grade, however many of its units were played, plus one for mixed grades: points don't depend
+// on the grade, so easier units would lift a class on a grade board.
 export function boardKey(topics, lang) {
-  const grades = new Set(topicList(lang).filter((t) => topics.includes(t.id)).map((t) => t.grade));
-  return grades.size === 1 ? `${lang}:g${[...grades][0]}` : `${lang}:mix`;
+  const grades = gradesOf(topics, lang);
+  return grades.length === 1 ? `${lang}:g${grades[0]}` : `${lang}:mix`;
 }
+
+// Every board of a language, also the ones nobody is on yet.
+export const boardKeys = (lang) => [...gradesOf(topicList(lang).map((t) => t.id), lang).map((g) => `${lang}:g${g}`), `${lang}:mix`];
 
 export function boardLabel(key) {
   const [lang, id] = key.split(':');
@@ -70,7 +77,12 @@ export function boardLabel(key) {
 
 // Units a class played, shown with its score because some units are easier than others.
 export function unitLabel(topics, lang) {
-  if (topics.length > 1) return lang === 'en' ? `${topics.length} units` : `단원 ${topics.length}개`;
+  if (topics.length > 1) {
+    const grades = gradesOf(topics, lang);
+    const mixed = grades.length > 1 ? `${grades[0]}~${grades[grades.length - 1]}` : '';
+    if (lang === 'en') return `${mixed && `Grades ${mixed.replace('~', '–')}, `}${topics.length} units`;
+    return `${mixed && `${mixed}학년 `}단원 ${topics.length}개`;
+  }
   return topicList(lang).find((t) => t.id === topics[0])?.label || '';
 }
 
@@ -78,4 +90,50 @@ export function unitLabel(topics, lang) {
 // Already signed-in teachers are sent straight through.
 export function rankLoginUrl(rankingUrl, lang) {
   return `https://auth.chubbyedu.com/login?lang=${lang}&return=${encodeURIComponent(rankingUrl)}`;
+}
+
+// ---- Telling one teacher's classes apart ----
+// Names are typed by hand, so "3", "3반" and "6학년 3반" on the grade 6 board are one class.
+
+const squash = (text) => String(text || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+const schoolName = (text) => squash(text).replace(/초등학교/g, '초').replace(/\d학년.*$/, '');
+
+function classParts(entry) {
+  const school = schoolName(entry.school);
+  let name = squash(entry.className).replace(/초등학교/g, '초');
+  if (school && name.length > school.length && name.startsWith(school)) name = name.slice(school.length);
+  const typed = /^(\d)(?:학년|[-–.])(.+)$/.exec(name) || /^grade(\d)[-,]?(.+)$/.exec(name);
+  const grade = typed?.[1] || /(\d)학년/.exec(squash(entry.school))?.[1] || /:g(\d)$/.exec(entry.board)?.[1] || '';
+  name = (typed ? typed[2] : name).replace(/^(?:class|room)(?=.)/, '').replace(/(.)반$/, '$1');
+  return { school, grade, name };
+}
+
+// Both entries must come from the same account. A region in front of the school ("광주 월계초") or a missing
+// grade is not a difference; another class number or another grade is.
+export function sameClass(a, b) {
+  const x = classParts(a);
+  const y = classParts(b);
+  return (
+    x.name === y.name &&
+    (!x.grade || !y.grade || x.grade === y.grade) &&
+    (x.school === y.school || (x.school && y.school && (x.school.endsWith(y.school) || y.school.endsWith(x.school))))
+  );
+}
+
+// Class name as shown on the board: "군산부설초 6학년 2반" next to that school is "6학년 2반", and "3" is "3반".
+export function shownClassName({ board, school, className }) {
+  const rest = school && className.startsWith(school) ? className.slice(school.length).trim() : '';
+  const name = rest || className;
+  return board.startsWith('ko:') && /^\d+$/.test(name) ? `${name}반` : name;
+}
+
+// Keeps the best match of each class. Entries must be sorted best first.
+export function bestPerClass(entries) {
+  const kept = new Map(); // owner -> entries
+  return entries.filter((entry) => {
+    const mine = kept.get(entry.owner) || [];
+    if (mine.some((other) => sameClass(entry, other))) return false;
+    kept.set(entry.owner, [...mine, entry]);
+    return true;
+  });
 }

@@ -47,6 +47,15 @@ function expectWsStatus(path, expectedStatus) {
   });
 }
 
+// Messages and close code of a socket the server ends by itself
+function untilClosed(ws) {
+  return new Promise((resolve) => {
+    const types = [];
+    ws.on('message', (raw) => types.push(JSON.parse(raw.toString()).type));
+    ws.once('close', (code) => resolve({ code, types }));
+  });
+}
+
 function assert(cond, msg) {
   if (!cond) throw new Error(`ASSERTION FAILED: ${msg}`);
 }
@@ -65,6 +74,13 @@ async function main() {
   try {
     await waitForServer();
     console.log('1) Server ready.');
+
+    // A room that no longer exists tells the page to stop instead of refusing the socket
+    for (const role of ['player', 'display', 'teacher']) {
+      const gone = await untilClosed(new WebSocket(`${WS_BASE}/ws?code=000000&role=${role}&pid=e2e_gone`));
+      assert(gone.code === 4004 && gone.types.join() === 'kicked', `Missing room for ${role}: ${JSON.stringify(gone)}`);
+    }
+    console.log('1b) Missing room closes with 4004.');
 
     // Create room
     const createRes = await fetch(`${BASE}/api/create`, {
@@ -192,8 +208,18 @@ async function main() {
     });
     assert(del.status === 403, `Ranking delete must be admin only, got ${del.status}`);
     const board = await (await fetch(`${BASE}/api/rank?lang=ko`)).json();
-    assert(Array.isArray(board.entries), 'Ranking list failed');
+    assert(Array.isArray(board.entries) && board.boards.includes('ko:g3') && board.boards.includes('ko:mix'), 'Ranking list failed');
     console.log('10b) Ranking refuses matches without login.');
+
+    // The same student in a second tab: the first tab is told it was replaced
+    const twinPath = `/ws?code=${code}&role=player&team=B&name=twin&pid=e2e_twin`;
+    const twinA = await connectWs(twinPath);
+    const twinClosed = untilClosed(twinA);
+    const twinB = await connectWs(twinPath);
+    assert((await twinClosed).code === 4000, 'The first tab must close with 4000');
+    assert(twinB.readyState === WebSocket.OPEN, 'The second tab must stay connected');
+    twinB.close();
+    console.log('10c) A second tab replaces the first one.');
 
     // Idle room still reacts immediately: a late join shows up for the teacher
     const lateWs = new WebSocket(`${WS_BASE}/ws?code=${code}&role=player&team=A&name=late&pid=e2e_late`);

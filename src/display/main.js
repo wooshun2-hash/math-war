@@ -6,6 +6,7 @@ import { SoundFX, BgmPlayer } from './sfx.js';
 import { LANE_IDS, LANE_LABELS } from '../../shared/map.js';
 import { Game, statUpgradeCost, SIM_BALANCE, SIM_BALANCE_LARGE } from '../../shared/game.js';
 import { LANG, IS_EN, L, withLangPrefix } from '../../shared/i18n.js';
+import { isRoomGone, reconnectDelay } from '../../shared/reconnect.js';
 import { showRankButton } from '../../ranking/popup.js'; // [랭킹]
 
 const LANE_LABELS_EN = { top: 'Top Lane', mid: 'Mid Lane', bot: 'Bot Lane' };
@@ -174,11 +175,13 @@ let endOverlayDismissed = false;
 let prevSnapStatus = null;
 const seenUltEvents = new Set();
 
-function showDisplayToast(text) {
+function showDisplayToast(text, stay = false) {
   if (!displayToastEl) return;
   displayToastEl.textContent = text;
   displayToastEl.classList.remove('hidden');
   clearTimeout(showDisplayToast._t);
+  displayToastEl.classList.toggle('stay', stay);
+  if (stay) return;
   showDisplayToast._t = setTimeout(() => displayToastEl.classList.add('hidden'), 3000);
 }
 
@@ -226,7 +229,7 @@ let renderedQrUrl = '';
 
 function initLobbyQR(intra = isIntraMode) {
   if (!roomCode) return;
-  const playPath = withLangPrefix('/play.html', LANG);
+  const playPath = withLangPrefix('/play', LANG);
   const joinUrl = intra
     ? `${location.origin}${playPath}?code=${encodeURIComponent(roomCode)}`
     : `${location.origin}${playPath}?code=${encodeURIComponent(roomCode)}&team=${myTeam}`;
@@ -774,8 +777,10 @@ function updateHUD(snap) {
 let wsLastMsgAt = 0;
 let wsReconnectTimer = null;
 let wsPingTimer = null;
+let wsTries = 0;
+let roomGone = false;
 function connectWebSocket() {
-  if (!roomCode) return;
+  if (!roomCode || roomGone) return;
   if (wsReconnectTimer) {
     clearTimeout(wsReconnectTimer);
     wsReconnectTimer = null;
@@ -814,6 +819,7 @@ function connectWebSocket() {
   curWs.addEventListener('message', (ev) => {
     if (ws !== curWs) return;
     wsLastMsgAt = Date.now();
+    wsTries = 0;
     try {
       const msg = JSON.parse(ev.data);
       if (msg.type === 'pong') return;
@@ -832,9 +838,15 @@ function connectWebSocket() {
     }
   });
 
-  curWs.addEventListener('close', () => {
+  curWs.addEventListener('close', (ev) => {
     if (curWs._intentionalClose || ws !== curWs) return;
-    wsReconnectTimer = setTimeout(connectWebSocket, 1500);
+    clearInterval(wsPingTimer);
+    if (isRoomGone(ev.code)) {
+      roomGone = true;
+      showDisplayToast(L('종료된 방이에요. 선생님 화면에서 새 방을 만들어 주세요.', 'This room has ended. Create a new one on the teacher page.'), true);
+      return;
+    }
+    wsReconnectTimer = setTimeout(connectWebSocket, reconnectDelay(wsTries++));
   });
 }
 

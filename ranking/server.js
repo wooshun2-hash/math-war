@@ -131,6 +131,7 @@ async function handleMatch(request, env, url) {
       rankable: isRankable(rank),
       rank,
       board: key,
+      topics: finished.topics,
       className: team === 'all' ? '' : finished.teamNames[team],
       entry: entry && { school: entry.school, className: entry.class_name, mine: entry.owner === user?.id },
     });

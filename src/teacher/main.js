@@ -9,6 +9,7 @@ import {
 } from '../../shared/problems.js';
 import QRCode from 'qrcode';
 import { LANG, IS_EN, L, applyStaticI18n, withLangPrefix } from '../../shared/i18n.js';
+import { isRoomGone, reconnectDelay } from '../../shared/reconnect.js';
 
 const STORAGE_KEY = IS_EN ? 'mathwar_teacher_room_en' : 'mathwar_teacher_room';
 
@@ -387,7 +388,7 @@ function openRoom(data) {
   document.getElementById('open-display-b').href = urlB;
 
   // Student join / rejoin QR codes (same links as the big-screen lobby QR, always available here mid-battle)
-  const playUrl = `${origin}${withLangPrefix('/play.html', roomLang)}?code=${room.code}`;
+  const playUrl = `${origin}${withLangPrefix('/play', roomLang)}?code=${room.code}`;
   if (isIntra) {
     renderJoinQr('intra', playUrl, L('학생 입장 · 재접속 QR', 'Student Join / Rejoin QR'));
   } else {
@@ -415,6 +416,7 @@ let latestReport = null;
 let studentFilter = 'all';
 
 let teacherPingTimer = null;
+let wsTries = 0;
 function connectWs() {
   if (!room) return;
   if (teacherPingTimer) {
@@ -438,15 +440,22 @@ function connectWs() {
       }
     }, 20000);
   });
-  curWs.addEventListener('close', () => {
+  curWs.addEventListener('close', (ev) => {
     if (curWs._intentionalClose || ws !== curWs) return;
+    clearInterval(teacherPingTimer);
+    if (isRoomGone(ev.code)) {
+      if (loadSavedRoom()?.code === room?.code) localStorage.removeItem(STORAGE_KEY);
+      setConnStatus('off', L('종료된 방이에요. 새 방을 만들어 주세요.', 'This room has ended. Create a new one.'));
+      return;
+    }
     setConnStatus('off', L('연결 끊김, 다시 연결하는 중', 'Disconnected, reconnecting'));
     setTimeout(() => {
       if (room && ws === curWs) connectWs();
-    }, 2000);
+    }, reconnectDelay(wsTries++));
   });
   curWs.addEventListener('message', (ev) => {
     if (ws !== curWs) return;
+    wsTries = 0;
     const msg = JSON.parse(ev.data);
     if (msg.type === 'snapshot') {
       latestSnap = msg.data;
