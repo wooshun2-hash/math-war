@@ -9,3 +9,8 @@
 # 학생 입장 화면: no-transform이면 Cloudflare가 방문 통계 스크립트를 넣지 않는다
 /play
   Cache-Control: public, max-age=0, must-revalidate, no-transform
+# Vite가 내용에 따라 이름을 바꾸는 파일: 내용이 바뀌면 주소도 바뀌므로 다시 확인할 필요가 없다
+/assets/*.js
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*.css
+  Cache-Control: public, max-age=31536000, immutable

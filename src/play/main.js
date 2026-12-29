@@ -1,6 +1,7 @@
 // Student Play Client: persistent pid rejoin, touch keypad, lane selection, upgrade toasts (KO / EN)
 import { LANE_IDS, LANE_LABELS } from '../../shared/map.js';
 import { IS_EN, L } from '../../shared/i18n.js';
+import { CLOSE_REPLACED, reconnectDelay } from '../../shared/reconnect.js';
 
 const LANE_LABELS_EN = { top: 'Top Lane', mid: 'Mid Lane', bot: 'Bot Lane' };
 const laneLabel = (id) => (IS_EN ? LANE_LABELS_EN[id] || id : LANE_LABELS[id] || id);
@@ -370,12 +371,22 @@ async function verifyAndConnect(prof) {
 
 const connBannerEl = document.getElementById('stu-conn-banner');
 function setConnBanner(disconnected) {
-  connBannerEl?.classList.toggle('hidden', !disconnected);
+  if (!connBannerEl) return;
+  connBannerEl.classList.toggle('hidden', !disconnected);
+  connBannerEl.style.cursor = replaced ? 'pointer' : '';
+  connBannerEl.textContent = replaced
+    ? L('다른 탭에서 접속 중이에요. 여기서 계속하려면 눌러 주세요.', 'Open in another tab. Tap here to continue on this one.')
+    : L('⚠️ 서버 연결이 끊겼습니다. 자동으로 다시 연결하는 중입니다...', '⚠️ Connection lost. Reconnecting automatically...');
 }
+connBannerEl?.addEventListener('click', () => {
+  if (replaced && profile) connectWs();
+});
 
 let wsLastMsgAt = 0;
 let wsReconnectTimer = null;
 let wsPingTimer = null;
+let wsTries = 0;
+let replaced = false; // the same student is connected from another tab, so this one waits
 function connectWs() {
   if (!profile) return;
   if (wsReconnectTimer) {
@@ -391,6 +402,7 @@ function connectWs() {
     try { ws.close(); } catch { /* ignore */ }
   }
   wasKicked = false;
+  replaced = false;
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const url = `${proto}//${location.host}/ws?code=${profile.code}&role=player&team=${profile.team}&name=${encodeURIComponent(profile.name)}&pid=${encodeURIComponent(profile.pid)}`;
   const curWs = new WebSocket(url);
@@ -417,6 +429,7 @@ function connectWs() {
   curWs.addEventListener('message', (ev) => {
     if (ws !== curWs) return;
     wsLastMsgAt = Date.now();
+    wsTries = 0;
     let msg;
     try {
       msg = JSON.parse(ev.data);
@@ -450,21 +463,24 @@ function connectWs() {
     }
   });
 
-  curWs.addEventListener('close', () => {
+  curWs.addEventListener('close', (ev) => {
     if (curWs._intentionalClose || ws !== curWs) return;
+    clearInterval(wsPingTimer);
     if (!wasKicked && profile) {
+      // Coming back by itself would push the other tab out, and the two would swap places forever.
+      replaced = ev.code === CLOSE_REPLACED;
       setConnBanner(true);
-      wsReconnectTimer = setTimeout(connectWs, 1500);
+      if (!replaced) wsReconnectTimer = setTimeout(connectWs, reconnectDelay(wsTries++));
     }
   });
 }
 
 window.addEventListener('offline', () => {
-  if (!wasKicked && profile) setConnBanner(true);
+  if (!wasKicked && !replaced && profile) setConnBanner(true);
 });
 
 window.addEventListener('online', () => {
-  if (!wasKicked && profile && (!ws || ws.readyState !== WebSocket.OPEN)) {
+  if (!wasKicked && !replaced && profile && (!ws || ws.readyState !== WebSocket.OPEN)) {
     connectWs();
   }
 });

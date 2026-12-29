@@ -5,6 +5,7 @@ import { Game } from '../shared/game.js';
 import { reportPlayers, withRoomOpened } from './room-stats.js';
 import { toolLock } from './tool-lock.js';
 import { normalizeTopics } from '../shared/problems.js';
+import { CLOSE_EXPIRED, CLOSE_NO_ROOM, CLOSE_REPLACED } from '../shared/reconnect.js';
 import { handleRank, keepFinishedMatch, readFinishedMatch } from '../ranking/server.js'; // [랭킹]
 
 export { ChubbyHooks, RankingBoard } from '../ranking/board.js'; // [랭킹]
@@ -143,6 +144,23 @@ export default {
 
 const ROOM_TTL_MS = 48 * 60 * 60 * 1000; // 48 hours auto-expiration
 
+// A page can't read the status of a refused WebSocket, so a 404 looked like a network drop and
+// forgotten tabs kept retrying for days. Open the socket, say the room is over, then close it.
+// 'kicked' also stops student pages that were loaded before this existed.
+function roomGoneResponse(request) {
+  if (request.headers.get('Upgrade') !== 'websocket') {
+    return new Response('Room not found', { status: 404 });
+  }
+  const [client, server] = Object.values(new WebSocketPair());
+  server.accept();
+  const reason = /^en/i.test(request.headers.get('Accept-Language') || '')
+    ? 'This room has ended. Enter a new room code.'
+    : '종료된 방이에요. 새 방 코드를 입력해 주세요.';
+  server.send(JSON.stringify({ type: 'kicked', reason }));
+  server.close(CLOSE_NO_ROOM, 'room_not_found');
+  return new Response(null, { status: 101, webSocket: client });
+}
+
 export class MatchRoom {
   constructor(state, env) {
     this.state = state;
@@ -199,7 +217,7 @@ export class MatchRoom {
         // ignore
       }
       try {
-        ws.close(4002, 'room_expired');
+        ws.close(CLOSE_EXPIRED, 'room_expired');
       } catch {
         // ignore
       }
@@ -628,7 +646,7 @@ export class MatchRoom {
     // WebSocket upgrade
     if (url.pathname === '/ws') {
       if (!this.meta || !this.game) {
-        return new Response('Room not found', { status: 404 });
+        return roomGoneResponse(request);
       }
       const role = url.searchParams.get('role') || 'display';
       const key = url.searchParams.get('key') || '';
@@ -657,7 +675,7 @@ export class MatchRoom {
         for (const [oldWs, oldInfo] of [...this.clients.entries()]) {
           if (oldInfo.role === 'player' && oldInfo.pid === effectivePid) {
             this.clients.delete(oldWs);
-            try { oldWs.close(4000, 'replaced'); } catch { /* ignore */ }
+            try { oldWs.close(CLOSE_REPLACED, 'replaced'); } catch { /* ignore */ }
           }
         }
         this.clients.set(server, info);
