@@ -23,6 +23,7 @@ function applyDisplayStaticI18n() {
   setText('#btn-fullscreen', '⛶ Fullscreen');
   setText('#btn-lobby-fs', '⛶ Fullscreen');
   setText('#btn-lobby-mic', '🎤 Quiet Mic: OFF');
+  setText('#btn-lobby-shuffle', '🎲 Shuffle Teams');
   setText('#phase-label', 'Waiting for Battle');
   setText('#sim-dock .sim-title', '🤖 AI Simulation');
   const matchup = document.getElementById('sim-matchup');
@@ -128,6 +129,7 @@ const lobbyOverlay = document.getElementById('lobby-overlay');
 const lobbyLoadPill = document.getElementById('lobby-load-pill');
 const btnLobbyMic = document.getElementById('btn-lobby-mic');
 const btnLobbyReady = document.getElementById('btn-lobby-ready');
+const btnLobbyShuffle = document.getElementById('btn-lobby-shuffle');
 const teacherDock = document.getElementById('teacher-dock');
 const btnPauseToggle = document.getElementById('btn-pause-toggle');
 const btnTimeout = document.getElementById('btn-timeout');
@@ -314,6 +316,8 @@ function updateLobbyUI(snap) {
       </div>
     `;
 
+    btnLobbyShuffle?.classList.remove('hidden');
+    if (btnLobbyShuffle) btnLobbyShuffle.disabled = totalPlayers < 2;
     document.querySelector('.lobby-ready-grid')?.classList.add('hidden');
     btnLobbyMic?.classList.add('hidden');
     btnLobbyReady.classList.remove('is-ready');
@@ -909,6 +913,10 @@ btnLobbyReady.addEventListener('click', () => {
   } else {
     ws.send(JSON.stringify({ type: 'ready', ready: !myReadyState }));
   }
+});
+
+btnLobbyShuffle?.addEventListener('click', () => {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'shuffle_teams' }));
 });
 
 document.getElementById('lobby-roster-list')?.addEventListener('click', (e) => {

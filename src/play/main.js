@@ -369,6 +369,17 @@ async function verifyAndConnect(prof) {
   }
 }
 
+// The teacher can shuffle the teams in the lobby, so the server decides which team this student is on.
+function applyServerTeam(team) {
+  if (!profile || !team || team === profile.team) return;
+  profile.team = team;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+  const teamName = lastSnap?.teams?.[team]?.name || (team === 'A' ? L('블루팀', 'Blue Team') : L('레드팀', 'Red Team'));
+  document.getElementById('me-label').textContent = `${teamName} · ${profile.name}`;
+  if (lastSnap) renderSnapshot(lastSnap);
+  showToast(L(`🎲 팀이 바뀌었어요! 이제 ${teamName} 소속이에요.`, `🎲 Teams shuffled! You are now on ${teamName}.`));
+}
+
 const connBannerEl = document.getElementById('stu-conn-banner');
 function setConnBanner(disconnected) {
   if (!connBannerEl) return;
@@ -450,6 +461,7 @@ function connectWs() {
     }
     if (msg.type === 'player_state') {
       playerState = msg.data;
+      applyServerTeam(msg.data.team);
       renderPlayerState();
     } else if (msg.type === 'answer_result') {
       handleAnswerResult(msg.data);

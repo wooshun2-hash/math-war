@@ -439,11 +439,12 @@ export class Game {
     // Keep currently connected players in the room, reset battlefield & stats back to lobby
     const kept = [];
     for (const p of this.players.values()) {
-      if (p.connected) kept.push({ pid: p.pid, team: p.team, name: p.name, tier: p.tier });
+      if (p.connected) kept.push({ pid: p.pid, team: p.team, name: p.name, tier: p.tier, teamFixed: p.teamFixed });
     }
     this.reset();
     for (const kp of kept) {
       const np = this.joinPlayer(kp.pid, kp.team, kp.name);
+      if (kp.teamFixed) np.teamFixed = true;
       if (np && kp.tier && TIER_REWARDS[kp.tier]) {
         np.tier = kp.tier;
         this._issueProblem(np, kp.tier);
@@ -520,11 +521,33 @@ export class Game {
       this._issueProblem(p, 'easy');
     } else {
       p.connected = true;
-      p.team = cleanTeam;
+      // After a shuffle the page may still ask for the team the student first picked
+      if (!p.teamFixed) p.team = cleanTeam;
       p.name = cleanName;
       if (!p.problem) this._issueProblem(p, p.tier);
     }
     return p;
+  }
+
+  /** Single-class lobby: deal everyone into two random teams whose sizes differ by one at most. */
+  shuffleTeams() {
+    if (this.cfg.mode !== 'intra' || this.status !== 'lobby') return false;
+    const shuffled = (list) => {
+      for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(this.rng() * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
+      }
+      return list;
+    };
+    // Students who dropped out are dealt last, so the ones on screen are always split evenly.
+    const all = [...this.players.values()];
+    const order = [...shuffled(all.filter((p) => p.connected)), ...shuffled(all.filter((p) => !p.connected))];
+    const first = this.rng() < 0.5 ? 0 : 1;
+    order.forEach((p, i) => {
+      p.team = (i + first) % 2 === 0 ? 'A' : 'B';
+      p.teamFixed = true;
+    });
+    return true;
   }
 
   leavePlayer(pid) {

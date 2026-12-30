@@ -834,6 +834,8 @@ export class MatchRoom {
           this._sendAllPlayerStates();
           this._sendTeacherReport();
         }
+      } else if (msg.type === 'shuffle_teams') {
+        this.game.shuffleTeams(); // webSocketMessage pushes the new teams to everyone
       } else if (msg.type === 'kick' && typeof msg.pid === 'string') {
         const target = this.game.players.get(msg.pid);
         if (target && (this.game.cfg.mode === 'intra' || target.team === info.team)) {

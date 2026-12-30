@@ -866,6 +866,21 @@ html, body {
   align-items: center;
 }
 
+.lobby-roster-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lobby-shuffle-btn {
+  padding: 7px 14px;
+  font-size: 13.5px;
+}
+.lobby-shuffle-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .lobby-count-badge {
   font-family: var(--font-num);
   font-size: 13px;
