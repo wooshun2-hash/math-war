@@ -1,6 +1,7 @@
-// Korean Elementary Math Curriculum Problem Bank (Grades 3~6, Semesters 1~2, 37 Units x 6 Templates = 222 Generators)
+// Korean Elementary Math Curriculum Problem Bank (Grades 3~6, Semesters 1~2, 37 Units x 15 Templates = 555 Generators)
 // Supports unit-level filtering, textbook vertical fraction markup ([[n/d]], [[w;n/d]]), and mixed-number input.
 import { UNIT_GENS_EXTRA } from './problems_extra.js';
+import { UNIT_GENS_MORE, josa } from './problems_more.js';
 import {
   CURRICULUM_EN,
   MATH_TOPICS_EN,
@@ -313,7 +314,7 @@ const UNIT_GENS = {
       const b = randInt(4, 9, rng);
       const q = randInt(14, 36, rng);
       const r = randInt(1, b - 1, rng);
-      return { text: `어떤 수를 ${b}로 나누었더니 몫이 ${q}, 나머지가 ${r}이었습니다. 어떤 수는?`, answer: b * q + r, answerType: 'number', hint: '나누는 수 × 몫 + 나머지' };
+      return { text: `어떤 수를 ${b}${josa(b, '으로')} 나누었더니 몫이 ${q}, 나머지가 ${r}이었습니다. 어떤 수는?`, answer: b * q + r, answerType: 'number', hint: '나누는 수 × 몫 + 나머지' };
     },
   },
   g3s2_u3: {
@@ -343,13 +344,13 @@ const UNIT_GENS = {
       const n = randInt(2, d - 1, rng);
       const unit = randInt(2, 6, rng);
       const total = d * unit;
-      return { text: `구슬 ${total}개의 ${F(n, d)}은 몇 개인가요?`, answer: n * unit, answerType: 'number', hint: '전체 ÷ 분모 × 분자' };
+      return { text: `구슬 ${total}개의 ${F(n, d)}${josa(n, '은는')} 몇 개인가요?`, answer: n * unit, answerType: 'number', hint: '전체 ÷ 분모 × 분자' };
     },
     hard(rng) {
       const d = pick([3, 4, 5, 6, 7, 8], rng);
       const w = randInt(2, 5, rng);
       const n = randInt(1, d - 1, rng);
-      return { text: `대분수 ${MF(w, n, d)}을 가분수로 고쳤을 때, 분자는 얼마인가요?`, answer: w * d + n, answerType: 'number', hint: '자연수 × 분모 + 분자' };
+      return { text: `대분수 ${MF(w, n, d)}${josa(n, '을를')} 가분수로 고쳤을 때, 분자는 얼마인가요?`, answer: w * d + n, answerType: 'number', hint: '자연수 × 분모 + 분자' };
     },
   },
   g3s2_u5: {
@@ -561,13 +562,13 @@ const UNIT_GENS = {
       if (rng() < 0.5) {
         const g = pick([4, 5, 6, 7, 8, 9, 10, 12, 14, 15], rng);
         const [m1, m2] = pick(COPRIME_PAIRS, rng);
-        return { text: `${g * m1}과 ${g * m2}의 최대공약수는?`, answer: g, answerType: 'number', hint: '5-1 최대공약수' };
+        return { text: `${g * m1}${josa(g * m1, '과와')} ${g * m2}의 최대공약수는?`, answer: g, answerType: 'number', hint: '5-1 최대공약수' };
       }
       const g = pick([3, 4, 5, 6, 7, 8], rng);
       const [m1, m2] = pick([[2, 3], [2, 5], [3, 4], [3, 5]], rng);
       const a = g * m1;
       const b = g * m2;
-      return { text: `${a}과 ${b}의 최소공배수는?`, answer: lcm(a, b), answerType: 'number', hint: '5-1 최소공배수' };
+      return { text: `${a}${josa(a, '과와')} ${b}의 최소공배수는?`, answer: lcm(a, b), answerType: 'number', hint: '5-1 최소공배수' };
     },
     hard(rng) {
       if (rng() < 0.5) {
@@ -668,18 +669,18 @@ const UNIT_GENS = {
     easy(rng) {
       const n = randInt(112, 889, rng);
       const ans = Math.floor(n / 10) * 10;
-      return { text: `${n}을 버림하여 십의 자리까지 나타내면?`, answer: ans, answerType: 'number', hint: '5-2 버림' };
+      return { text: `${n}${josa(n, '을를')} 버림하여 십의 자리까지 나타내면?`, answer: ans, answerType: 'number', hint: '5-2 버림' };
     },
     mid(rng) {
       const base = randInt(11, 88, rng) * 10;
       const ones = randInt(1, 9, rng);
       const n = base + ones;
-      return { text: `${n}을 올림하여 십의 자리까지 나타내면?`, answer: base + 10, answerType: 'number', hint: '5-2 올림' };
+      return { text: `${n}${josa(n, '을를')} 올림하여 십의 자리까지 나타내면?`, answer: base + 10, answerType: 'number', hint: '5-2 올림' };
     },
     hard(rng) {
       const n = randInt(1215, 8885, rng);
       const ans = Math.round(n / 100) * 100;
-      return { text: `${n}을 반올림하여 백의 자리까지 나타내면?`, answer: ans, answerType: 'number', hint: '5-2 반올림' };
+      return { text: `${n}${josa(n, '을를')} 반올림하여 백의 자리까지 나타내면?`, answer: ans, answerType: 'number', hint: '5-2 반올림' };
     },
   },
   g5s2_u2: {
@@ -779,7 +780,7 @@ const UNIT_GENS = {
       const names = { 3: '삼', 4: '사', 5: '오', 6: '육', 7: '칠', 8: '팔' };
       const isVert = rng() < 0.5;
       return {
-        text: `${names[n]}각기둥의 ${isVert ? '꼭짓점' : '모서리'}은 모두 몇 개인가요?`,
+        text: `${names[n]}각기둥의 ${isVert ? '꼭짓점은' : '모서리는'} 모두 몇 개인가요?`,
         answer: isVert ? n * 2 : n * 3,
         answerType: 'number',
         hint: '6-1 각기둥의 구성 요소',
@@ -790,8 +791,8 @@ const UNIT_GENS = {
       const names = { 3: '삼', 4: '사', 5: '오', 6: '육', 7: '칠', 8: '팔' };
       const ask = pick(['vertices', 'edges', 'faces'], rng);
       const ans = ask === 'edges' ? n * 2 : n + 1;
-      const ko = ask === 'vertices' ? '꼭짓점' : ask === 'edges' ? '모서리' : '면';
-      return { text: `${names[n]}각뿔의 ${ko}은 모두 몇 개인가요?`, answer: ans, answerType: 'number', hint: '6-1 각뿔의 구성 요소' };
+      const ko = ask === 'vertices' ? '꼭짓점은' : ask === 'edges' ? '모서리는' : '면은';
+      return { text: `${names[n]}각뿔의 ${ko} 모두 몇 개인가요?`, answer: ans, answerType: 'number', hint: '6-1 각뿔의 구성 요소' };
     },
   },
   g6s1_u3: {
@@ -896,7 +897,7 @@ const UNIT_GENS = {
       const total = (a + b) * unit;
       const askFirst = rng() < 0.5;
       return {
-        text: `민수와 서연이가 구슬 ${total}개를 ${a} : ${b}로 비례배분할 때, ${askFirst ? '민수' : '서연이'}가 받는 구슬은 몇 개인가요?`,
+        text: `민수와 서연이가 구슬 ${total}개를 ${a} : ${b}${josa(b, '으로')} 비례배분할 때, ${askFirst ? '민수' : '서연이'}가 받는 구슬은 몇 개인가요?`,
         answer: (askFirst ? a : b) * unit,
         answerType: 'number',
         hint: '6-2 비례배분',
@@ -939,21 +940,16 @@ const UNIT_GENS = {
   },
 };
 
-// Build tier pools from UNIT_GENS + UNIT_GENS_EXTRA (2 distinct templates per unit per tier = 222 total)
-export const POOLS = {
-  easy: ALL_TOPIC_IDS.flatMap((id) => [
-    { id: `e_${id}_1`, topic: id, gen: UNIT_GENS[id].easy },
-    ...(UNIT_GENS_EXTRA[id]?.easy ? [{ id: `e_${id}_2`, topic: id, gen: UNIT_GENS_EXTRA[id].easy }] : []),
-  ]),
-  mid: ALL_TOPIC_IDS.flatMap((id) => [
-    { id: `m_${id}_1`, topic: id, gen: UNIT_GENS[id].mid },
-    ...(UNIT_GENS_EXTRA[id]?.mid ? [{ id: `m_${id}_2`, topic: id, gen: UNIT_GENS_EXTRA[id].mid }] : []),
-  ]),
-  hard: ALL_TOPIC_IDS.flatMap((id) => [
-    { id: `h_${id}_1`, topic: id, gen: UNIT_GENS[id].hard },
-    ...(UNIT_GENS_EXTRA[id]?.hard ? [{ id: `h_${id}_2`, topic: id, gen: UNIT_GENS_EXTRA[id].hard }] : []),
-  ]),
-};
+// Build tier pools: 5 distinct templates per unit per tier (37 units x 3 tiers x 5 = 555 total)
+const tierPool = (tier) =>
+  ALL_TOPIC_IDS.flatMap((id) =>
+    [UNIT_GENS[id][tier], UNIT_GENS_EXTRA[id][tier], ...UNIT_GENS_MORE[id][tier]].map((gen, i) => ({
+      id: `${tier[0]}_${id}_${i + 1}`,
+      topic: id,
+      gen,
+    }))
+  );
+export const POOLS = { easy: tierPool('easy'), mid: tierPool('mid'), hard: tierPool('hard') };
 
 export function normalizeTopics(topics, lang = 'ko') {
   const isEn = lang === 'en';

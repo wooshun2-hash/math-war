@@ -1,5 +1,6 @@
 // Second set of parametric problem generators (37 units x 3 tiers = 111 additional templates)
-// Combined with shared/problems.js -> 222 distinct Korean elementary math problem types.
+// Combined with problems.js and problems_more.js -> 555 Korean elementary math problem types.
+import { josa } from './problems_more.js';
 
 function randInt(min, max, rng = Math.random) {
   return Math.floor(rng() * (max - min + 1)) + min;
@@ -125,7 +126,7 @@ export const UNIT_GENS_EXTRA = {
     easy(rng) {
       const d = pick([4, 5, 6, 8, 9], rng);
       const n = randInt(2, d - 1, rng);
-      return { text: `${F(n, d)}은 ${F(1, d)}이 몇 개인 수인가요?`, answer: n, answerType: 'number', hint: '3-1 분자와 단위분수의 개수' };
+      return { text: `${F(n, d)}${josa(n, '은는')} ${F(1, d)}이 몇 개인 수인가요?`, answer: n, answerType: 'number', hint: '3-1 분자와 단위분수의 개수' };
     },
     mid(rng) {
       const a = randInt(1, 7, rng);
@@ -201,14 +202,14 @@ export const UNIT_GENS_EXTRA = {
       const w = randInt(1, 4, rng);
       const n = randInt(1, d - 1, rng);
       const imp = w * d + n;
-      return { text: `가분수 ${F(imp, d)}을 대분수로 고쳤을 때, 자연수 부분은 얼마인가요?`, answer: w, answerType: 'number', hint: '분자 ÷ 분모의 몫' };
+      return { text: `가분수 ${F(imp, d)}${josa(imp, '을를')} 대분수로 고쳤을 때, 자연수 부분은 얼마인가요?`, answer: w, answerType: 'number', hint: '분자 ÷ 분모의 몫' };
     },
     hard(rng) {
       const d = pick([4, 5, 6, 8], rng);
       const used = randInt(1, d - 2, rng);
       const unit = randInt(3, 7, rng);
       const total = d * unit;
-      return { text: `리본 ${total}cm 중 ${F(used, d)}을 사용했습니다. 남은 리본은 몇 cm인가요?`, answer: (d - used) * unit, answerType: 'number', hint: '남은 분수만큼 구하기' };
+      return { text: `리본 ${total}cm 중 ${F(used, d)}${josa(used, '을를')} 사용했습니다. 남은 리본은 몇 cm인가요?`, answer: (d - used) * unit, answerType: 'number', hint: '남은 분수만큼 구하기' };
     },
   },
   g3s2_u5: {
@@ -395,14 +396,14 @@ export const UNIT_GENS_EXTRA = {
     easy(rng) {
       const g = pick([3, 4, 5, 6, 7, 8, 9, 10], rng);
       const [m1, m2] = pick(COPRIME_PAIRS.slice(0, 6), rng);
-      return { text: `${g * m1}과 ${g * m2}의 최대공약수는?`, answer: g, answerType: 'number', hint: '5-1 최대공약수' };
+      return { text: `${g * m1}${josa(g * m1, '과와')} ${g * m2}의 최대공약수는?`, answer: g, answerType: 'number', hint: '5-1 최대공약수' };
     },
     mid(rng) {
       const g = pick([6, 8, 10, 12, 15, 16, 18, 20, 24], rng);
       const [m1, m2] = pick([[2, 3], [3, 4], [2, 5], [3, 5]], rng);
       let cnt = 0;
       for (let i = 1; i <= g; i++) if (g % i === 0) cnt++;
-      return { text: `${g * m1}과 ${g * m2}의 공약수는 모두 몇 개인가요?`, answer: cnt, answerType: 'number', hint: '공약수 개수 = 최대공약수의 약수 개수' };
+      return { text: `${g * m1}${josa(g * m1, '과와')} ${g * m2}의 공약수는 모두 몇 개인가요?`, answer: cnt, answerType: 'number', hint: '공약수 개수 = 최대공약수의 약수 개수' };
     },
     hard(rng) {
       const g = pick([2, 3, 4, 5], rng);
@@ -490,12 +491,12 @@ export const UNIT_GENS_EXTRA = {
     easy(rng) {
       const n = randInt(121, 889, rng);
       const ans = Math.round(n / 10) * 10;
-      return { text: `${n}을 반올림하여 십의 자리까지 나타내면?`, answer: ans, answerType: 'number', hint: '5-2 반올림' };
+      return { text: `${n}${josa(n, '을를')} 반올림하여 십의 자리까지 나타내면?`, answer: ans, answerType: 'number', hint: '5-2 반올림' };
     },
     mid(rng) {
       const base = randInt(12, 85, rng) * 100;
       const rem = randInt(11, 95, rng);
-      return { text: `${base + rem}을 버림하여 백의 자리까지 나타내면?`, answer: base, answerType: 'number', hint: '5-2 백의 자리까지 버림' };
+      return { text: `${base + rem}${josa(base + rem, '을를')} 버림하여 백의 자리까지 나타내면?`, answer: base, answerType: 'number', hint: '5-2 백의 자리까지 버림' };
     },
     hard(rng) {
       const base = randInt(11, 75, rng) * 100;
@@ -710,7 +711,7 @@ export const UNIT_GENS_EXTRA = {
       const [a, b] = pick([[2, 3], [3, 5], [3, 4], [4, 5], [2, 5]], rng);
       const unit = randInt(5, 14, rng);
       const total = (a + b) * unit;
-      return { text: `끈 ${total}cm를 ${a} : ${b}로 나누어 가질 때, 더 긴 끈의 길이는 몇 cm인가요?`, answer: Math.max(a, b) * unit, answerType: 'number', hint: '6-2 비례배분' };
+      return { text: `끈 ${total}cm를 ${a} : ${b}${josa(b, '으로')} 나누어 가질 때, 더 긴 끈의 길이는 몇 cm인가요?`, answer: Math.max(a, b) * unit, answerType: 'number', hint: '6-2 비례배분' };
     },
     hard(rng) {
       const [a, b] = pick([[2, 3], [3, 4], [2, 5], [3, 5]], rng);

@@ -62,6 +62,9 @@ npm run test:sim
 # 2. 실력 비율(1.0 : 0.7~1.0) × 6개 시드 밸런스 스윕
 npm run test:sweep
 
+# 2-0. 한국어 문제 템플릿 검사 (템플릿마다 1,500문제를 만들어 답과 조사를 확인)
+npm run test:problems
+
 # 2-1. 반별 랭킹 점수 계산
 npm run test:ranking
 
@@ -113,7 +116,9 @@ node test/bots.js <6자리_방코드> 16
 math-war/
 ├── shared/               # 서버·클라이언트 공용 순수 JS 모듈
 │   ├── map.js            # 3레인 Catmull-Rom 스플라인, 강, 거점 좌표, 지형 높이
-│   ├── problems.js       # 초6 수학 36개 템플릿 (하/중/상 각 12개) + 분수/소수 파서
+│   ├── problems.js       # 초3~6 수학 문제 템플릿 555개 (37단원 × 하/중/상 5개씩) + 분수/소수 파서
+│   ├── problems_extra.js # 위 템플릿 중 단원·난이도마다 두 번째 것
+│   ├── problems_more.js  # 위 템플릿 중 단원·난이도마다 세 번째~다섯 번째 것
 │   └── game.js           # 권위 시뮬레이션 Game 클래스
 ├── worker/
 │   └── index.js          # Cloudflare Worker REST API + SQLite Durable Object (MatchRoom)
