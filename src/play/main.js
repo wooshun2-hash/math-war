@@ -766,7 +766,10 @@ function renderPlayerState() {
       updateAnsBox();
     }
     document.getElementById('prob-hint').textContent = prob.hint || L('초등 수학', 'Elementary Math');
-    document.getElementById('prob-text').innerHTML = renderMathHtml(prob.text);
+    const probTextEl = document.getElementById('prob-text');
+    probTextEl.innerHTML = renderMathHtml(prob.text);
+    // Long word problems use smaller type, so the keypad stays on screen
+    probTextEl.classList.toggle('is-long', probTextEl.textContent.length > L(45, 80));
     const pct = Math.max(0, Math.min(100, (playerState.problemRemaining / playerState.problemTimeout) * 100));
     document.getElementById('prob-time-fill').style.width = `${pct}%`;
   }

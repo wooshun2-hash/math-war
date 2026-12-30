@@ -116,7 +116,7 @@ node test/bots.js <6자리_방코드> 16
 math-war/
 ├── shared/               # 서버·클라이언트 공용 순수 JS 모듈
 │   ├── map.js            # 3레인 Catmull-Rom 스플라인, 강, 거점 좌표, 지형 높이
-│   ├── problems.js       # 초3~6 수학 문제 템플릿 555개 (37단원 × 하/중/상 5개씩) + 분수/소수 파서
+│   ├── problems.js       # 초3~6 수학 문제 템플릿 600개 (40단원 × 하/중/상 5개씩) + 분수/소수 파서
 │   ├── problems_extra.js # 위 템플릿 중 단원·난이도마다 두 번째 것
 │   ├── problems_more.js  # 위 템플릿 중 단원·난이도마다 세 번째~다섯 번째 것
 │   └── game.js           # 권위 시뮬레이션 Game 클래스

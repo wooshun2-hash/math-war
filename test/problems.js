@@ -1,6 +1,7 @@
 // 한국어 문제 템플릿 검사: 단원·난이도마다 5개인지, 답을 학생 화면에서 입력할 수 있는지, 식과 조사가 맞는지
 import assert from 'node:assert/strict';
 import { POOLS, ALL_TOPIC_IDS, checkAnswer, generateProblem } from '../shared/problems.js';
+import { SOLVERS, numbersIn } from './problem_solvers.js';
 
 const RUNS = 1500;
 const BATCHIM = new Set('013678');
@@ -39,7 +40,11 @@ function badJosa(text) {
   return null;
 }
 
+// 처음 두 개(problems.js, problems_extra.js)가 아니라 problems_more.js에 있는 템플릿인지
+const added = (id) => Number(id.split('_').pop()) > 2 || /g4s2_u6|g5s1_u4|g5s2_u5/.test(id);
+
 let evaluated = 0;
+let solved = 0;
 const forms = new Map();
 for (const [tier, pool] of Object.entries(POOLS)) {
   assert.equal(new Set(pool.map((t) => t.id)).size, pool.length, `${tier}: 템플릿 ID가 겹침`);
@@ -63,6 +68,11 @@ for (const [tier, pool] of Object.entries(POOLS)) {
       if (value !== null) {
         evaluated++;
         assert(Math.abs(value - p.answer) < 1e-6, `식의 값 ${value} ≠ ${where}`);
+      } else if (added(id)) {
+        assert(SOLVERS[id], `${id}: test/problem_solvers.js에 풀이가 없음`);
+        const again = SOLVERS[id](numbersIn(p.text), p.text);
+        solved++;
+        assert(Math.abs(again - p.answer) < 1e-6, `다시 푼 답 ${again} ≠ ${where}`);
       }
       const form = `${topic} ${p.text.replace(/\[\[.*?\]\]/g, 'F').replace(/\d[\d,.]*/g, 'N')}`;
       if (/[가-힣]/.test(p.text) && !p.text.startsWith('규칙:')) forms.set(form, (forms.get(form) ?? new Set()).add(id));
@@ -70,8 +80,7 @@ for (const [tier, pool] of Object.entries(POOLS)) {
     assert(texts.size >= 4, `${id}: 나올 수 있는 문제가 ${texts.size}개뿐`);
   }
 }
-// 처음 두 개(problems.js, problems_extra.js)끼리 겹치는 것은 예전부터 있던 것이라 두고, 나중에 더한 템플릿만 본다.
-const added = (id) => Number(id.split('_').pop()) > 2;
+// 처음 두 개끼리 겹치는 것은 예전부터 있던 것이라 두고, 나중에 더한 템플릿만 본다.
 const repeated = [...forms].filter(([, ids]) => ids.size > 1 && [...ids].some(added)).map(([form, ids]) => `${form} (${[...ids].join(', ')})`);
 assert.deepEqual(repeated, [], '같은 단원에 숫자만 다른 문장제가 있음');
 
@@ -79,4 +88,4 @@ const one = generateProblem('hard', null, Math.random, ['g6s2_u6']);
 assert.equal(one.topic, 'g6s2_u6');
 const total = Object.values(POOLS).flat().length;
 assert.equal(total, ALL_TOPIC_IDS.length * 15);
-console.log(`문제 템플릿 ${total}개 × ${RUNS}번 확인 (식 ${evaluated.toLocaleString()}개는 따로 계산해 맞춰 봄)`);
+console.log(`문제 템플릿 ${total}개 × ${RUNS}번 확인 (식 ${evaluated.toLocaleString()}개와 문장제 ${solved.toLocaleString()}개는 따로 풀어 맞춰 봄)`);

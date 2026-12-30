@@ -1,5 +1,5 @@
 // Second set of parametric problem generators (37 units x 3 tiers = 111 additional templates)
-// Combined with problems.js and problems_more.js -> 555 Korean elementary math problem types.
+// Combined with problems.js and problems_more.js -> 600 Korean elementary math problem types.
 import { josa } from './problems_more.js';
 
 function randInt(min, max, rng = Math.random) {
