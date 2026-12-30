@@ -128,9 +128,11 @@ function escapeHtml(str) {
 }
 
 // Convert [[w;n/d]] and [[n/d]] markup to textbook vertical fraction HTML
+// One wrapping span keeps the sentence flowing (.prob-text is a flex box), and .mw-keep
+// holds a unit or particle on the same line as the fraction before it.
 function renderMathHtml(text) {
-  const escaped = escapeHtml(text || '');
-  return escaped
+  const html = escapeHtml(text || '')
+    .replace(/\[\[[^\]]+\]\][^\s[]+/g, '<span class="mw-keep">$&</span>')
     .replace(
       /\[\[(\d+);(\d+)\/(\d+)\]\]/g,
       '<span class="mw-mixed"><span class="mw-mixed-whole">$1</span><span class="mw-frac"><span class="mw-frac-num">$2</span><span class="mw-frac-den">$3</span></span></span>'
@@ -139,6 +141,7 @@ function renderMathHtml(text) {
       /\[\[(\d+)\/(\d+)\]\]/g,
       '<span class="mw-frac"><span class="mw-frac-num">$1</span><span class="mw-frac-den">$2</span></span>'
     );
+  return `<span>${html}</span>`;
 }
 
 function setActiveFracSlot(slot) {
