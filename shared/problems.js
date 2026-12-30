@@ -1,4 +1,4 @@
-// Korean Elementary Math Curriculum Problem Bank (Grades 3~6, Semesters 1~2, 37 Units x 15 Templates = 555 Generators)
+// Korean Elementary Math Curriculum Problem Bank (Grades 3~6, Semesters 1~2, 40 Units x 15 Templates = 600 Generators)
 // Supports unit-level filtering, textbook vertical fraction markup ([[n/d]], [[w;n/d]]), and mixed-number input.
 import { UNIT_GENS_EXTRA } from './problems_extra.js';
 import { UNIT_GENS_MORE, josa } from './problems_more.js';
@@ -63,6 +63,7 @@ export const CURRICULUM = [
           { id: 'g4s2_u2', label: '2. 삼각형' },
           { id: 'g4s2_u3', label: '3. 소수의 덧셈과 뺄셈' },
           { id: 'g4s2_u4', label: '4. 사각형' },
+          { id: 'g4s2_u6', label: '6. 다각형' },
         ],
       },
     ],
@@ -78,6 +79,7 @@ export const CURRICULUM = [
           { id: 'g5s1_u1', label: '1. 자연수의 혼합 계산' },
           { id: 'g5s1_u2', label: '2. 약수와 배수' },
           { id: 'g5s1_u3', label: '3. 규칙과 대응' },
+          { id: 'g5s1_u4', label: '4. 약분과 통분' },
           { id: 'g5s1_u5', label: '5. 분수의 덧셈과 뺄셈' },
           { id: 'g5s1_u6', label: '6. 다각형의 둘레와 넓이' },
         ],
@@ -89,6 +91,7 @@ export const CURRICULUM = [
           { id: 'g5s2_u1', label: '1. 수의 범위와 어림하기' },
           { id: 'g5s2_u2', label: '2. 분수의 곱셈' },
           { id: 'g5s2_u4', label: '4. 소수의 곱셈' },
+          { id: 'g5s2_u5', label: '5. 직육면체' },
           { id: 'g5s2_u6', label: '6. 평균과 가능성' },
         ],
       },
@@ -940,10 +943,10 @@ const UNIT_GENS = {
   },
 };
 
-// Build tier pools: 5 distinct templates per unit per tier (37 units x 3 tiers x 5 = 555 total)
+// Build tier pools: 5 distinct templates per unit per tier (40 units x 3 tiers x 5 = 600 total)
 const tierPool = (tier) =>
   ALL_TOPIC_IDS.flatMap((id) =>
-    [UNIT_GENS[id][tier], UNIT_GENS_EXTRA[id][tier], ...UNIT_GENS_MORE[id][tier]].map((gen, i) => ({
+    [UNIT_GENS[id]?.[tier], UNIT_GENS_EXTRA[id]?.[tier], ...UNIT_GENS_MORE[id][tier]].filter(Boolean).map((gen, i) => ({
       id: `${tier[0]}_${id}_${i + 1}`,
       topic: id,
       gen,
