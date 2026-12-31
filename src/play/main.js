@@ -130,9 +130,36 @@ function escapeHtml(str) {
 // Convert [[w;n/d]] and [[n/d]] markup to textbook vertical fraction HTML
 // One wrapping span keeps the sentence flowing (.prob-text is a flex box), and .mw-keep
 // holds a unit or particle on the same line as the fraction before it.
+// Which words must stay on one line: "3.2 × 24는", "2 : 3으로", "(원주율 3)", "몇 개인가요?", "8 cm"
+function staysTogether(a, b, group) {
+  const isSign = (w) => /^([-+×÷=:]|\.\.\.)$/.test(w);
+  const open = (group.match(/[(「]/g) || []).length > (group.match(/[)」]/g) || []).length;
+  if (open || isSign(a) || isSign(b)) return true;
+  if (/\d$/.test(a) && /^(cm|mm|km|m|kg|g|L|mL)(?![a-z])/.test(b)) return true;
+  if (/^때[,는]?$/.test(b)) return true;
+  if (/^(가로|세로|높이|밑변|윗변|아랫변)$/.test(a) && /^\d/.test(b)) return true;
+  if (group.length > 12 || /[.,?]$/.test(a)) return false;
+  return /^(몇|한|두|세|네)$/.test(a) || /^(수|데|중)(?:[은는이가를와에의도]|마다)?[,?]?$/.test(b);
+}
+
 function renderMathHtml(text) {
-  const html = escapeHtml(text || '')
-    .replace(/\[\[[^\]]+\]\][^\s[]+/g, '<span class="mw-keep">$&</span>')
+  const groups = [];
+  let last = '.';
+  for (const word of escapeHtml(text || '').split(' ')) {
+    if (word === '—') {
+      // "규칙: 2, 4, 6, □ — □는?": on one line the dash reads as a minus sign
+      groups.push('<br>');
+      last = '.';
+      continue;
+    }
+    const sign = word === '-' ? '−' : word; // a real minus sign, wider than a hyphen
+    if (staysTogether(last, word, groups[groups.length - 1] || '')) groups[groups.length - 1] += ` ${sign}`;
+    else groups.push(sign);
+    last = word;
+  }
+  const html = groups
+    .map((g) => (g !== '<br>' && /[ □△○(]|\[\[/.test(g) ? `<span class="mw-keep">${g}</span>` : g))
+    .join(' ')
     .replace(
       /\[\[(\d+);(\d+)\/(\d+)\]\]/g,
       '<span class="mw-mixed"><span class="mw-mixed-whole">$1</span><span class="mw-frac"><span class="mw-frac-num">$2</span><span class="mw-frac-den">$3</span></span></span>'
@@ -777,7 +804,7 @@ function renderPlayerState() {
     } else {
       updateAnsBox();
     }
-    document.getElementById('prob-hint').textContent = prob.hint || L('초등 수학', 'Elementary Math');
+    document.getElementById('prob-hint').innerHTML = renderMathHtml(prob.hint || L('초등 수학', 'Elementary Math'));
     const probTextEl = document.getElementById('prob-text');
     probTextEl.innerHTML = renderMathHtml(prob.text);
     // Long word problems use smaller type, so the keypad stays on screen
