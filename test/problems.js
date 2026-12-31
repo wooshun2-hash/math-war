@@ -57,6 +57,10 @@ for (const [tier, pool] of Object.entries(POOLS)) {
       texts.add(p.text);
       assert(!/undefined|NaN|null|Infinity|\d\.\d{4,}/.test(p.text + p.hint), where);
       assert(Number.isFinite(p.answer) && p.answer >= 0, where);
+      assert(!/(^|[^\d\w)\]□ ] ?|= |가 )-\d/.test(p.text), `음수가 나옴 ${where}`);
+      const scores = [...p.text.matchAll(/(\d+)점/g)].map((m) => Number(m[1]));
+      if (/점수는|몇 점/.test(p.text) && !p.text.includes('합계')) scores.push(p.answer);
+      assert(scores.every((s) => s <= 100), `100점을 넘는 점수 ${where}`);
       assert(p.answerType === 'number' || p.answerType === 'fraction', where);
       if (p.answerType === 'number') assert(/^\d+(\.\d{1,4})?$/.test(String(p.answer)), `입력하기 어려운 답 ${where}`);
       const input = typed(p.answer, p.answerType);
@@ -68,7 +72,7 @@ for (const [tier, pool] of Object.entries(POOLS)) {
       if (value !== null) {
         evaluated++;
         assert(Math.abs(value - p.answer) < 1e-6, `식의 값 ${value} ≠ ${where}`);
-      } else if (added(id)) {
+      } else {
         assert(SOLVERS[id], `${id}: test/problem_solvers.js에 풀이가 없음`);
         const again = SOLVERS[id](numbersIn(p.text), p.text);
         solved++;

@@ -618,18 +618,18 @@ function submitCurrent() {
     else if (n && d) payloadStr = `${n}/${d}`;
     else payloadStr = w;
 
-    ws.send(JSON.stringify({ type: 'answer', answer: payloadStr, lane: selectedLane }));
+    ws.send(JSON.stringify({ type: 'answer', answer: payloadStr, lane: selectedLane, problemId: currentProblemId }));
     return;
   }
 
   if (!inputStr.trim()) return;
-  ws.send(JSON.stringify({ type: 'answer', answer: inputStr.trim(), lane: selectedLane }));
+  ws.send(JSON.stringify({ type: 'answer', answer: inputStr.trim(), lane: selectedLane, problemId: currentProblemId }));
 }
 
 // Give up & Gold Shop buttons
 document.getElementById('btn-giveup')?.addEventListener('click', () => {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
-  ws.send(JSON.stringify({ type: 'giveup' }));
+  ws.send(JSON.stringify({ type: 'giveup', problemId: currentProblemId }));
 });
 
 document.getElementById('btn-potion')?.addEventListener('click', () => {
@@ -647,6 +647,7 @@ for (const btn of document.querySelectorAll('.shop-btn[data-stat]')) {
 function handleGiveUpResult(res) {
   const fb = document.getElementById('feedback');
   if (!res.ok) {
+    if (showStaleProblem(res)) return;
     fb.style.color = '#8a6d1b';
     fb.textContent = L('전투 진행 중에만 문제를 넘길 수 있습니다.', 'You can only skip during battle.');
     return;
@@ -678,9 +679,20 @@ function handleShopResult(action, res) {
   }
 }
 
+// The answer or skip was for a problem that is already gone. A double tap ('stale') keeps the first result on screen.
+function showStaleProblem(res) {
+  if (res.reason === 'timeout') {
+    const fb = document.getElementById('feedback');
+    fb.style.color = '#8a6d1b';
+    fb.textContent = L('⏰ 시간이 지나 새 문제로 바뀌었어요. 오답은 아니에요!', '⏰ Time ran out, so here is a new problem. Not counted as wrong!');
+  }
+  return res.reason === 'timeout' || res.reason === 'stale';
+}
+
 function handleAnswerResult(res) {
   const fb = document.getElementById('feedback');
   if (!res.ok) {
+    if (showStaleProblem(res)) return;
     if (res.reason === 'cooldown') {
       fb.style.color = '#c92a2a';
       fb.textContent = L(`⏳ 쿨다운 중... (${res.remaining}초)`, `⏳ Cooldown... (${res.remaining}s)`);
