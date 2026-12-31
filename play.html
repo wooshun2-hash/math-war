@@ -82,6 +82,7 @@
       margin-bottom: 6px; gap: 8px;
     }
     .prob-giveup-btn {
+      flex: none;
       padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
       border: 1px solid #b58d46; background: rgba(124, 86, 24, 0.12); color: #6e4810;
       cursor: pointer;
@@ -89,19 +90,21 @@
     .prob-giveup-btn:hover { background: rgba(185, 28, 28, 0.15); border-color: #b91c1c; color: #991b1b; }
     .time-track { height: 7px; border-radius: 999px; background: rgba(60, 38, 12, 0.22); overflow: hidden; margin-bottom: 8px; }
     .time-fill { height: 100%; background: linear-gradient(90deg, #16a34a, #eab308, #dc2626); transition: width 0.25s linear; }
-    .prob-hint { font-size: 12px; font-weight: 800; color: #7c5618; letter-spacing: 0.01em; }
+    .prob-hint { text-align: left; word-break: keep-all; text-wrap: balance; font-size: 12px; font-weight: 800; color: #7c5618; letter-spacing: 0.01em; }
     .prob-text {
       font-size: 22px; font-weight: 900; line-height: 1.55; color: var(--text-ink);
       min-height: 68px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
-      text-align: center; word-break: keep-all;
+      text-align: center; word-break: keep-all; text-wrap: balance;
     }
     .prob-text.is-long { font-size: 18px; line-height: 1.45; }
     /* Stacked vertical fractions in problem text */
-    .mw-keep { white-space: nowrap; }
+    /* Words that stay together. As an inline block it moves to the next line whole, and still wraps if it is wider than the screen. */
+    .mw-keep { display: inline-block; }
     .mw-mixed {
-      display: inline-flex; align-items: center; gap: 3px;
-      vertical-align: middle; margin: 0 2px;
+      display: inline-flex; align-items: center; gap: 4px;
+      vertical-align: middle; margin: 0 4px;
     }
+    .mw-mixed .mw-frac { margin: 0; }
     .mw-mixed-whole {
       font-size: 1.08em; font-weight: 900; line-height: 1;
     }
