@@ -388,7 +388,7 @@ export const UNIT_GENS_EXTRA = {
       const x = randInt(4, 18, rng);
       const a = randInt(3, 8, rng);
       const b = randInt(2, 7, rng);
-      const c = randInt(5, 24, rng);
+      const c = randInt(5, Math.min(24, a * (x + b) - 1), rng); // 음수가 나오지 않게
       return { text: `${a} × (□ + ${b}) - ${c} = ${a * (x + b) - c}일 때, □는?`, answer: x, answerType: 'number', hint: '5-1 혼합계산 역산' };
     },
   },
@@ -431,8 +431,8 @@ export const UNIT_GENS_EXTRA = {
     },
     hard(rng) {
       const a = randInt(2, 6, rng);
-      const b = randInt(4, 15, rng);
       const x = randInt(6, 18, rng);
+      const b = randInt(4, Math.min(15, a * x - 1), rng); // 음수가 나오지 않게
       return { text: `대응 관계가 「△ = ○ × ${a} - ${b}」일 때, △가 ${x * a - b}이면 ○은 얼마인가요?`, answer: x, answerType: 'number', hint: '대응 관계 역산' };
     },
   },
@@ -501,7 +501,7 @@ export const UNIT_GENS_EXTRA = {
     hard(rng) {
       const base = randInt(11, 75, rng) * 100;
       const rem = randInt(1, 99, rng);
-      return { text: `구슬 ${base + rem}개를 100개씩 상자에 모두 담으려면 최소 몇 개 분량(백의 자리 올림)이 필요한가요?`, answer: base + 100, answerType: 'number', hint: '5-2 올림 활용' };
+      return { text: `구슬 ${base + rem}개를 한 상자에 100개까지 담을 수 있습니다. 구슬을 모두 담으려면 상자는 적어도 몇 개 필요한가요?`, answer: base / 100 + 1, answerType: 'number', hint: '5-2 올림 활용' };
     },
   },
   g5s2_u2: {
@@ -557,7 +557,7 @@ export const UNIT_GENS_EXTRA = {
       const n1 = pick([2, 3, 4], rng);
       const n2 = pick([2, 3, 4, 6], rng);
       const overall = randInt(74, 88, rng);
-      const delta = randInt(1, 5, rng);
+      const delta = randInt(1, Math.min(5, Math.floor((100 - overall) / n1)), rng); // 평균이 100점을 넘지 않게
       const a1 = overall - delta * n2;
       const a2 = overall + delta * n1;
       return {

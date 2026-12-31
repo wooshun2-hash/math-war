@@ -12,6 +12,7 @@
     "test:sim": "node test/sim.js",
     "test:sweep": "node test/sweep.js",
     "test:problems": "node test/problems.js",
+    "test:grading": "node test/grading.js",
     "test:ranking": "node test/ranking.js",
     "test:e2e": "node test/e2e.js",
     "bots": "node test/bots.js"

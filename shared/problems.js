@@ -600,7 +600,7 @@ const UNIT_GENS = {
     easy(rng) {
       const k = randInt(3, 9, rng);
       const x = randInt(4, 15, rng);
-      return { text: `삼각형이 ${x}개일 때, 변이 ${k}배 대응하는 규칙(△ = ○ × ${k})에서 △는 얼마인가요?`, answer: x * k, answerType: 'number', hint: '5-1 곱셈 대응 관계' };
+      return { text: `한 상자에 달걀을 ${k}개씩 담습니다(△ = ○ × ${k}). 상자(○)가 ${x}개이면 달걀(△)은 몇 개인가요?`, answer: x * k, answerType: 'number', hint: '5-1 곱셈 대응 관계' };
     },
     mid(rng) {
       const a = randInt(2, 6, rng);
@@ -729,7 +729,7 @@ const UNIT_GENS = {
       return { text: `세 수 ${avg - d1}, ${avg + d2}, ${avg + d1 - d2}의 평균은?`, answer: avg, answerType: 'number', hint: '5-2 평균 = 합 ÷ 개수' };
     },
     mid(rng) {
-      const target = randInt(78, 92, rng);
+      const target = randInt(78, 88, rng); // 받아야 할 점수가 100점을 넘지 않게
       const a = target - randInt(2, 8, rng);
       const b = target + randInt(1, 6, rng);
       const c = target - randInt(1, 5, rng);
@@ -741,8 +741,9 @@ const UNIT_GENS = {
       };
     },
     hard(rng) {
-      const avgAll = randInt(76, 90, rng);
-      const avgRest = avgAll - randInt(2, 6, rng);
+      const drop = randInt(2, 5, rng);
+      const avgAll = randInt(68, 100 - drop * 4, rng); // 빠진 학생의 점수(avgAll + drop × 4)가 100점을 넘지 않게
+      const avgRest = avgAll - drop;
       return {
         text: `5명의 수학 평균이 ${avgAll}점이었습니다. 1명이 빠지니 나머지 4명의 평균이 ${avgRest}점이 되었다면, 빠진 학생의 점수는?`,
         answer: avgAll * 5 - avgRest * 4,

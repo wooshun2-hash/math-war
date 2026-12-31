@@ -64,6 +64,7 @@ npm run test:sweep
 
 # 2-0. 한국어 문제 템플릿 검사 (템플릿마다 1,500문제를 만들어 답과 조사를 확인)
 npm run test:problems
+npm run test:grading
 
 # 2-1. 반별 랭킹 점수 계산
 npm run test:ranking

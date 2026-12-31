@@ -156,6 +156,13 @@ async function main() {
     assert(students[0].lastAnswerRes && students[0].lastAnswerRes.correct === false, 'Wrong answer should return correct=false');
     console.log('6) Tier switch and wrong-answer cooldown verified.');
 
+    // An answer to a problem that is already gone must not be graded
+    const wrongBefore = students[1].state.wrong;
+    students[1].ws.send(JSON.stringify({ type: 'answer', answer: 'not_a_number_999999', lane: 'mid', problemId: 'gone' }));
+    await sleep(250);
+    assert(students[1].lastAnswerRes?.reason === 'stale' && students[1].state.wrong === wrongBefore, 'Stale answer must not count as wrong');
+    console.log('6b) Answer to an old problem is not graded.');
+
     // Test noise bonus (timeScale=8, so 10 game sec = 1.25 real sec)
     displayAWs.send(JSON.stringify({ type: 'noise', level: 20 }));
     await sleep(1800);
