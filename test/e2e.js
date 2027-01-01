@@ -283,6 +283,76 @@ async function main() {
     assert(!korean, `English room sent Korean text: ${korean?.match(/"[^"]*[가-힣][^"]*"/)?.[0]}`);
     console.log('13) English room sends no Korean text.');
 
+    // Single-class room: the lobby screen shuffles the teams, and a reconnect keeps the new team
+    const intra = await (
+      await fetch(`${BASE}/api/create`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ mode: 'intra' }),
+      })
+    ).json();
+    const intraScreen = await connectWs(`/ws?code=${intra.code}&role=display`);
+    let intraSnap = null;
+    intraScreen.on('message', (raw) => {
+      const m = JSON.parse(raw.toString());
+      if (m.type === 'snapshot') intraSnap = m.data;
+    });
+    const joinIntra = async (i) => {
+      const ws = new WebSocket(`${WS_BASE}/ws?code=${intra.code}&role=player&team=A&name=s${i}&pid=e2e_mix_${i}`);
+      const stu = { ws, team: null };
+      ws.on('message', (raw) => {
+        const m = JSON.parse(raw.toString());
+        if (m.type === 'player_state') stu.team = m.data.team;
+      });
+      await new Promise((resolve, reject) => {
+        ws.once('open', resolve);
+        ws.once('error', reject);
+      });
+      return stu;
+    };
+    const mixed = [];
+    for (let i = 0; i < 7; i++) mixed.push(await joinIntra(i)); // everyone picks team A
+    await sleep(400);
+    assert(intraSnap.teams.A.players === 7, 'Everyone starts on team A');
+    intraScreen.send(JSON.stringify({ type: 'shuffle_teams' }));
+    await sleep(400);
+    const sizes = [intraSnap.teams.A.players, intraSnap.teams.B.players].sort().join();
+    assert(sizes === '3,4', `Shuffle must split 7 students 3:4, got ${sizes}`);
+    for (const t of ['A', 'B']) {
+      for (const { pid } of intraSnap.teams[t].roster) {
+        assert(mixed[Number(pid.split('_')[2])].team === t, 'Each student must be told the new team');
+      }
+    }
+    const moved = mixed.findIndex((s) => s.team === 'B');
+    mixed[moved].ws.close();
+    await sleep(300);
+    mixed[moved] = await joinIntra(moved); // the page still asks for team A
+    await sleep(400);
+    assert(mixed[moved].team === 'B', 'A reconnect must keep the shuffled team');
+    intraScreen.send(JSON.stringify({ type: 'start_intra' }));
+    await sleep(400);
+    const before = mixed.map((s) => s.team).join();
+    intraScreen.send(JSON.stringify({ type: 'shuffle_teams' }));
+    await sleep(1300);
+    assert(intraSnap.status === 'playing' && mixed.map((s) => s.team).join() === before, 'No shuffle once the match is on');
+    intraScreen.send(JSON.stringify({ type: 'restart_match' }));
+    await sleep(400);
+    mixed[moved].ws.close();
+    await sleep(300);
+    mixed[moved] = await joinIntra(moved);
+    await sleep(400);
+    assert(mixed[moved].team === 'B', 'A new match must keep the shuffled team');
+    intraScreen.close();
+    mixed.forEach((s) => s.ws.close());
+
+    // Class vs class rooms never shuffle
+    displayAWs.send(JSON.stringify({ type: 'restart_match' }));
+    await sleep(400);
+    displayAWs.send(JSON.stringify({ type: 'shuffle_teams' }));
+    await sleep(400);
+    assert(students.every((s) => s.state.team === s.team), 'Class vs class teams must not be shuffled');
+    console.log('14) Lobby team shuffle verified.');
+
     // Clean close
     teacherWs.close();
     displayAWs.close();
