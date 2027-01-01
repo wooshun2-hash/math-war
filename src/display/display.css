@@ -1113,6 +1113,7 @@ html, body {
 .teacher-dock.hidden,
 .dock-btn.hidden,
 .lobby-ready-grid.hidden,
+.lobby-shuffle-btn.hidden,
 .sim-dock.hidden { display: none !important; }
 
 /* AI Bot Simulation Control Dock */
