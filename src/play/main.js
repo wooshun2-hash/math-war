@@ -532,6 +532,30 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+// Fullscreen. Older iPads only know the webkit names; iPhones have no fullscreen for pages, so the button stays hidden.
+const btnFs = document.getElementById('btn-stu-fs');
+const fullscreenEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+if (btnFs && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
+  const syncFs = () => {
+    const on = Boolean(fullscreenEl());
+    document.documentElement.classList.toggle('is-fs', on);
+    const label = on ? L('창모드', 'Exit Full') : L('전체화면', 'Fullscreen');
+    btnFs.querySelector('.fs-btn-label').textContent = ` ${label}`;
+    btnFs.setAttribute('aria-label', label);
+  };
+  btnFs.addEventListener('click', () => {
+    const root = document.documentElement;
+    const call = fullscreenEl()
+      ? (document.exitFullscreen || document.webkitExitFullscreen).call(document)
+      : (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+    call?.catch?.(() => {});
+  });
+  document.addEventListener('fullscreenchange', syncFs);
+  document.addEventListener('webkitfullscreenchange', syncFs);
+  syncFs();
+  btnFs.classList.remove('hidden');
+}
+
 // Difficulty tabs
 for (const btn of document.querySelectorAll('.tier-btn')) {
   btn.addEventListener('click', () => {

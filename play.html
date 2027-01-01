@@ -355,6 +355,65 @@
     .report-label { font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
     .report-val { font-family: var(--font-num); font-size: 21px; font-weight: 900; color: #fff8e2; }
     .report-sub { font-size: 11px; color: #b8c5dc; font-weight: 600; }
+
+    /* Fullscreen toggle (html.is-fs is set by src/play/main.js while fullscreen is on) */
+    .top-side { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+    .fs-btn {
+      flex: none; padding: 5px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+      border: 1px solid var(--gold-accent); background: rgba(200, 155, 60, 0.18);
+      color: var(--gold-bright); font-size: 12.5px; font-weight: 800;
+    }
+    @media (max-width: 480px) {
+      .fs-btn-label { display: none; }
+      .top-bar { padding: 10px; gap: 6px; font-size: 13px; }
+      .top-side, .stat-pills { gap: 4px; flex-wrap: nowrap; }
+      .pill { padding: 4px 6px; font-size: 11.5px; white-space: nowrap; }
+      .fs-btn { padding: 4px 8px; }
+    }
+    html.is-fs .app { max-width: 760px; }
+    @media (min-width: 600px) {
+      html.is-fs .prob-text { font-size: 26px; }
+      html.is-fs .prob-text.is-long { font-size: 21px; }
+    }
+    /* Landscape: question on the left, controls on the right, so nothing needs scrolling */
+    @media (orientation: landscape) and (min-width: 640px) {
+      html.is-fs .app { max-width: 1280px; }
+      html.is-fs #join-view, html.is-fs #stu-lobby, html.is-fs #stu-paused, html.is-fs #stu-ended, html.is-fs #stu-plan {
+        width: 100%; max-width: 760px; align-self: center;
+      }
+      html.is-fs #stu-battle:not(.hidden) {
+        display: grid !important; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      }
+      html.is-fs .stu-obj-bar, html.is-fs .stu-status-row { grid-column: 1 / -1; }
+      html.is-fs .tier-tabs { order: 1; }
+      html.is-fs .lane-grid { order: 2; }
+      html.is-fs .prob-card { order: 3; }
+      html.is-fs .keypad { order: 4; }
+      html.is-fs .shop-bar { order: 5; grid-column: 1 / -1; }
+    }
+    /* Tablets and laptops have height to spare: bigger question and buttons */
+    @media (orientation: landscape) and (min-width: 900px) and (min-height: 640px) {
+      html.is-fs .prob-text { font-size: 32px; min-height: 96px; }
+      html.is-fs .prob-text.is-long { font-size: 25px; }
+      html.is-fs .kbtn { padding: 23px 0; font-size: 26px; }
+      html.is-fs .ans-display { font-size: 32px; min-height: 66px; }
+    }
+    /* Phones held sideways */
+    @media (orientation: landscape) and (min-width: 640px) and (max-height: 480px) {
+      html.is-fs body { padding: 6px 10px; }
+      html.is-fs #play-view, html.is-fs #stu-battle { gap: 6px !important; }
+      html.is-fs .top-bar { padding: 4px 12px; }
+      html.is-fs .tier-btn { padding: 6px 4px; }
+      html.is-fs .tier-btn small, html.is-fs .lane-pct { display: none; }
+      html.is-fs .lane-card { padding: 6px 8px; }
+      html.is-fs .prob-card { padding: 8px 12px; }
+      html.is-fs .prob-text { font-size: 19px; min-height: 40px; line-height: 1.4; }
+      html.is-fs .prob-text.is-long { font-size: 16px; }
+      html.is-fs .keypad { gap: 6px; }
+      html.is-fs .kbtn { padding: 9px 0; }
+      html.is-fs .ans-display { margin-top: 6px; padding: 6px 12px; min-height: 42px; }
+      html.is-fs .feedback { margin-top: 4px; }
+    }
   </style>
 </head>
 <body>
@@ -394,10 +453,13 @@
     <section id="play-view" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
       <div class="top-bar mw-panel">
         <div><strong id="me-label" style="color:var(--gold-bright);">5반 · 학생</strong></div>
-        <div class="stat-pills">
-          <span id="st-streak" class="pill">0연속</span>
-          <span id="st-solved" class="pill">0문제</span>
-          <span id="st-gold" class="pill">0.0G</span>
+        <div class="top-side">
+          <div class="stat-pills">
+            <span id="st-streak" class="pill">0연속</span>
+            <span id="st-solved" class="pill">0문제</span>
+            <span id="st-gold" class="pill">0.0G</span>
+          </div>
+          <button id="btn-stu-fs" class="fs-btn hidden" type="button" aria-label="전체화면">⛶<span class="fs-btn-label"> 전체화면</span></button>
         </div>
       </div>
 
