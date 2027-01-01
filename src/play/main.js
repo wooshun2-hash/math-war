@@ -128,9 +128,38 @@ function escapeHtml(str) {
 }
 
 // Convert [[w;n/d]] and [[n/d]] markup to textbook vertical fraction HTML
+// One wrapping span keeps the sentence flowing (.prob-text is a flex box), and .mw-keep
+// holds a unit or particle on the same line as the fraction before it.
+// Which words must stay on one line: "3.2 × 24는", "2 : 3으로", "(원주율 3)", "몇 개인가요?", "8 cm"
+function staysTogether(a, b, group) {
+  const isSign = (w) => /^([-+×÷=:]|\.\.\.)$/.test(w);
+  const open = (group.match(/[(「]/g) || []).length > (group.match(/[)」]/g) || []).length;
+  if (open || isSign(a) || isSign(b)) return true;
+  if (/\d$/.test(a) && /^(cm|mm|km|m|kg|g|L|mL)(?![a-z])/.test(b)) return true;
+  if (/^때[,는]?$/.test(b)) return true;
+  if (/^(가로|세로|높이|밑변|윗변|아랫변)$/.test(a) && /^\d/.test(b)) return true;
+  if (group.length > 12 || /[.,?]$/.test(a)) return false;
+  return /^(몇|한|두|세|네)$/.test(a) || /^(수|데|중)(?:[은는이가를와에의도]|마다)?[,?]?$/.test(b);
+}
+
 function renderMathHtml(text) {
-  const escaped = escapeHtml(text || '');
-  return escaped
+  const groups = [];
+  let last = '.';
+  for (const word of escapeHtml(text || '').split(' ')) {
+    if (word === '—') {
+      // "규칙: 2, 4, 6, □ — □는?": on one line the dash reads as a minus sign
+      groups.push('<br>');
+      last = '.';
+      continue;
+    }
+    const sign = word === '-' ? '−' : word; // a real minus sign, wider than a hyphen
+    if (staysTogether(last, word, groups[groups.length - 1] || '')) groups[groups.length - 1] += ` ${sign}`;
+    else groups.push(sign);
+    last = word;
+  }
+  const html = groups
+    .map((g) => (g !== '<br>' && /[ □△○(]|\[\[/.test(g) ? `<span class="mw-keep">${g}</span>` : g))
+    .join(' ')
     .replace(
       /\[\[(\d+);(\d+)\/(\d+)\]\]/g,
       '<span class="mw-mixed"><span class="mw-mixed-whole">$1</span><span class="mw-frac"><span class="mw-frac-num">$2</span><span class="mw-frac-den">$3</span></span></span>'
@@ -139,6 +168,7 @@ function renderMathHtml(text) {
       /\[\[(\d+)\/(\d+)\]\]/g,
       '<span class="mw-frac"><span class="mw-frac-num">$1</span><span class="mw-frac-den">$2</span></span>'
     );
+  return `<span>${html}</span>`;
 }
 
 function setActiveFracSlot(slot) {
@@ -627,18 +657,18 @@ function submitCurrent() {
     else if (n && d) payloadStr = `${n}/${d}`;
     else payloadStr = w;
 
-    ws.send(JSON.stringify({ type: 'answer', answer: payloadStr, lane: selectedLane }));
+    ws.send(JSON.stringify({ type: 'answer', answer: payloadStr, lane: selectedLane, problemId: currentProblemId }));
     return;
   }
 
   if (!inputStr.trim()) return;
-  ws.send(JSON.stringify({ type: 'answer', answer: inputStr.trim(), lane: selectedLane }));
+  ws.send(JSON.stringify({ type: 'answer', answer: inputStr.trim(), lane: selectedLane, problemId: currentProblemId }));
 }
 
 // Give up & Gold Shop buttons
 document.getElementById('btn-giveup')?.addEventListener('click', () => {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
-  ws.send(JSON.stringify({ type: 'giveup' }));
+  ws.send(JSON.stringify({ type: 'giveup', problemId: currentProblemId }));
 });
 
 document.getElementById('btn-potion')?.addEventListener('click', () => {
@@ -656,6 +686,7 @@ for (const btn of document.querySelectorAll('.shop-btn[data-stat]')) {
 function handleGiveUpResult(res) {
   const fb = document.getElementById('feedback');
   if (!res.ok) {
+    if (showStaleProblem(res)) return;
     fb.style.color = '#8a6d1b';
     fb.textContent = L('전투 진행 중에만 문제를 넘길 수 있습니다.', 'You can only skip during battle.');
     return;
@@ -687,9 +718,20 @@ function handleShopResult(action, res) {
   }
 }
 
+// The answer or skip was for a problem that is already gone. A double tap ('stale') keeps the first result on screen.
+function showStaleProblem(res) {
+  if (res.reason === 'timeout') {
+    const fb = document.getElementById('feedback');
+    fb.style.color = '#8a6d1b';
+    fb.textContent = L('⏰ 시간이 지나 새 문제로 바뀌었어요. 오답은 아니에요!', '⏰ Time ran out, so here is a new problem. Not counted as wrong!');
+  }
+  return res.reason === 'timeout' || res.reason === 'stale';
+}
+
 function handleAnswerResult(res) {
   const fb = document.getElementById('feedback');
   if (!res.ok) {
+    if (showStaleProblem(res)) return;
     if (res.reason === 'cooldown') {
       fb.style.color = '#c92a2a';
       fb.textContent = L(`⏳ 쿨다운 중... (${res.remaining}초)`, `⏳ Cooldown... (${res.remaining}s)`);
@@ -774,8 +816,11 @@ function renderPlayerState() {
     } else {
       updateAnsBox();
     }
-    document.getElementById('prob-hint').textContent = prob.hint || L('초등 수학', 'Elementary Math');
-    document.getElementById('prob-text').innerHTML = renderMathHtml(prob.text);
+    document.getElementById('prob-hint').innerHTML = renderMathHtml(prob.hint || L('초등 수학', 'Elementary Math'));
+    const probTextEl = document.getElementById('prob-text');
+    probTextEl.innerHTML = renderMathHtml(prob.text);
+    // Long word problems use smaller type, so the keypad stays on screen
+    probTextEl.classList.toggle('is-long', probTextEl.textContent.length > L(45, 80));
     const pct = Math.max(0, Math.min(100, (playerState.problemRemaining / playerState.problemTimeout) * 100));
     document.getElementById('prob-time-fill').style.width = `${pct}%`;
   }

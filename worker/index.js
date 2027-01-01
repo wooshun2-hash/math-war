@@ -761,13 +761,13 @@ export class MatchRoom {
         const st = this.game.setPlayerTier(info.pid, msg.tier);
         if (st) this._safeSend(ws, { type: 'player_state', data: st });
       } else if (msg.type === 'answer') {
-        const res = this.game.submitAnswer(info.pid, msg.answer, msg.lane);
+        const res = this.game.submitAnswer(info.pid, msg.answer, msg.lane, msg.problemId);
         this._safeSend(ws, { type: 'answer_result', data: res });
         if (res.state) {
           this._safeSend(ws, { type: 'player_state', data: res.state });
         }
       } else if (msg.type === 'giveup') {
-        const res = this.game.giveUpProblem(info.pid);
+        const res = this.game.giveUpProblem(info.pid, msg.problemId);
         this._safeSend(ws, { type: 'giveup_result', data: res });
         if (res.state) {
           this._safeSend(ws, { type: 'player_state', data: res.state });

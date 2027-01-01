@@ -609,12 +609,21 @@ export class Game {
     }
   }
 
-  submitAnswer(pid, rawAnswer, laneId = 'mid') {
+  // A double tap or a slow network can deliver an answer after its problem is gone. It must not be graded
+  // against the next problem. Pages opened before this check existed send no problemId and are graded as before.
+  _staleProblem(p, problemId) {
+    if (typeof problemId !== 'string' || problemId === p.problem?.id) return null;
+    return { ok: false, reason: problemId === p.timedOutProblemId ? 'timeout' : 'stale', state: this.getPlayerState(p.pid) };
+  }
+
+  submitAnswer(pid, rawAnswer, laneId = 'mid', problemId = null) {
     const p = this.players.get(pid);
     if (!p || !p.problem) return { ok: false, reason: 'no_player' };
     if (this.status !== 'playing') {
       return { ok: false, reason: 'not_playing', state: this.getPlayerState(pid) };
     }
+    const stale = this._staleProblem(p, problemId);
+    if (stale) return stale;
     if (this.elapsed < p.cooldownUntil) {
       return {
         ok: false,
@@ -740,12 +749,14 @@ export class Game {
     };
   }
 
-  giveUpProblem(pid) {
+  giveUpProblem(pid, problemId = null) {
     const p = this.players.get(pid);
     if (!p) return { ok: false, reason: 'no_player' };
     if (this.status !== 'playing') {
       return { ok: false, reason: 'not_playing', state: this.getPlayerState(pid) };
     }
+    const stale = this._staleProblem(p, problemId);
+    if (stale) return stale;
     p.streak = 0;
     p.giveups = (p.giveups || 0) + 1;
     if (p.problem?.topic) {
@@ -1207,6 +1218,7 @@ export class Game {
     // Refresh timed-out player problems (90s)
     for (const p of this.players.values()) {
       if (p.connected && p.problem && this.elapsed - p.problemIssuedAt >= this.cfg.problemTimeoutSec) {
+        p.timedOutProblemId = p.problem.id;
         this._issueProblem(p, p.tier);
       }
     }
